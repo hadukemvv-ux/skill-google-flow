@@ -39,6 +39,8 @@ VIDEO_FIELDS = {
     "sound": "audio: music style, ambience, effects, or 'no music'",
     "keep": "what must not change: logos, product shape, colours, faces",
     "avoid": "what must not happen (morphing, text glitches, extra objects)",
+    "voiceover": "what the attached voice SAYS, word for word in quotes, plus language and tone "
+                 "(e.g. in Brazilian Portuguese, warm and confident: \"...\"); fits in ~8 s (max ~20 words)",
 }
 VIDEO_REQUIRED = ("motion", "physics", "camera_move", "sound")
 
@@ -128,6 +130,9 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
         if "end" in s:
             parts.append(f"Final frame: {s['end']}.")
         parts.append(f"Audio: {s['sound']}.")
+        if "voiceover" in s:
+            parts.append(f"Voiceover, spoken clearly by the attached voice, synced to the action: {s['voiceover']}. "
+                         "No on-screen subtitles.")
         if "keep" in s:
             parts.append(f"Keep consistent throughout: {s['keep']}.")
         base_avoid = ("rigid stiff objects sliding like flat cut-outs or stickers, layers moving as solid blocks, "

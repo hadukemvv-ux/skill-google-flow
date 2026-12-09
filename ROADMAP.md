@@ -137,8 +137,11 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
 - [x] `flow_extend_video`: Prolongar 3-10 s (3 créditos/s). Testado: hambúrguer 8 s + 4 s = 12 s
       contínuo, 12 créditos. O resultado é uma versão nova do mesmo item (histórico do vídeo)
 - [ ] `flow_edit_video`: editar um vídeo por texto (Adicionar clipe); ler o custo primeiro
-- [ ] Voz no vídeo: escolher uma voz do Flow como ingrediente (locução / fala)
-- [ ] Ingredientes com várias referências (produto + estilo + voz + personagem)
+- [x] Voz no vídeo (`flow_ingredients_video`): uma das 15 vozes do Flow como ingrediente e o
+      texto exato em `spec.voiceover`. Testado: "Lá de Casa Burger. Feito na hora, do jeito que
+      você gosta. Peça já o seu!" saiu idêntico, em português, com a voz Achird (24 créditos)
+- [x] Ingredientes com referências + voz na mesma chamada
+- [ ] Personagens (criar um personagem fixo e reutilizar) e Avatares
 - [ ] Gemini: vídeo a partir de um vídeo seu, e GIF
 - [ ] Gemini: avatar e refinar o vídeo conversando
 - [ ] Texto → vídeo direto

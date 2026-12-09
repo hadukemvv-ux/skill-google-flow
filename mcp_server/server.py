@@ -200,6 +200,36 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
 
 
 @mcp.tool()
+async def flow_ingredients_video(references: list[str] | None = None, voice: str | None = None,
+                                 prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
+                                 model: str = "omni", resolution: str = "720p", max_credits: int = 30,
+                                 dry_run: bool = False) -> list:
+    """Video built from INGREDIENTS (Flow "Ingredientes", ~8 s, 24 credits on Omni 720p): the
+    user's reference images (product, person, place, style) and optionally a VOICE that speaks a
+    narration or a line of dialogue. Use it for ads with voiceover, a spokesperson, or a scene
+    that must contain the real product. Confirm with the user first; dry_run reads the cost.
+
+    voice: one of Flow's voices: Achernar (F, soft, high), Achird (M, friendly, mid),
+      Algenib (M, gravelly, low), Algieba (M, easy-going), Alnilam (M, firm), Aoede (F, breezy),
+      Autonoe (F, bright), Callirrhoe (F, easy-going), Charon (M, informative, low),
+      Despina (F, smooth), Enceladus (M, breathy, low), Erinome (F, clear),
+      Fenrir (M, excitable, young), Gacrux (F, mature), Iapetus (M, clear).
+    spec.voiceover: the exact words in quotes, with language and tone, e.g.
+      in Brazilian Portuguese, warm and confident: "Lá de Casa Burger. Feito na hora."
+      Max ~20 words for 8 s. Tested: the words come out exactly as written, in Portuguese.
+    The references are ingredients, not the first frame: describe the scene (start allowed) and
+    use spec.keep to lock the product and logo exactly as in the reference."""
+    final, err = _refine(prompt, spec, "video")
+    if err:
+        return err
+    r = await _run(Flow, "ingredients_video", final, references, voice, aspect=aspect, model=model,
+                   resolution=resolution, max_credits=max_credits, dry_run=dry_run)
+    if isinstance(r, dict) and "error" not in r:
+        r["prompt_used"] = final
+    return _with_previews(r)
+
+
+@mcp.tool()
 async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = None,
                             seconds: int = 4, max_credits: int = 30, dry_run: bool = False) -> list:
     """Make a Flow video LONGER with real continuity (Flow's "Prolongar"): the model continues
