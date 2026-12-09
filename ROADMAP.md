@@ -1,0 +1,66 @@
+# Roadmap
+
+Uso diário pelo autor: quando algo quebrar, investigamos e corrigimos. **Toda mudança vai para o
+GitHub** junto com a atualização deste arquivo.
+
+## Decisões
+
+- **Tudo no Edge.** Um único perfil dedicado (`~/.google-flow-mcp/edge-profile`) para Gemini e
+  Flow. Nada de Firefox.
+- **Um login vale para os dois.** O login do Google fica nos cookies de `.google.com` do perfil:
+  logou no Gemini ou no Flow, o outro já entra. `flow_login` passa a ser um login Google geral.
+- **Duas cotas, uma assinatura.** Gemini e Flow têm cotas separadas da mesma assinatura do
+  Google. O agente escolhe onde gerar conforme o custo e o saldo de cada uma.
+- **Gerações em paralelo.** O Flow aceita várias gerações ao mesmo tempo. O MCP não deve
+  enfileirar uma por vez: dispara várias e acompanha todas.
+
+## Feito
+
+- [x] Investigação do Flow (RPCs, custos, reCAPTCHA) — [`FINDINGS.md`](FINDINGS.md)
+- [x] Skill do Flow (instruções para o agente dirigir o navegador)
+- [x] Repositório público (MIT) e landing page
+- [x] MCP do Flow, Edge invisível: `flow_login`, `flow_quota`, `flow_generate_image`,
+      `flow_animate_image` (teto de créditos, ensaio sem gastar), `flow_download_video`
+
+## Próximos passos (em ordem)
+
+### 1. Base: Edge único e paralelo
+- [ ] Gemini no mesmo perfil do Edge (substituir o caminho via Firefox). Pegar a sessão pelo
+      próprio Playwright, sem ler o banco de cookies em disco.
+- [ ] `google_login` único e `google_quota` mostrando as duas cotas (Gemini e Flow) lado a lado.
+- [ ] Paralelismo no Flow: navegador persistente, disparar N gerações e acompanhar pelo status
+      (`jwpduf`), sem a trava de uma por vez. Descobrir o limite de gerações simultâneas.
+
+### 2. Vídeos de ~1 minuto em três níveis
+Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o custo).
+
+| Nível | Flow gera | Claude faz | Veo Lite | Omni |
+|---|---|---|---|---|
+| A – Ultra econômico | 1 clipe de gatilho | motion, legenda, música, montagem | 10 cr | 24 cr |
+| B – Econômico | 3 clipes (início, meio, fim) | preenche entre eles e monta | 30 cr | 72 cr |
+| C – Tudo pelo Flow | 8 clipes encadeados | só monta | 80 cr | ~190 cr |
+
+- [ ] Orçamento antes de gerar ("vai gastar N créditos, confirma?").
+- [ ] Omni no gatilho, Veo Lite no resto (opção de mistura).
+- [ ] Continuidade: próximo clipe a partir do último quadro do anterior, ou modo Frames.
+- [ ] Montagem com ffmpeg: corte, transições, mistura de áudio.
+- [ ] Legenda a partir do roteiro (SRT queimado no vídeo).
+- [ ] Levar esses aprendizados para a skill `fluxion-cinematic-motion`.
+
+### 3. Música
+- [ ] Investigar geração de música do Google (Lyria) acessível pela assinatura e se dá para
+      automatizar no Edge. O Flow não gera trilha; o áudio do Veo é por clipe.
+- [ ] Fallback: biblioteca de músicas livres de direitos.
+
+### Depois
+- [ ] Editar imagem por texto no MCP
+- [ ] Texto → vídeo direto
+- [ ] Escolher proporção (16:9 / 9:16) para Reels e Shorts
+- [ ] Rótulos da interface em inglês
+
+## Limitações conhecidas
+
+- Não oficial: usa o site como o usuário. Mudanças na tela quebram até ajustarmos.
+- Precisa de navegador real (reCAPTCHA); funciona com o Edge invisível.
+- Windows + Edge; interface testada em português.
+- Login expira às vezes: rodar o login de novo.

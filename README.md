@@ -38,7 +38,7 @@ Fase de **investigação e protótipo**. O que existe hoje:
   e `flow_generate_image`. Roda sem janela, com um perfil próprio do Edge. Instruções no
   [README do servidor](mcp_server/README.md).
 
-Próximos passos: edição de imagem e vídeo no MCP do Flow, e as ferramentas do Gemini.
+Próximos passos e decisões: veja o [ROADMAP](ROADMAP.md).
 
 ## Autenticação (planejado)
 
