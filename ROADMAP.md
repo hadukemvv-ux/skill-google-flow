@@ -116,15 +116,9 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
 - [x] Mixagem pronta: `video_compose` põe qualquer trilha por baixo do som do Veo, com ducking.
       Falta só a fonte (Flow Music / Lyria).
 
-### 4. Duas frentes na mesma skill
-Mesmo MCP e mesmas ferramentas, com dois guias separados:
-- [ ] **Conteúdo** (o que existe hoje): imagem, edição por comentário, vídeo, níveis A/B/C,
-      música, legenda.
-- [ ] **Sites e landing pages**: o Claude planeja as imagens da página (hero 21:9/16:9,
-      versão mobile 9:16, ilustrações de seção, fundos, ícones e imagem de compartilhamento),
-      gera todas em paralelo com o mesmo estilo (a primeira serve de referência), revisa por
-      comentário, recorta e otimiza (WebP, tamanhos responsivos), escreve o texto alternativo
-      e coloca no código da página.
+### 4. Usar como base de outros projetos
+- [x] Projetos privados podem incluir este repositório como submódulo e usar o MCP por baixo
+      das próprias skills (as regras e fluxos deles ficam no projeto deles).
 
 ### Depois
 - [ ] Referências também no vídeo (Ingredientes do modo vídeo) e na geração em lote

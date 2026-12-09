@@ -223,8 +223,17 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
 
 
 # ---------------------------------------------------------------- timeline
+def _set_fps(spec: dict):
+    global FPS
+    fps = int(spec.get("fps", 30))
+    if fps not in (24, 25, 30, 50, 60):
+        raise PostError("fps deve ser 24, 25, 30, 50 ou 60.")
+    FPS = fps
+
+
 def plan(spec: dict) -> dict:
     """Scene start/end times in the final video (after transitions) — use it to time captions."""
+    _set_fps(spec)
     scenes = spec.get("scenes") or []
     if not scenes:
         raise PostError("O roteiro precisa de pelo menos uma cena (scenes).")
@@ -336,6 +345,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 # ---------------------------------------------------------------- final
 def compose(spec: dict) -> dict:
     t0 = time.time()
+    _set_fps(spec)
     aspect = spec.get("aspect", "9:16")
     if aspect not in SIZES:
         raise PostError(f"aspect inválido '{aspect}'. Opções: {', '.join(SIZES)}.")

@@ -322,7 +322,7 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     Downloads/google-flow, normalised to -14 LUFS (social media standard).
 
     spec = {
-      "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",
+      "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",   "fps": 30 | 60 (24/25/50),
       "scenes": [ {                                   # in order
         "file": path (mp4 or image),
         "start": s, "duration": s,                    # trim (images default 3 s)
