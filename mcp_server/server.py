@@ -135,6 +135,28 @@ async def flow_animate_image(prompt: str, item_id: str | None = None, aspect: st
 
 
 @mcp.tool()
+async def flow_apply_video_notes(video_item_id: str, motion_prompt: str, marks: list[dict],
+                                 instruction: str = "", max_credits: int = 10, dry_run: bool = True,
+                                 aspect: str | None = None) -> list:
+    """Apply the user's review notes (from review_result on a Flow video) to that video:
+    1) save the frame at the first note's second ("Guardar frame"), 2) edit that frame with the
+    point comments (free), 3) animate from the edited frame (Veo 3.1 Lite = 10 credits),
+    4) splice: the original up to that second + the new clip, in one MP4.
+
+    marks: [{"t": seconds, "x": 0-1, "y": 0-1, "comment": "..."}] as review_result returns them.
+      Notes at later seconds are folded into the motion prompt.
+    motion_prompt: how the new clip should move (usually the original video's prompt).
+    dry_run defaults to True: it saves and edits the frame (free) and reports the cost of the
+      animation without spending. Show the user the edited frame and the cost, and call again
+      with dry_run=False only after they approve."""
+    r = await _run(Flow, "apply_video_notes", video_item_id, motion_prompt, marks, instruction=instruction,
+                   max_credits=max_credits, dry_run=dry_run, aspect=aspect)
+    if isinstance(r, dict) and r.get("dry_run"):
+        return _with_previews({**r, "files": r.get("edited_frame", [])})
+    return _with_previews(r)
+
+
+@mcp.tool()
 async def flow_download_video(item_id: str) -> list:
     """Download a finished Flow video (original 720p MP4) by its item_id. Costs nothing.
     Use it when flow_animate_image timed out but the video finished later."""
@@ -180,8 +202,8 @@ async def review_result(review_id: str, wait_s: int = 60) -> list:
     """Get what the user marked in review_open: marks [{x, y, r, comment, t?}] plus an optional
     whole-image instruction, and a picture with the numbered circles. Waits up to wait_s for the
     user to send. For a Flow image pass marks/instruction/item_id straight to flow_edit_image.
-    For a video, each mark has t (seconds): rewrite the motion prompt or fix the source image
-    with those notes, then animate again (confirm the credit cost first)."""
+    For a Flow video (item_id present, marks with t in seconds) use flow_apply_video_notes,
+    first with dry_run=True."""
     try:
         r = await asyncio.to_thread(review.get_review, review_id, wait_s)
     except KeyError as e:

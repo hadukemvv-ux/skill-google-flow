@@ -34,9 +34,16 @@ GitHub** junto com a atualização deste arquivo.
 - [x] Edição por comentário em cima do objeto: `flow_edit_image` usa o "Selecionar" do Flow
       (Nano Banana 3 reconhece o objeto no ponto); várias marcações numa geração só, 0 créditos
 
+- [x] Trava entre processos: várias sessões do Claude esperam a vez para usar o perfil do Edge
+      (antes, duas sessões ao mesmo tempo derrubavam o navegador uma da outra)
+
 ### Revisão: próximos
-- [ ] Vídeo: aplicar notas com tempo (editar o quadro daquele segundo e reanimar, ou
-      reescrever o movimento) com orçamento antes de gastar
+- [ ] Notas de vídeo — `flow_apply_video_notes` implementado: salva o quadro do segundo marcado
+      ("Guardar frame"), edita o quadro com as marcações (grátis), reanima (Veo Lite, 10 cr)
+      e emenda original + clipe novo com ffmpeg. Ensaio sem gastar é o padrão.
+      **Falta validar ao vivo** (o perfil estava em uso por outra sessão durante o teste).
+- [ ] Opção 2 para vídeo: edição nativa do Flow ("Descreva como editar este vídeo", Omni 1.2
+      Flash). Não mostra o custo antes de enviar; medir o custo uma vez antes de liberar.
 - [ ] Gemini: editar imagem enviada com as marcações desenhadas nela
 - [ ] Editar no Flow uma imagem que não veio dele (enviar para o projeto primeiro)
 
@@ -73,6 +80,16 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
       chamadas internas, duração das faixas, custo e cota.
 - [ ] MCP: gerar trilha a partir do clima do roteiro e baixar o arquivo.
 - [ ] Usar a trilha na montagem dos vídeos (nível A/B/C), por baixo do áudio dos clipes do Veo.
+
+### 4. Duas frentes na mesma skill
+Mesmo MCP e mesmas ferramentas, com dois guias separados:
+- [ ] **Conteúdo** (o que existe hoje): imagem, edição por comentário, vídeo, níveis A/B/C,
+      música, legenda.
+- [ ] **Sites e landing pages**: o Claude planeja as imagens da página (hero 21:9/16:9,
+      versão mobile 9:16, ilustrações de seção, fundos, ícones e imagem de compartilhamento),
+      gera todas em paralelo com o mesmo estilo (a primeira serve de referência), revisa por
+      comentário, recorta e otimiza (WebP, tamanhos responsivos), escreve o texto alternativo
+      e coloca no código da página.
 
 ### Depois
 - [ ] Texto → vídeo direto

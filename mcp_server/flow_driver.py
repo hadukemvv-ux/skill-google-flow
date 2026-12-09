@@ -41,6 +41,7 @@ RX_SELECT_TOOL = re.compile(r"^\s*(selecionar|select)\s*$", re.I)
 RX_OBJECT_BOX = re.compile(r"descreva as altera..es para|describe (the )?changes (for|to)", re.I)
 RX_EDIT_PROMPT = re.compile(r"o que quer alterar|what do you want to change", re.I)
 RX_APPLY = re.compile(r"aplicar \d+ altera|apply \d+ change", re.I)
+RX_SAVE_FRAME = re.compile(r"^\s*(guardar|salvar|save) frame\s*$", re.I)
 RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
 RX_VEO_LITE = re.compile(r"^\s*veo 3\.1\s*-\s*lite\s*$", re.I)
@@ -68,6 +69,36 @@ def _remember(files: list[str], item_id: str | None) -> list[str]:
             known[str(f)] = item_id
         _save_state(state)
     return files
+
+
+def _splice(original: str, at: float, clip: str) -> str:
+    """original[0:at] + clip, re-encoded to one MP4 (H.264 + AAC)."""
+    import shutil
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise FlowError("ffmpeg não encontrado; o clipe novo foi salvo, mas não consegui emendar.")
+    out = str(Path(clip).with_name(Path(clip).stem + "_emendado.mp4"))
+    if at <= 0.05:
+        return clip
+    probe = shutil.which("ffprobe")
+    w, h = 1280, 720
+    if probe:
+        dims = subprocess.run([probe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                               "stream=width,height", "-of", "csv=p=0", original],
+                              capture_output=True, text=True, timeout=60).stdout.strip().split(",")
+        if len(dims) == 2 and all(d.isdigit() for d in dims):
+            w, h = int(dims[0]), int(dims[1])
+    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24"
+    graph = (f"[0:v]trim=0:{at},setpts=PTS-STARTPTS,{fit}[v0];"
+             f"[0:a]atrim=0:{at},asetpts=PTS-STARTPTS,aresample=48000[a0];"
+             f"[1:v]{fit}[v1];[1:a]aresample=48000[a1];"
+             f"[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]")
+    r = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", original, "-i", clip, "-filter_complex", graph,
+                        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-c:a", "aac", out],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise FlowError("ffmpeg falhou ao emendar: " + r.stderr[-300:])
+    return out
 
 
 def item_for_file(path: str) -> str | None:
@@ -119,9 +150,53 @@ class Flow:
         self.credits: int | None = None
         self.resets_at: int | None = None
 
+    async def _acquire_profile(self, wait_s: int = 900) -> None:
+        """Cross-process lock: several Claude sessions each run their own MCP server, but only
+        one browser can use the profile at a time. Later callers wait their turn."""
+        HOME.mkdir(parents=True, exist_ok=True)
+        self._lockf = open(HOME / "profile.lock", "a+")
+        deadline = time.monotonic() + wait_s
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self._lockf.seek(0)
+                    msvcrt.locking(self._lockf.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self._lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except OSError:
+                if time.monotonic() > deadline:
+                    self._lockf.close()
+                    raise FlowError("O perfil do Edge está ocupado por outra sessão há muito tempo.")
+                await asyncio.sleep(2)
+
+    def _release_profile(self) -> None:
+        f = getattr(self, "_lockf", None)
+        if not f:
+            return
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        f.close()
+        self._lockf = None
+
     async def __aenter__(self) -> "Flow":
         if not PROFILE.exists():
             raise FlowError("Perfil não configurado: rode a ferramenta de login primeiro.")
+        await self._acquire_profile()
+        try:
+            return await self._launch()
+        except BaseException:
+            self._release_profile()
+            raise
+
+    async def _launch(self) -> "Flow":
         self._pw = await async_playwright().start()
         args = ["--no-first-run"]
         if not self.headless and _hidden():
@@ -139,10 +214,13 @@ class Flow:
         return self
 
     async def __aexit__(self, *exc) -> None:
-        if self.ctx:
-            await self.ctx.close()
-        if self._pw:
-            await self._pw.stop()
+        try:
+            if self.ctx:
+                await self.ctx.close()
+            if self._pw:
+                await self._pw.stop()
+        finally:
+            self._release_profile()
 
     async def _watch_quota(self, r: Response) -> None:
         if "rpcids=nzlxg" in r.url or "rpcids=eb1hJf" in r.url:
@@ -526,6 +604,78 @@ class Flow:
         _remember(files, item_id)
         return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}
 
+    async def _open_video_item(self, item_id: str) -> None:
+        page = self.page
+        base = (await self.open_project()).split("/edit/")[0]
+        await page.goto(f"{base}/edit/{item_id}", wait_until="domcontentloaded")
+        try:
+            await page.locator("video").first.wait_for(timeout=30000)
+        except Exception:
+            raise FlowError("Esse item não abriu como vídeo no Flow.")
+        await page.wait_for_timeout(2500)
+
+    async def _seek(self, t: float) -> float:
+        """Move Flow's playhead by clicking its timeline ruler (labels 00, 01, 02... one per
+        second). Returns where the player actually is."""
+        page = self.page
+        ruler = await page.evaluate("""() => [...document.querySelectorAll('*')]
+            .filter(e => e.children.length == 0 && /^\\d\\d$/.test(e.textContent.trim()))
+            .map(e => { const r = e.getBoundingClientRect(); return [parseInt(e.textContent), r.x, r.y, r.width] })
+            .filter(a => a[2] > window.innerHeight * 0.45)""")
+        if len(ruler) < 2:
+            raise FlowError("Não achei a régua de tempo do vídeo.")
+        (s0, x0, y0, w0), (s1, x1, _, _) = ruler[0], ruler[1]
+        px = (x1 - x0) / (s1 - s0)
+        zero = x0 + w0 + 2 - px * s0
+        target = t
+        for _ in range(3):  # one or two corrections land within ~0.1 s
+            await page.mouse.click(zero + px * target, y0 + 4)
+            await page.wait_for_timeout(900)
+            now = await page.evaluate("() => document.querySelector('video').currentTime")
+            if abs(now - t) <= 0.08:
+                break
+            target += t - now
+        return round(now, 2)
+
+    async def save_frame(self, video_item_id: str, t: float) -> dict:
+        """Save the frame at second t of a Flow video as a new image item ("Guardar frame")."""
+        page = self.page
+        await self._open_video_item(video_item_id)
+        at = await self._seek(t)
+        async with page.expect_response(lambda r: "rpcids=jeNy9c" in r.url, timeout=30000) as info:
+            await page.get_by_role("button", name=RX_SAVE_FRAME).click()
+        body = await (await info.value).text()
+        m = re.search(rf'\\*"({UUID})\\*",\\*"({UUID})\\*",\\*"({UUID})\\*"', body)
+        if not m:
+            raise FlowError("O Flow não confirmou o quadro salvo.")
+        return {"item_id": m.group(3), "at": at}
+
+    async def apply_video_notes(self, video_item_id: str, motion_prompt: str, marks: list[dict],
+                                instruction: str = "", max_credits: int = 10, dry_run: bool = False,
+                                aspect: str | None = None) -> dict:
+        """Apply review notes to a video: save the frame at the first note's second, edit that
+        frame with the notes (free), animate from it (max_credits) and splice: original up to
+        that second + the new clip."""
+        times = [float(m["t"]) for m in marks if m.get("t") is not None]
+        t = min(times) if times else 0.0
+        frame = await self.save_frame(video_item_id, t)
+        here = [m for m in marks if m.get("t") is None or abs(float(m["t"]) - t) < 0.75]
+        later = [m for m in marks if m not in here]
+        extra = " ".join(f"Around second {float(m['t']):.0f}: {m['comment']}." for m in later)
+        edited = await self.edit_image(here, instruction, item_id=frame["item_id"]) if (here or instruction) \
+            else {"item_id": frame["item_id"], "files": []}
+        prompt = f"{motion_prompt} {extra}".strip()
+        clip = await self.animate(prompt, item_id=edited["item_id"], max_credits=max_credits,
+                                  dry_run=dry_run, aspect=aspect)
+        out = {"frame_at": frame["at"], "edited_frame": edited.get("files", []),
+               "motion_prompt": prompt, "credits_cost": clip.get("credits_cost")}
+        if dry_run:
+            return {**out, "dry_run": True}
+        original = await self.download_video(video_item_id, "original")
+        spliced = _splice(original[0], frame["at"], clip["files"][0])
+        return {**out, "files": [spliced] + clip["files"], "item_id": clip.get("item_id"),
+                "credits_left": clip.get("credits_left")}
+
     async def download_video(self, item_id: str, name: str = "flow_video") -> list[str]:
         """Download a finished video item from its player (original 720p file; costs nothing)."""
         page = self.page
@@ -589,6 +739,10 @@ async def _cli() -> None:
             marks = json.loads(sys.argv[3]) if len(sys.argv) > 3 else []
             instr = " ".join(sys.argv[4:])
             print(json.dumps(await f.edit_image(marks, instr, item_id=item), ensure_ascii=False))
+        elif cmd in ("vnotes", "vnotes-dry"):  # vnotes <video_item> '<marks json>' <motion prompt>
+            out = await f.apply_video_notes(sys.argv[2], " ".join(sys.argv[4:]), json.loads(sys.argv[3]),
+                                            dry_run=cmd == "vnotes-dry")
+            print(json.dumps(out, ensure_ascii=False))
         elif cmd == "fetch-video":
             print(json.dumps(await f.download_video(sys.argv[2], "flow_video"), ensure_ascii=False))
         else:  # image / video / video-dry, with an optional leading aspect: image 9:16 <prompt>
