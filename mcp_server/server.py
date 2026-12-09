@@ -302,6 +302,9 @@ async def flow_download_video(item_id: str) -> list:
 
 
 GEMINI_LIMIT_PCT = 85  # leave a margin in the Gemini windows for the user's own chats
+# Measured 2026-12-09: one 8-10 s Gemini video moved the ~5 h window 19% -> 35% and weekly 3% -> 4%.
+GEMINI_VIDEO_PCT_5H = 16
+GEMINI_VIDEO_PCT_WEEK = 1
 
 
 async def _both_quotas() -> dict:
@@ -318,6 +321,11 @@ async def _both_quotas() -> dict:
         f"Flow (Gemini acima de {GEMINI_LIMIT_PCT}% ou indisponível)")
     out["gemini_has_room"] = gem_ok
     out["flow_videos_left_omni"] = (flow_left // 24) if isinstance(flow_left, int) else None
+    if cur is not None and week is not None:
+        out["gemini_videos_left_now"] = max(0, min((GEMINI_LIMIT_PCT - cur) // GEMINI_VIDEO_PCT_5H,
+                                                   (GEMINI_LIMIT_PCT - week) // GEMINI_VIDEO_PCT_WEEK))
+        out["gemini_estimate_note"] = (f"estimativa: ~{GEMINI_VIDEO_PCT_5H}% da janela de 5 h por vídeo "
+                                       f"(medido); a janela repõe às {(g.get('current_5h') or {}).get('resets')}")
     return out
 
 

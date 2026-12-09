@@ -87,7 +87,10 @@ GitHub** junto com a atualização deste arquivo.
 - [x] `google_quota` (as duas cotas lado a lado) e `google_generate_video` (auto: Gemini enquanto
       houver folga, abaixo de 85%; Flow Frames quando precisa de quadro final ou o Gemini encheu)
 - [x] Imagem pelo Gemini aceita referências
-- [ ] Medir quanto um vídeo gasta da janela do Gemini (a página demora a atualizar)
+- [x] Medido: um vídeo do Gemini gasta ~16% da janela de 5 h e ~1% da semanal (19→35%, 3→4%;
+      a página leva alguns minutos para atualizar). Dá ~4 vídeos por janela até a margem de 85%,
+      e a janela repõe a cada ~5 h. `google_quota` mostra quantos ainda cabem
+- [ ] Vídeos em lote divididos entre Gemini e Flow ao mesmo tempo (duas abas no mesmo Edge)
 - [ ] Gemini: editar imagem enviada com as marcações desenhadas nela
 - [ ] Vídeos em paralelo: disparar N animações e acompanhar todas pelo status (`jwpduf`).
       Descobrir o limite de gerações simultâneas.
