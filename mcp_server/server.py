@@ -35,7 +35,8 @@ Workflow: understand what the user wants -> write a precise command (spec or det
 the server refuses vague ones) -> generate -> show the preview -> offer review_open so the user
 can circle and comment -> apply with flow_edit_image / flow_apply_video_notes.
 Finish videos with video_compose (ffmpeg, free): transitions, captions, music, depth, grade.
-Always pass the user's own photos in `references`. Always pass item_id explicitly to video
+Always pass the user's own photos in `references`. With a reference image, the image rules: video
+commands describe only motion; for real products prefer flow_frames_video (end frame = real photo). Always pass item_id explicitly to video
 tools. Images and edits cost 0 credits; anything video costs credits: dry-run and confirm first."""
 
 mcp = MCPServer("google-flow", instructions=INSTRUCTIONS)
@@ -46,9 +47,10 @@ def _err(msg: str) -> list:
     return [json.dumps({"error": msg}, ensure_ascii=False)]
 
 
-def _refine(prompt: str | None, spec: dict | None, kind: str) -> tuple[str | None, list | None]:
+def _refine(prompt: str | None, spec: dict | None, kind: str,
+            anchored: bool = False) -> tuple[str | None, list | None]:
     try:
-        return refiner.resolve(prompt, spec, kind), None
+        return refiner.resolve(prompt, spec, kind, anchored), None
     except ValueError as e:
         return None, _err(str(e))
 
@@ -208,8 +210,13 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
 
     item_id (required): the exact image to animate — the item_id returned by the generate/edit
       call for that image. Never guess it.
-    COMMAND QUALITY IS ENFORCED: pass `spec` (motion*, physics*, camera_move*, sound*, start,
-      pace, end, keep, avoid) or a detailed `prompt` covering motion, physics, camera and sound.
+    THE IMAGE RULES: the video starts from item_id, so the command describes only what CHANGES
+      (motion, physics, camera, pace, sound). Never re-describe how the product looks (that makes
+      the model redesign it); `start`/`end` are refused here. The server prepends a lock that
+      keeps every object, colour and logo identical. The motion must match the image (e.g. if the
+      image shows all layers floating, the layers descend; nothing new enters the frame).
+    COMMAND QUALITY IS ENFORCED: pass `spec` (motion*, physics*, camera_move*, sound*,
+      pace, keep, avoid) or a detailed `prompt` covering motion, physics, camera and sound.
       physics is what makes it look alive: describe how EACH material deforms and reacts
       (cheese stretches and drips, meat strands separate and settle, leaves flutter, slices
       wobble, crumbs and droplets fly, bread squashes on impact). Without it Veo moves objects
@@ -222,12 +229,39 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
     Always ONE video per call (Flow's Animar has no 1x-4x count).
     max_credits: refuse if Flow says it would cost more (default 30).
     dry_run: go up to reading the cost and stop, spending nothing. Takes ~1-3 minutes."""
-    final, err = _refine(prompt, spec, "video")
+    final, err = _refine(prompt, spec, "video", anchored=True)
     if err:
         return err
     r = await _run(Flow, "animate", final, item_id=item_id, max_credits=max_credits,
                    model=model, resolution=resolution,
                    dry_run=dry_run, aspect=aspect)
+    if isinstance(r, dict) and "error" not in r:
+        r["prompt_used"] = final
+    return _with_previews(r)
+
+
+@mcp.tool()
+async def flow_frames_video(start_file: str, end_file: str | None = None, prompt: str = "",
+                            spec: dict | None = None, aspect: str = "9:16", model: str = "omni",
+                            resolution: str = "720p", max_credits: int = 30,
+                            dry_run: bool = False) -> list:
+    """Video between a START image and an END image (Flow "Frames"): the model only invents the
+    motion between two fixed pictures, so the product is guaranteed to look right at both ends.
+    THE BEST CHOICE WHEN THE USER HAS A REAL PRODUCT PHOTO: use the real photo (extended to the
+    video aspect with flow_generate_image + references if needed) as end_file, and a free image
+    made from it (e.g. exploded view) as start_file. Spends credits (Omni 720p = 24): confirm
+    with the user and dry_run first. Always ONE video (the tool forces x1).
+
+    start_file / end_file: local image paths (they are uploaded to the Flow project).
+    prompt / spec: ONLY what changes between the frames (motion*, physics*, camera_move*, sound*,
+      pace, keep, avoid); never describe how the product looks — the frames rule.
+    aspect: "9:16" or "16:9" (both images should already be in that aspect).
+    model: "omni" (default) or "veo_lite" (economy, only when asked)."""
+    final, err = _refine(prompt, spec, "video", anchored=True)
+    if err:
+        return err
+    r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, model=model,
+                   resolution=resolution, max_credits=max_credits, dry_run=dry_run)
     if isinstance(r, dict) and "error" not in r:
         r["prompt_used"] = final
     return _with_previews(r)
@@ -248,7 +282,7 @@ async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_p
     motion_prompt / motion_spec: how the new clip moves — enforced like flow_animate_image.
     dry_run defaults to True: it saves and edits the frame (free) and reports the animation
       cost without spending. Show the user the edited frame and cost; only then dry_run=False."""
-    final, err = _refine(motion_prompt, motion_spec, "video")
+    final, err = _refine(motion_prompt, motion_spec, "video", anchored=True)
     if err:
         return err
     r = await _run(Flow, "apply_video_notes", video_item_id, final, marks, instruction=instruction,

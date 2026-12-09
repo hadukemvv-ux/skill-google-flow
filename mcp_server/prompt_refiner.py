@@ -78,12 +78,23 @@ def required(kind: str) -> tuple[str, ...]:
     return {"image": IMAGE_REQUIRED, "video": VIDEO_REQUIRED, "edit": EDIT_REQUIRED}[kind]
 
 
-def build(spec: dict, kind: str) -> str:
+ANCHOR = ("Animate the provided frame(s) exactly as they are: keep every object, shape, colour, "
+          "texture, logo and lettering identical; do not redesign, recolour, replace or add objects, "
+          "and do not cut to a new composition.")
+
+
+def build(spec: dict, kind: str, anchored: bool = False) -> str:
     """Assemble the final prompt from a spec. Raises ValueError listing missing fields."""
     spec = {k: str(v).strip() for k, v in (spec or {}).items() if v is not None and str(v).strip()}
     unknown = set(spec) - set(fields(kind))
     if unknown:
         raise ValueError(f"Campos desconhecidos para {kind}: {sorted(unknown)}. Use: {list(fields(kind))}.")
+    if anchored and kind == "video":
+        extra = [f for f in ("start", "end") if f in spec]
+        if extra:
+            raise ValueError(
+                f"Com imagem de referência/quadro, não descreva a aparência ({', '.join(extra)}): a imagem "
+                "manda. Descreva só o que MUDA (motion, physics, camera_move, pace, sound) e, se quiser, keep.")
     missing = [f for f in required(kind) if f not in spec]
     if missing:
         raise ValueError(missing_message(kind, missing))
@@ -106,7 +117,7 @@ def build(spec: dict, kind: str) -> str:
             parts.append(f"Avoid: {s['avoid']}.")
         return " ".join(parts)
     if kind == "video":
-        parts = []
+        parts = [ANCHOR] if anchored else []
         if "start" in s:
             parts.append(f"Opening frame: {s['start']}.")
         parts.append(f"Action: {s['motion']}.")
@@ -157,11 +168,13 @@ def missing_message(kind: str, missing: list[str]) -> str:
     return "\n".join(lines)
 
 
-def resolve(prompt: str | None, spec: dict | None, kind: str) -> str:
-    """Final prompt from spec or prompt; raises ValueError with guidance when too vague."""
+def resolve(prompt: str | None, spec: dict | None, kind: str, anchored: bool = False) -> str:
+    """Final prompt from spec or prompt; raises ValueError with guidance when too vague.
+    anchored: the generation starts from image(s) (animate, frames, references): the image rules,
+    the text only describes change."""
     if spec:
-        return build(spec, kind)
+        return build(spec, kind, anchored)
     gaps = check(prompt or "", kind)
     if gaps:
         raise ValueError(missing_message(kind, gaps))
-    return prompt.strip()
+    return (ANCHOR + " " + prompt.strip()) if anchored and kind == "video" else prompt.strip()

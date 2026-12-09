@@ -43,6 +43,11 @@ GitHub** junto com a atualização deste arquivo.
 - [x] Refinador obrigatório: `spec` estruturado (o MCP escreve o comando final) ou prompt
       detalhado; comando vago é recusado com o que falta; `refine_prompt` mostra a prévia
 - [x] Vídeo exige o `item_id` exato da imagem (antes podia animar uma imagem antiga)
+- [x] Regra da referência: com imagem, o comando de vídeo só descreve o que muda; o MCP
+      recusa descrever a aparência e trava objetos, cores e logos. (O hambúrguer no Omni ganhou
+      gergelim, cheddar e outra bandeira porque o comando contradizia a imagem inicial.)
+- [x] Modo Frames: `flow_frames_video` (imagem inicial e final; Omni aceita; 24 cr; força x1).
+      A barra de vídeo do Flow tem 1x–4x; o Animar não
 - [x] Vídeo padrão: **Omni 1.2 Flash, 720p, 1 vídeo** (24 cr). Veo 3.1 Lite (10 cr) só quando
       pedido; o modelo nunca troca sozinho. Confirmado: o Animar não tem 1x–4x
 - [x] Pós-produção local com ffmpeg: `video_compose` (grátis) monta cenas de vídeo e imagem
@@ -92,7 +97,7 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
 - [ ] Continuidade sem fila: storyboard primeiro (quadros-chave em paralelo, grátis, com o
       primeiro quadro como referência de personagem e estilo), depois cada clipe no modo
       **Frames** do quadro N ao N+1. O fim de um clipe é o começo do próximo e todos rodam em
-      paralelo. A confirmar: custo do modo Frames e quais modelos aceitam quadro inicial e final.
+      paralelo. Confirmado: Frames aceita Omni e Veo Lite; Omni 720p = 24 cr por clipe.
 - [x] Montagem com ffmpeg: corte, transições, mistura de áudio (`video_compose`).
 - [x] Legenda a partir do roteiro, queimada no vídeo (`video_compose`, estilos pop/karaokê).
 - [ ] Ferramenta de nível A/B/C que planeja as cenas, mostra o custo e chama `video_compose`.

@@ -334,8 +334,9 @@ class Flow:
             raise FlowError(f"Não consegui trocar o formato para {aspect}.")
 
     # ---------- references ("Ingredientes") ----------
-    async def _add_references(self, files: list[str]) -> list[str]:
-        """Upload local images and attach them to the open prompt as ingredients (references).
+    async def _add_references(self, files: list[str], opener=None) -> list[str]:
+        """Upload local images and attach them to the open prompt as ingredients (references),
+        or into a frame slot when `opener` is given (a locator to click that opens the picker).
         Returns the uploaded item ids."""
         page = self.page
         ids = []
@@ -350,7 +351,7 @@ class Flow:
             up = tmp / name
             from PIL import Image as _PIL
             _PIL.open(src).convert("RGB").save(up, "JPEG", quality=92)
-            await page.get_by_role("button", name=RX_ADD_INGREDIENT).last.click()
+            await (opener or page.get_by_role("button", name=RX_ADD_INGREDIENT).last).click()
             await page.wait_for_timeout(1200)
             async with page.expect_response(lambda r: "rpcids=maseQ" in r.url, timeout=90000) as info:
                 async with page.expect_file_chooser(timeout=15000) as fc:
@@ -639,6 +640,11 @@ class Flow:
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution,
                     "videos": 1, "item_url": page.url}
 
+        return await self._submit_video(box, prompt, cost, timeout_s)
+
+    async def _submit_video(self, box, prompt: str, cost: int, timeout_s: int,
+                            type_prompt: bool = True) -> dict:
+        page = self.page
         seen: list[str] = []
 
         async def collect(r: Response) -> None:
@@ -649,8 +655,9 @@ class Flow:
                     pass
 
         page.on("response", collect)
-        await box.click()
-        await page.keyboard.type(prompt)
+        if type_prompt:
+            await box.click()
+            await page.keyboard.type(prompt)
         async with page.expect_response(lambda r: "rpcids=eb1hJf" in r.url, timeout=60000) as info:
             await page.locator("button[type=submit]").last.click()
         body = await (await info.value).text()
@@ -684,6 +691,76 @@ class Flow:
         files = await self.download_video(item_id, prompt)
         _remember(files, item_id)
         return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}
+
+    async def frames_video(self, prompt: str, start_file: str, end_file: str | None = None,
+                           aspect: str = "9:16", model: str = "omni", resolution: str = "720p",
+                           max_credits: int = 30, dry_run: bool = False, timeout_s: int = 420) -> dict:
+        """Video from a START frame to an END frame (Flow "Frames"): the model only invents the
+        motion between two fixed images, so the product looks the same at both ends.
+        Always 1 video (forces x1)."""
+        if aspect not in VIDEO_ASPECTS:
+            raise FlowError(f"Vídeo só aceita {', '.join(VIDEO_ASPECTS)}.")
+        if model not in VIDEO_MODELS:
+            raise FlowError(f"Modelo de vídeo inválido: {model}. Opções: {', '.join(VIDEO_MODELS)}.")
+        page = self.page
+        await self.open_project()
+
+        async def radio(rx, what):
+            opt = page.get_by_role("radio", name=rx)
+            if not await opt.count():
+                raise FlowError(f"O Flow não mostrou a opção {what}.")
+            if await opt.first.get_attribute("aria-checked") != "true":
+                await opt.first.click()
+                await page.wait_for_timeout(700)
+            if await opt.first.get_attribute("aria-checked") != "true":
+                raise FlowError(f"Não consegui escolher {what}.")
+
+        async def settings_open():
+            await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
+            await page.wait_for_timeout(1200)
+
+        await settings_open()
+        await radio(re.compile(r"v[ií]deo\s*$", re.I), "Vídeo")
+        await radio(re.compile(r"frames\s*$", re.I), "Frames")
+        await radio(re.compile(rf"(^|\s){re.escape(aspect)}\s*$"), f"o formato {aspect}")
+        await radio(re.compile(rf"^\s*{re.escape(resolution)}(\s|$)", re.I), f"a resolução {resolution}")
+        await radio(re.compile(r"^\s*x1\s*$", re.I), "x1 (um vídeo)")
+        picker = page.locator("button,[role=button]").filter(has_text="arrow_drop_down")
+        picker = picker.filter(has_text=re.compile(r"omni|veo", re.I)).first
+        if not VIDEO_MODELS[model].search(await picker.inner_text()):
+            await picker.click()
+            await page.wait_for_timeout(800)
+            await page.get_by_role("menuitem", name=VIDEO_MODELS[model]).first.click()
+            await page.wait_for_timeout(1000)
+        if not VIDEO_MODELS[model].search(await picker.inner_text()):
+            raise FlowError(f"Não consegui escolher o modelo {model}.")
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(800)
+
+        slots = [("inicial|start", start_file)] + ([("final|end", end_file)] if end_file else [])
+        for rx, f in slots:
+            btn = page.get_by_role("button", name=re.compile(rf"^\s*({rx})\s*$", re.I)).first
+            await self._add_references([f], opener=btn)
+
+        box = page.get_by_role("textbox", name=RX_PROMPT)
+        await box.click()
+        await box.fill("")
+        await page.keyboard.type(prompt)
+        await settings_open()
+        cost = await self._cost_shown()
+        count_ok = await page.get_by_role("radio", name=re.compile(r"^\s*x1\s*$", re.I)).first.get_attribute("aria-checked")
+        await page.keyboard.press("Escape")
+        if count_ok != "true":
+            raise FlowError("A quantidade não está em x1; abortei para não gerar vídeos a mais.")
+        if cost < 0:
+            raise FlowError("Não consegui ler o custo do vídeo; abortei para não gastar créditos às cegas.")
+        if cost > max_credits:
+            raise FlowError(f"Este vídeo custaria {cost} créditos, acima do teto de {max_credits}. Abortei.")
+        if dry_run:
+            await box.fill("")
+            return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution,
+                    "videos": 1, "frames": [Path(f).name for _, f in slots]}
+        return await self._submit_video(box, prompt, cost, timeout_s, type_prompt=False)
 
     async def _open_video_item(self, item_id: str) -> None:
         page = self.page
@@ -826,6 +903,10 @@ async def _cli() -> None:
             print(json.dumps(out, ensure_ascii=False))
         elif cmd == "image-ref":  # image-ref <aspect> <ref file> <prompt>
             out = await f.generate_image(" ".join(sys.argv[4:]), aspect=sys.argv[2], references=[sys.argv[3]])
+            print(json.dumps(out, ensure_ascii=False))
+        elif cmd in ("frames", "frames-dry"):  # frames <start file> <end file|-> <prompt>
+            end = None if sys.argv[3] == "-" else sys.argv[3]
+            out = await f.frames_video(" ".join(sys.argv[4:]), sys.argv[2], end, dry_run=cmd == "frames-dry")
             print(json.dumps(out, ensure_ascii=False))
         elif cmd == "fetch-video":
             print(json.dumps(await f.download_video(sys.argv[2], "flow_video"), ensure_ascii=False))

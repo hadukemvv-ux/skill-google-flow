@@ -12,6 +12,7 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 | `flow_edit_image` | **Edita comentando em cima da imagem**: pontos `{x, y, comment}` (o Flow reconhece o objeto em cada ponto) e/ou uma instrução geral. Tudo numa geração, 0 créditos. |
 | `review_open` | Abre a imagem ou o vídeo numa janela do Edge para **você clicar/circular e escrever** o que mudar (no vídeo, cada marcação guarda o segundo). |
 | `review_result` | Devolve as suas marcações e uma prévia com os círculos numerados, prontas para `flow_edit_image`. |
+| `flow_frames_video` | Vídeo **entre uma imagem inicial e uma final** (modo Frames do Flow). Melhor opção com produto real: a foto real vai no final, e o produto fica igual. Padrão Omni 720p, 1 vídeo (24 créditos); `dry_run` mostra o custo. |
 | `flow_apply_video_notes` | Aplica as notas de um vídeo: salva o quadro do segundo marcado, edita esse quadro com as marcações (grátis), reanima (Omni, 24 créditos) e emenda original + clipe novo. **Ensaio sem gastar é o padrão.** |
 | `video_compose` | **Pós-produção local (grátis)**: junta clipes e imagens com transições, zoom/pan, profundidade 2.5D, cor, legendas (pop, karaokê), música com ducking, whoosh, logo e fades. 1080p, −14 LUFS. `plan_only` devolve os tempos de cada cena para cronometrar as legendas. |
 | `show_media` | Mostra uma imagem ou vídeo (tira de quadros) no chat. |
