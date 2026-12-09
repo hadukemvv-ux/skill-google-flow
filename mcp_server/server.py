@@ -111,7 +111,7 @@ def flow_login() -> str:
 @mcp.tool()
 async def flow_quota() -> dict:
     """Read the Google Flow credit balance and when it refills. Images and image edits cost 0
-    credits; video costs credits (Veo 3.1 Lite = 10, Omni 1.2 Flash 720p = 24)."""
+    credits; video costs credits (Omni 1.2 Flash 720p = 24, the default; Veo 3.1 Lite = 10)."""
     return await _run(Flow, "quota")
 
 
@@ -199,7 +199,8 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
 
 @mcp.tool()
 async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None = None,
-                             aspect: str | None = None, max_credits: int = 10,
+                             aspect: str | None = None, model: str = "omni",
+                             resolution: str = "720p", max_credits: int = 30,
                              dry_run: bool = False) -> list:
     """Turn a Flow image into an ~8 s video with sound (Flow's "Animar") and save the MP4 to
     Downloads/google-flow, with a preview strip of frames. THIS SPENDS CREDITS: confirm with
@@ -214,13 +215,18 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
       wobble, crumbs and droplets fly, bread squashes on impact). Without it Veo moves objects
       as rigid flat blocks ("looks like a JPEG falling").
     aspect: "16:9" or "9:16" (same as the image); omit to keep Flow's current one.
-    max_credits: refuse if Flow says it would cost more (Veo 3.1 Lite = 10; Omni 1.2 Flash 720p = 24).
-      If the current model is over budget the tool switches to Veo 3.1 Lite.
+    model: "omni" (default: Omni 1.2 Flash, Flow's newest and best; 720p = 24 credits) or
+      "veo_lite" (Veo 3.1 Lite, 10 credits; only when the user asks for economy/tests).
+      The model is never switched automatically.
+    resolution: "720p" (default) or "360p".
+    Always ONE video per call (Flow's Animar has no 1x-4x count).
+    max_credits: refuse if Flow says it would cost more (default 30).
     dry_run: go up to reading the cost and stop, spending nothing. Takes ~1-3 minutes."""
     final, err = _refine(prompt, spec, "video")
     if err:
         return err
     r = await _run(Flow, "animate", final, item_id=item_id, max_credits=max_credits,
+                   model=model, resolution=resolution,
                    dry_run=dry_run, aspect=aspect)
     if isinstance(r, dict) and "error" not in r:
         r["prompt_used"] = final
@@ -230,11 +236,11 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
 @mcp.tool()
 async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_prompt: str = "",
                                  motion_spec: dict | None = None, instruction: str = "",
-                                 max_credits: int = 10, dry_run: bool = True,
+                                 max_credits: int = 30, dry_run: bool = True,
                                  aspect: str | None = None) -> list:
     """Apply the user's review notes (from review_result on a Flow video) to that video:
     1) save the frame at the first note's second ("Guardar frame"), 2) edit that frame with the
-    point comments (free), 3) animate from the edited frame (Veo 3.1 Lite = 10 credits),
+    point comments (free), 3) animate from the edited frame (Omni 1.2 Flash, 24 credits),
     4) splice: the original up to that second + the new clip, in one MP4.
 
     marks: [{"t": seconds, "x": 0-1, "y": 0-1, "comment": "..."}] as review_result returns them

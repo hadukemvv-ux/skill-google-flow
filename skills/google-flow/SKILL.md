@@ -90,7 +90,8 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
 
 1. Abra a imagem e clique em **Animar** (ou mude o modo para **Vídeo** nas definições).
 2. Escolha o **modelo** no seletor:
-   - **Veo 3.1 - Lite** → **10 créditos**. Recomendado para custo.
+   - **Veo 3.1 - Lite** → **10 créditos**. Só quando o usuário pedir economia ou para testes.
+   - **Padrão: Omni 1.2 Flash, 720p.** O Animar gera sempre **1 vídeo** (não tem 1x–4x).
    - **Omni 1.2 Flash** → 360p/720p, 8 s → **24 créditos** (720p).
 3. Na caixa **"Como é que esta imagem se deve mover?"** descreva o movimento (e peça o
    áudio no prompt, ex.: "a soft ukulele melody plays" — o Veo gera som junto).

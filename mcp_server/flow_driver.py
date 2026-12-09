@@ -47,6 +47,10 @@ RX_ADD_TO_PROMPT = re.compile(r"^\s*(adicionar ao comando|add to prompt)\s*$", r
 RX_SAVE_FRAME =re.compile(r"^\s*(guardar|salvar|save) frame\s*$", re.I)
 RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
+VIDEO_MODELS = {
+    "omni": re.compile(r"^\s*omni\b", re.I),        # Omni 1.2 Flash: default, best quality (720p = 24 cr)
+    "veo_lite": re.compile(r"^\s*veo 3\.1\s*-\s*lite", re.I),  # economy (10 cr)
+}
 RX_VEO_LITE = re.compile(r"^\s*veo 3\.1\s*-\s*lite\s*$", re.I)
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX_COST = re.compile(r"usar\s+(\d+)\s*cr[ée]ditos?|use\s+(\d+)\s*credits?", re.I)
@@ -560,10 +564,13 @@ class Flow:
         await self.page.get_by_text(RX_ANIMATE).first.wait_for(timeout=30000)
         return self.page.url
 
-    async def _video_cost_panel(self, max_credits: int, aspect: str | None = None) -> int:
-        """Open the settings in animate view, set the aspect; if over budget, try Veo 3.1 Lite.
-        Return the cost."""
+    async def _video_cost_panel(self, max_credits: int, aspect: str | None = None,
+                                model: str = "omni", resolution: str = "720p") -> int:
+        """Open the settings in animate view; set aspect, model and resolution exactly as asked
+        (never switch model on its own). Return the cost shown. Animate always makes ONE video."""
         page = self.page
+        if model not in VIDEO_MODELS:
+            raise FlowError(f"Modelo de vídeo inválido: {model}. Opções: {', '.join(VIDEO_MODELS)}.")
         for attempt in range(4):
             await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
             await page.wait_for_timeout(1200)
@@ -574,35 +581,46 @@ class Flow:
             await page.wait_for_timeout(1000)
         else:
             raise FlowError("O painel de definições do vídeo não abriu.")
-        if aspect:  # video aspect radios read "crop_16_9 16:9" / "crop_9_16 9:16"
-            opt = page.get_by_role("radio", name=re.compile(rf"(^|\s){re.escape(aspect)}\s*$"))
+
+        async def pick_radio(rx, what):
+            opt = page.get_by_role("radio", name=rx)
             if not await opt.count():
                 await page.keyboard.press("Escape")
-                raise FlowError(f"O Flow não oferece o formato {aspect} para este vídeo.")
+                raise FlowError(f"O Flow não oferece {what} para este vídeo.")
             if await opt.first.get_attribute("aria-checked") != "true":
                 await opt.first.click()
                 await page.wait_for_timeout(600)
             if await opt.first.get_attribute("aria-checked") != "true":
-                raise FlowError(f"Não consegui trocar o formato do vídeo para {aspect}.")
-            cost = await self._cost_shown()
-        if cost > max_credits:
-            # The model picker is a button reading e.g. "Omni 1.2 Flash arrow_drop_down";
-            # its options are menuitems.
-            picker = page.locator("button,[role=button]").filter(has_text="arrow_drop_down")
-            picker = picker.filter(has_text=re.compile(r"omni|veo", re.I)).first
-            if await picker.count():
-                await picker.click()
-                await page.wait_for_timeout(800)
-                lite = page.get_by_role("menuitem", name=RX_VEO_LITE)
-                if await lite.count():
-                    await lite.first.click()
-                    await page.wait_for_timeout(1000)
-            cost = await self._cost_shown()
+                raise FlowError(f"Não consegui escolher {what}.")
+
+        if aspect:  # video aspect radios read "crop_16_9 16:9" / "crop_9_16 9:16"
+            await pick_radio(re.compile(rf"(^|\s){re.escape(aspect)}\s*$"), f"o formato {aspect}")
+        # The model picker is a button reading e.g. "Omni 1.2 Flash arrow_drop_down"; options are menuitems.
+        picker = page.locator("button,[role=button]").filter(has_text="arrow_drop_down")
+        picker = picker.filter(has_text=re.compile(r"omni|veo", re.I)).first
+        if not await picker.count():
+            raise FlowError("Não achei o seletor de modelo do vídeo.")
+        if not VIDEO_MODELS[model].search(await picker.inner_text()):
+            await picker.click()
+            await page.wait_for_timeout(800)
+            item = page.get_by_role("menuitem", name=VIDEO_MODELS[model])
+            if not await item.count():
+                await page.keyboard.press("Escape")
+                raise FlowError(f"O modelo {model} não aparece no seletor do Flow.")
+            await item.first.click()
+            await page.wait_for_timeout(1000)
+            if not VIDEO_MODELS[model].search(await picker.inner_text()):
+                raise FlowError(f"Não consegui trocar o modelo para {model}.")
+        res = page.get_by_role("radio", name=re.compile(rf"^\s*{re.escape(resolution)}\b", re.I))
+        if await res.count():
+            await pick_radio(re.compile(rf"^\s*{re.escape(resolution)}\b", re.I), f"a resolução {resolution}")
+        cost = await self._cost_shown()
         await page.keyboard.press("Escape")
         return cost
 
-    async def animate(self, prompt: str, item_id: str | None = None, max_credits: int = 10,
-                      timeout_s: int = 420, dry_run: bool = False, aspect: str | None = None) -> dict:
+    async def animate(self, prompt: str, item_id: str | None = None, max_credits: int = 30,
+                      timeout_s: int = 420, dry_run: bool = False, aspect: str | None = None,
+                      model: str = "omni", resolution: str = "720p") -> dict:
         """Turn an image item into a video (Animar). Refuses if the shown cost > max_credits.
         aspect: "16:9" or "9:16"; None keeps whatever Flow has selected."""
         if aspect and aspect not in VIDEO_ASPECTS:
@@ -612,13 +630,14 @@ class Flow:
         await page.get_by_text(RX_ANIMATE).first.click()
         box = page.get_by_role("textbox", name=RX_MOTION)
         await box.wait_for(timeout=15000)
-        cost = await self._video_cost_panel(max_credits, aspect)
+        cost = await self._video_cost_panel(max_credits, aspect, model, resolution)
         if cost < 0:
             raise FlowError("Não consegui ler o custo do vídeo; abortei para não gastar créditos às cegas.")
         if cost > max_credits:
             raise FlowError(f"Este vídeo custaria {cost} créditos, acima do teto de {max_credits}. Abortei.")
         if dry_run:
-            return {"dry_run": True, "credits_cost": cost, "item_url": page.url}
+            return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution,
+                    "videos": 1, "item_url": page.url}
 
         seen: list[str] = []
 
@@ -713,7 +732,7 @@ class Flow:
         return {"item_id": m.group(3), "at": at}
 
     async def apply_video_notes(self, video_item_id: str, motion_prompt: str, marks: list[dict],
-                                instruction: str = "", max_credits: int = 10, dry_run: bool = False,
+                                instruction: str = "", max_credits: int = 30, dry_run: bool = False,
                                 aspect: str | None = None) -> dict:
         """Apply review notes to a video: save the frame at the first note's second, edit that
         frame with the notes (free), animate from it (max_credits) and splice: original up to

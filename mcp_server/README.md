@@ -12,10 +12,10 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 | `flow_edit_image` | **Edita comentando em cima da imagem**: pontos `{x, y, comment}` (o Flow reconhece o objeto em cada ponto) e/ou uma instrução geral. Tudo numa geração, 0 créditos. |
 | `review_open` | Abre a imagem ou o vídeo numa janela do Edge para **você clicar/circular e escrever** o que mudar (no vídeo, cada marcação guarda o segundo). |
 | `review_result` | Devolve as suas marcações e uma prévia com os círculos numerados, prontas para `flow_edit_image`. |
-| `flow_apply_video_notes` | Aplica as notas de um vídeo: salva o quadro do segundo marcado, edita esse quadro com as marcações (grátis), reanima (Veo Lite, 10 créditos) e emenda original + clipe novo. **Ensaio sem gastar é o padrão.** |
+| `flow_apply_video_notes` | Aplica as notas de um vídeo: salva o quadro do segundo marcado, edita esse quadro com as marcações (grátis), reanima (Omni, 24 créditos) e emenda original + clipe novo. **Ensaio sem gastar é o padrão.** |
 | `video_compose` | **Pós-produção local (grátis)**: junta clipes e imagens com transições, zoom/pan, profundidade 2.5D, cor, legendas (pop, karaokê), música com ducking, whoosh, logo e fades. 1080p, −14 LUFS. `plan_only` devolve os tempos de cada cena para cronometrar as legendas. |
 | `show_media` | Mostra uma imagem ou vídeo (tira de quadros) no chat. |
-| `flow_animate_image` | Transforma uma imagem em vídeo de ~8 s **com áudio** (MP4 720p), em 16:9 ou 9:16. **Gasta créditos**; tem teto (`max_credits`, padrão 10) e troca para o Veo 3.1 Lite se o modelo atual passar do teto. `dry_run` mostra o custo sem gastar. |
+| `flow_animate_image` | Transforma uma imagem em vídeo de ~8 s **com áudio** (MP4 720p), em 16:9 ou 9:16. **Gasta créditos.** Padrão: **Omni 1.2 Flash, 720p, 1 vídeo** (24 créditos). `model="veo_lite"` (10 créditos) só quando você pedir economia. O modelo nunca troca sozinho; teto `max_credits` padrão 30. `dry_run` mostra o custo sem gastar. |
 | `gemini_generate_image` | Gera uma imagem pelo app do Gemini (Nano Banana), no mesmo Edge e com o mesmo login. Usa a cota diária do Gemini, separada da do Flow. Cada chamada cria um chat no seu histórico do Gemini. |
 | `flow_download_video` | Baixa um vídeo já pronto pelo `item_id` (sem custo). |
 

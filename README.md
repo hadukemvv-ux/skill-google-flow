@@ -18,7 +18,7 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 |---|---|---|
 | Gerar imagem | ✅ | ✅ (grátis no plano PRO) |
 | Editar imagem por texto | — | ✅ |
-| Gerar vídeo | ✅ (~360 créditos) | ✅ (Veo 3.1 Lite = 10 créditos) |
+| Gerar vídeo | ✅ (~360 créditos) | ✅ (Omni 1.2 Flash = 24 créditos; Veo 3.1 Lite = 10) |
 | Ler a cota | ✅ | ✅ |
 | Automação por script puro | ✅ | ❌ (geração exige navegador real — reCAPTCHA) |
 

@@ -43,6 +43,8 @@ GitHub** junto com a atualização deste arquivo.
 - [x] Refinador obrigatório: `spec` estruturado (o MCP escreve o comando final) ou prompt
       detalhado; comando vago é recusado com o que falta; `refine_prompt` mostra a prévia
 - [x] Vídeo exige o `item_id` exato da imagem (antes podia animar uma imagem antiga)
+- [x] Vídeo padrão: **Omni 1.2 Flash, 720p, 1 vídeo** (24 cr). Veo 3.1 Lite (10 cr) só quando
+      pedido; o modelo nunca troca sozinho. Confirmado: o Animar não tem 1x–4x
 - [x] Pós-produção local com ffmpeg: `video_compose` (grátis) monta cenas de vídeo e imagem
       com 20 transições, movimento de câmera (zoom e pan), **profundidade 2.5D (parallax)**,
       8 tratamentos de cor, legendas (pop, karaokê, caixa, título), música com ducking,
@@ -57,7 +59,7 @@ GitHub** junto com a atualização deste arquivo.
 
 ### Revisão: próximos
 - [ ] Notas de vídeo — `flow_apply_video_notes` implementado: salva o quadro do segundo marcado
-      ("Guardar frame"), edita o quadro com as marcações (grátis), reanima (Veo Lite, 10 cr)
+      ("Guardar frame"), edita o quadro com as marcações (grátis), reanima (Omni, 24 cr)
       e emenda original + clipe novo com ffmpeg. Ensaio sem gastar é o padrão.
       **Falta validar ao vivo** (o perfil estava em uso por outra sessão durante o teste).
 - [ ] Opção 2 para vídeo: edição nativa do Flow ("Descreva como editar este vídeo", Omni 1.2
