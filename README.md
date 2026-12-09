@@ -30,6 +30,7 @@ atrás de uma interface só.
 
 Fase de **investigação e protótipo**. O que existe hoje:
 
+- [skills/google-flow/SKILL.md](skills/google-flow/SKILL.md) — a skill: ensina um agente (ex.: Claude) a operar o Flow pelo navegador (gerar imagem, editar, animar vídeo, ver cota).
 - [FINDINGS.md](FINDINGS.md) — como o Flow funciona por dentro: chamadas internas, custos e o bloqueio de reCAPTCHA.
 - [tools/capture-hook.js](tools/capture-hook.js) — snippet de console usado para mapear as chamadas do Flow.
 
