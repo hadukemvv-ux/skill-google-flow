@@ -27,12 +27,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 from flow_driver import Flow, FlowError, item_for_file, open_login_window  # noqa: E402
 from gemini_driver import Gemini  # noqa: E402
 import prompt_refiner as refiner  # noqa: E402
+import post  # noqa: E402
 import review  # noqa: E402
 
 INSTRUCTIONS = """Google Flow / Gemini studio driven with the user's own Google login.
 Workflow: understand what the user wants -> write a precise command (spec or detailed prompt;
 the server refuses vague ones) -> generate -> show the preview -> offer review_open so the user
 can circle and comment -> apply with flow_edit_image / flow_apply_video_notes.
+Finish videos with video_compose (ffmpeg, free): transitions, captions, music, depth, grade.
 Always pass the user's own photos in `references`. Always pass item_id explicitly to video
 tools. Images and edits cost 0 credits; anything video costs credits: dry-run and confirm first."""
 
@@ -265,6 +267,53 @@ async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspe
     if err:
         return err
     return _with_previews(await _run(Gemini, "generate_image", final, aspect=aspect))
+
+
+@mcp.tool()
+async def video_compose(spec: dict, plan_only: bool = False) -> list:
+    """Assemble a finished video locally with ffmpeg (free, no credits): Flow/Gemini clips and
+    images in order, with transitions, camera motion, depth (parallax), colour grade, captions,
+    music with ducking, transition whooshes, logo and fades. Output 1080p MP4 in
+    Downloads/google-flow, normalised to -14 LUFS (social media standard).
+
+    spec = {
+      "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",
+      "scenes": [ {                                   # in order
+        "file": path (mp4 or image),
+        "start": s, "duration": s,                    # trim (images default 3 s)
+        "speed": 1.0,                                 # 0.5 slow-motion .. 2 fast
+        "keep_audio": true, "volume": 1.0,            # the clip's own Veo sound
+        "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down | parallax,
+            # videos: none/zoom_in/zoom_out. parallax (images): 2.5D depth, needs
+            # "background": the same photo WITHOUT the subject — make it free with
+            # flow_edit_image(instruction="Remove the <subject> completely; keep the same
+            # background, lighting and framing").
+        "grade": none | warm | cool | teal_orange | vivid | moody | film | bw,
+        "fit": cover | blur,                          # blur = 16:9 clip inside 9:16 on blurred fill
+        "transition": cut | fade | fadeblack | fadewhite | dissolve | slideleft | slideright |
+            slideup | slidedown | smoothleft | smoothup | wipeleft | wipeup | circleopen |
+            circleclose | zoomin | radial | pixelize | hblur | distance,   # to the NEXT scene
+        "transition_s": 0.5 } ],
+      "captions": {"style": pop | bold | box | karaoke | title, "position": bottom | center | top,
+                   "uppercase": bool, "items": [{"text": "...", "start": s, "end": s}]},
+      "music": {"file": path, "volume": 0.5, "duck": true, "start": s, "fade_in": 1, "fade_out": 2},
+      "clip_volume": 1.0,
+      "look": {"grade": ..., "vignette": bool, "grain": bool, "letterbox": bool,
+               "fade_in": 0.3, "fade_out": 0.6},
+      "whoosh": bool,                                 # sound effect on each transition
+      "logo": {"file": png, "position": top_right | top_left | bottom_right | bottom_left | center,
+               "width": 0.18, "opacity": 0.95} }
+
+    Times in captions are on the FINAL timeline: call with plan_only=true first to get each
+    scene's start/end after transitions, then time the captions. Show the result to the user
+    and offer review_open for notes."""
+    try:
+        if plan_only:
+            return [json.dumps(await asyncio.to_thread(post.plan, spec), ensure_ascii=False, indent=1)]
+        r = await asyncio.to_thread(post.compose, spec)
+    except (post.PostError, KeyError, ValueError) as e:
+        return _err(str(e))
+    return _with_previews(r)
 
 
 @mcp.tool()

@@ -536,6 +536,9 @@ class Flow:
             raise FlowError("O Flow não devolveu a imagem editada: " + re.sub(r"\s+", " ", body)[:300])
         source = (await self.page.evaluate("() => location.pathname")).rsplit("/", 1)[-1]
         ids = [b for _, b in re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body) if b != source]
+        if not ids:  # other response shape (e.g. instruction-only edit): first unknown id in the body
+            path_ids = set(re.findall(UUID, await self.page.evaluate("() => location.href")))
+            ids = [u for u in dict.fromkeys(re.findall(UUID, body)) if u not in path_ids and u != source]
         new_id = ids[0] if ids else None
         if new_id:
             state = _load_state()

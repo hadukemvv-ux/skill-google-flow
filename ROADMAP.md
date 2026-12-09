@@ -43,6 +43,13 @@ GitHub** junto com a atualização deste arquivo.
 - [x] Refinador obrigatório: `spec` estruturado (o MCP escreve o comando final) ou prompt
       detalhado; comando vago é recusado com o que falta; `refine_prompt` mostra a prévia
 - [x] Vídeo exige o `item_id` exato da imagem (antes podia animar uma imagem antiga)
+- [x] Pós-produção local com ffmpeg: `video_compose` (grátis) monta cenas de vídeo e imagem
+      com 20 transições, movimento de câmera (zoom e pan), **profundidade 2.5D (parallax)**,
+      8 tratamentos de cor, legendas (pop, karaokê, caixa, título), música com ducking,
+      whoosh nas transições, logo, vinheta, granulado, faixas de cinema e fade. Sai em 1080p
+      e −14 LUFS. Testado: reel 9:16 de 4 cenas em 25 s
+- [x] Profundidade sem modelo de profundidade: o Flow faz de graça a mesma foto sem o objeto
+      ("placa limpa") e o recorte sai da diferença entre as duas
 
 ### Revisão: próximos
 - [ ] Notas de vídeo — `flow_apply_video_notes` implementado: salva o quadro do segundo marcado
@@ -52,6 +59,8 @@ GitHub** junto com a atualização deste arquivo.
 - [ ] Opção 2 para vídeo: edição nativa do Flow ("Descreva como editar este vídeo", Omni 1.2
       Flash). Não mostra o custo antes de enviar; medir o custo uma vez antes de liberar.
 - [ ] Gemini: editar imagem enviada com as marcações desenhadas nela
+- [ ] Confirmar ao vivo o `item_id` da edição só com instrução (correção feita; o perfil estava
+      em uso por outra sessão no teste)
 - [ ] Editar no Flow uma imagem que não veio dele (enviar para o projeto primeiro)
 
 ## Próximos passos (em ordem)
@@ -78,15 +87,17 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
       primeiro quadro como referência de personagem e estilo), depois cada clipe no modo
       **Frames** do quadro N ao N+1. O fim de um clipe é o começo do próximo e todos rodam em
       paralelo. A confirmar: custo do modo Frames e quais modelos aceitam quadro inicial e final.
-- [ ] Montagem com ffmpeg: corte, transições, mistura de áudio.
-- [ ] Legenda a partir do roteiro (SRT queimado no vídeo).
+- [x] Montagem com ffmpeg: corte, transições, mistura de áudio (`video_compose`).
+- [x] Legenda a partir do roteiro, queimada no vídeo (`video_compose`, estilos pop/karaokê).
+- [ ] Ferramenta de nível A/B/C que planeja as cenas, mostra o custo e chama `video_compose`.
 - [ ] Levar esses aprendizados para a skill `fluxion-cinematic-motion`.
 
 ### 3. Música: Google Flow Music (Lyria)
 - [ ] Mapear o Google Flow Music (modelo Lyria) no mesmo perfil do Edge, com o mesmo login:
       chamadas internas, duração das faixas, custo e cota.
 - [ ] MCP: gerar trilha a partir do clima do roteiro e baixar o arquivo.
-- [ ] Usar a trilha na montagem dos vídeos (nível A/B/C), por baixo do áudio dos clipes do Veo.
+- [x] Mixagem pronta: `video_compose` põe qualquer trilha por baixo do som do Veo, com ducking.
+      Falta só a fonte (Flow Music / Lyria).
 
 ### 4. Duas frentes na mesma skill
 Mesmo MCP e mesmas ferramentas, com dois guias separados:
