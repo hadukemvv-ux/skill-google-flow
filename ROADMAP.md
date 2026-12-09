@@ -28,6 +28,17 @@ GitHub** junto com a atualização deste arquivo.
 - [x] Formato: imagem em 14 proporções (16:9, 9:16, 1:1, 4:5…); vídeo em 16:9 ou 9:16
 - [x] Imagens em paralelo: `flow_generate_images` (3 imagens em ~30 s, o tempo de uma)
 - [x] Confirmado: o perfil do Edge logado no Flow já entra no Gemini
+- [x] Resultados aparecem no próprio Claude (prévia da imagem; vídeo como tira de quadros)
+- [x] Revisão com marcações: `review_open` abre a imagem/vídeo, você clica ou circula e
+      comenta; `review_result` devolve as marcações e uma prévia com os círculos numerados
+- [x] Edição por comentário em cima do objeto: `flow_edit_image` usa o "Selecionar" do Flow
+      (Nano Banana 3 reconhece o objeto no ponto); várias marcações numa geração só, 0 créditos
+
+### Revisão: próximos
+- [ ] Vídeo: aplicar notas com tempo (editar o quadro daquele segundo e reanimar, ou
+      reescrever o movimento) com orçamento antes de gastar
+- [ ] Gemini: editar imagem enviada com as marcações desenhadas nela
+- [ ] Editar no Flow uma imagem que não veio dele (enviar para o projeto primeiro)
 
 ## Próximos passos (em ordem)
 
@@ -64,7 +75,6 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
 - [ ] Usar a trilha na montagem dos vídeos (nível A/B/C), por baixo do áudio dos clipes do Veo.
 
 ### Depois
-- [ ] Editar imagem por texto no MCP
 - [ ] Texto → vídeo direto
 - [ ] Rótulos da interface em inglês
 

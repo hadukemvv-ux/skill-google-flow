@@ -8,6 +8,10 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 | `flow_quota` | Saldo de créditos do Flow e data de reposição. |
 | `flow_generate_image` | Gera 1–4 imagens (Nano Banana 3, grátis no PRO) e salva em `Downloads/google-flow`. Formato à escolha (16:9, 9:16, 1:1, 4:5 e outros). Recusa se o Flow disser que custaria créditos. Devolve o `item_id`. |
 | `flow_generate_images` | Várias imagens **diferentes em paralelo** (até 8 prompts; 3 saem no tempo de 1). |
+| `flow_edit_image` | **Edita comentando em cima da imagem**: pontos `{x, y, comment}` (o Flow reconhece o objeto em cada ponto) e/ou uma instrução geral. Tudo numa geração, 0 créditos. |
+| `review_open` | Abre a imagem ou o vídeo numa janela do Edge para **você clicar/circular e escrever** o que mudar (no vídeo, cada marcação guarda o segundo). |
+| `review_result` | Devolve as suas marcações e uma prévia com os círculos numerados, prontas para `flow_edit_image`. |
+| `show_media` | Mostra uma imagem ou vídeo (tira de quadros) no chat. |
 | `flow_animate_image` | Transforma uma imagem em vídeo de ~8 s **com áudio** (MP4 720p), em 16:9 ou 9:16. **Gasta créditos**; tem teto (`max_credits`, padrão 10) e troca para o Veo 3.1 Lite se o modelo atual passar do teto. `dry_run` mostra o custo sem gastar. |
 | `gemini_generate_image` | Gera uma imagem pelo app do Gemini (Nano Banana), no mesmo Edge e com o mesmo login. Usa a cota diária do Gemini, separada da do Flow. Cada chamada cria um chat no seu histórico do Gemini. |
 | `flow_download_video` | Baixa um vídeo já pronto pelo `item_id` (sem custo). |
@@ -43,5 +47,9 @@ Variáveis: `GOOGLE_FLOW_MCP_HEADLESS=0` (usa janela fora da tela), `GOOGLE_FLOW
 O vídeo é baixado do player da página (arquivo original, 720p). O menu de download do Flow
 oferece 1080p/4K "aumentados", que não usamos.
 
-Ainda não implementado: edição de imagem por texto, texto → vídeo direto. Veja o
+Toda ferramenta que gera algo devolve também uma **prévia** (imagem, ou tira de quadros do
+vídeo), então o resultado aparece direto na conversa. A janela de revisão roda só em
+`127.0.0.1`, com um endereço aleatório por revisão.
+
+Ainda não implementado: texto → vídeo direto, aplicar notas de vídeo automaticamente. Veja o
 [ROADMAP](../ROADMAP.md).

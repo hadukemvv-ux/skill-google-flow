@@ -36,7 +36,12 @@ RX_IMAGE_TAB = re.compile(r"\b(imagem|image)\b", re.I)
 RX_ASPECT_BTN = re.compile(r"^\s*(formato|format|aspect ratio)\s*:", re.I)
 IMAGE_ASPECTS = ("16:9", "9:16", "1:1", "4:5", "3:4", "4:3", "3:2", "2:3", "5:4", "21:9", "4:1", "1:4", "8:1", "1:8")
 VIDEO_ASPECTS = ("16:9", "9:16")
-RX_ANIMATE =re.compile(r"^\s*(animar|animate)\s*$", re.I)
+RX_EDIT_BTN = re.compile(r"^\s*(edit\s+)?(editar|edit)\s*$", re.I)
+RX_SELECT_TOOL = re.compile(r"^\s*(selecionar|select)\s*$", re.I)
+RX_OBJECT_BOX = re.compile(r"descreva as altera..es para|describe (the )?changes (for|to)", re.I)
+RX_EDIT_PROMPT = re.compile(r"o que quer alterar|what do you want to change", re.I)
+RX_APPLY = re.compile(r"aplicar \d+ altera|apply \d+ change", re.I)
+RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
 RX_VEO_LITE = re.compile(r"^\s*veo 3\.1\s*-\s*lite\s*$", re.I)
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -52,6 +57,21 @@ def _load_state() -> dict:
         return json.loads(STATE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def _remember(files: list[str], item_id: str | None) -> list[str]:
+    """Map downloaded files to their Flow item, so a file can be reviewed/edited later."""
+    if item_id:
+        state = _load_state()
+        known = state.setdefault("files", {})
+        for f in files:
+            known[str(f)] = item_id
+        _save_state(state)
+    return files
+
+
+def item_for_file(path: str) -> str | None:
+    return _load_state().get("files", {}).get(str(path))
 
 
 def _save_state(state: dict) -> None:
@@ -244,7 +264,8 @@ class Flow:
             state = _load_state()
             state["last_item_id"] = item_id
             _save_state(state)
-        return {"files": await self._download(urls, prompt, "jpg"), "credits_cost": 0, "item_id": item_id}
+        files = _remember(await self._download(urls, prompt, "jpg"), item_id)
+        return {"files": files, "credits_cost": 0, "item_id": item_id}
 
     async def generate_images(self, prompts: list[str], aspect: str = "16:9", resolution: str = "2K",
                               timeout_s: int = 300) -> dict:
@@ -298,6 +319,94 @@ class Flow:
             else:
                 results.append({"prompt": p, "error": "sem resultado (recusado ou tempo esgotado)"})
         return {"results": results, "credits_cost": 0}
+
+    async def _main_image_box(self) -> dict:
+        """Bounding box of the big image shown in the item editor."""
+        # The editor draws the image centred ("contain") inside a wider canvas; the image's own
+        # ratio comes from the preview thumbnail on the right of the editor.
+        box = await self.page.evaluate("""() => {
+            const rect = e => e.getBoundingClientRect();
+            const canvases = [...document.querySelectorAll('canvas')].filter(c => rect(c).height > 300);
+            canvases.sort((a, b) => rect(b).width * rect(b).height - rect(a).width * rect(a).height);
+            if (!canvases.length) return null;
+            const c = rect(canvases[0]);
+            const prev = [...document.querySelectorAll('img')].filter(i => rect(i).height >= 100 && rect(i).x > c.x + c.width - 1);
+            let ratio = prev.length ? prev[0].naturalWidth / prev[0].naturalHeight : c.width / c.height;
+            let w = c.width, h = c.width / ratio;
+            if (h > c.height) { h = c.height; w = h * ratio; }
+            return {x: c.x + (c.width - w) / 2, y: c.y + (c.height - h) / 2, w, h};
+        }""")
+        if not box:
+            raise FlowError("Não achei a imagem no editor do Flow.")
+        return box
+
+    async def edit_image(self, marks: list[dict], instruction: str = "", item_id: str | None = None,
+                         timeout_s: int = 180) -> dict:
+        """Comment-on-the-image editing (Flow "Editar" > "Selecionar").
+
+        marks: [{"x": 0..1, "y": 0..1, "comment": "..."}] — x/y are fractions of the image width
+        and height; Flow detects the object under each point and the comment applies to it.
+        instruction: optional change for the whole image. All changes go in one generation.
+        """
+        if not marks and not instruction:
+            raise FlowError("Nada para editar: envie marcações ou uma instrução.")
+        page = self.page
+        await self.open_item(item_id)
+        await page.get_by_role("button", name=RX_EDIT_BTN).first.click()
+        await page.wait_for_timeout(1500)
+        if marks:
+            select = page.get_by_role("button", name=RX_SELECT_TOOL).first
+            if await select.get_attribute("aria-pressed") != "true":
+                await select.click()
+                await page.wait_for_timeout(800)
+        obj_box = page.get_by_role("textbox", name=RX_OBJECT_BOX).or_(page.get_by_placeholder(RX_OBJECT_BOX))
+        for i, m in enumerate(marks, 1):
+            x, y = float(m["x"]), float(m["y"])
+            if not (0 <= x <= 1 and 0 <= y <= 1):
+                raise FlowError(f"Marcação {i}: x e y devem estar entre 0 e 1.")
+            r = await self._main_image_box()
+            found = False
+            # If nothing is recognised right at the point, nudge the click a little around it.
+            for dx, dy in ((0, 0), (0.02, 0.02), (-0.02, -0.02)):
+                cx = min(max(x + dx, 0.01), 0.99)
+                cy = min(max(y + dy, 0.01), 0.99)
+                await page.mouse.click(r["x"] + cx * r["w"], r["y"] + cy * r["h"])
+                try:
+                    await obj_box.last.wait_for(timeout=8000)
+                    found = True
+                    break
+                except Exception:
+                    pass
+            if not found:
+                await page.screenshot(path=str(HOME / "last_edit_debug.png"))
+                raise FlowError(f"Marcação {i}: o Flow não reconheceu nada nesse ponto "
+                                f"(imagem em {[round(v) for v in r.values()]}).")
+            await obj_box.last.click()
+            await page.keyboard.type(str(m["comment"]))
+            await page.keyboard.press("Enter")
+            await page.wait_for_timeout(1200)
+        if instruction:
+            main = page.get_by_role("textbox", name=RX_EDIT_PROMPT).or_(page.get_by_placeholder(RX_EDIT_PROMPT)).first
+            await main.click()
+            await page.keyboard.type(instruction)
+        apply_btn = page.get_by_role("button", name=RX_APPLY)
+        target = apply_btn.first if await apply_btn.count() else page.get_by_role("button", name="Iniciar geração").first
+        async with page.expect_response(lambda r: "rpcids=ogiZ0b" in r.url, timeout=timeout_s * 1000) as info:
+            await target.click()
+        body = await (await info.value).text()
+        urls = _signed_urls(body, "image")
+        if not urls:
+            raise FlowError("O Flow não devolveu a imagem editada: " + re.sub(r"\s+", " ", body)[:300])
+        source = (await self.page.evaluate("() => location.pathname")).rsplit("/", 1)[-1]
+        ids = [b for _, b in re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body) if b != source]
+        new_id = ids[0] if ids else None
+        if new_id:
+            state = _load_state()
+            state["last_item_id"] = new_id
+            _save_state(state)
+        name = "edit_" + (instruction or " ".join(str(m["comment"]) for m in marks))
+        files = _remember(await self._download(urls, name, "jpg"), new_id)
+        return {"files": files, "credits_cost": 0, "item_id": new_id}
 
     async def open_item(self, item_id: str | None = None) -> str:
         """Open an image item's page (/edit/<itemId>); default: the last generated one."""
@@ -414,6 +523,7 @@ class Flow:
             why = f"terminou com estado {status}" if status else f"não ficou pronto em {timeout_s}s"
             raise FlowError(f"O vídeo {why} (créditos debitados: {cost}). Confira no projeto do Flow.")
         files = await self.download_video(item_id, prompt)
+        _remember(files, item_id)
         return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}
 
     async def download_video(self, item_id: str, name: str = "flow_video") -> list[str]:
@@ -474,6 +584,11 @@ async def _cli() -> None:
             args = sys.argv[2:]
             aspect = args.pop(0) if args and re.fullmatch(r"\d+:\d+", args[0]) else "16:9"
             print(json.dumps(await f.generate_images(args, aspect=aspect), ensure_ascii=False))
+        elif cmd == "edit":  # edit <item_id|last> '<json marks>' [instruction]
+            item = None if sys.argv[2] == "last" else sys.argv[2]
+            marks = json.loads(sys.argv[3]) if len(sys.argv) > 3 else []
+            instr = " ".join(sys.argv[4:])
+            print(json.dumps(await f.edit_image(marks, instr, item_id=item), ensure_ascii=False))
         elif cmd == "fetch-video":
             print(json.dumps(await f.download_video(sys.argv[2], "flow_video"), ensure_ascii=False))
         else:  # image / video / video-dry, with an optional leading aspect: image 9:16 <prompt>

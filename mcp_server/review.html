@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão</title>
+<style>
+  :root {
+    --bg: #121212; --panel: #1c1c1c; --line: #2c2c2c; --text: #ececec; --muted: #9a9a9a;
+    --accent: #ffcc33; --accent-ink: #1a1400; --danger: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; height: 100vh;
+         display: grid; grid-template-columns: 1fr 360px; }
+  main { position: relative; display: grid; place-items: center; padding: 24px; min-width: 0; }
+  #stage { position: relative; display: inline-block; max-width: 100%; max-height: calc(100vh - 120px);
+           cursor: crosshair; user-select: none; }
+  #stage img, #stage video { display: block; max-width: 100%; max-height: calc(100vh - 120px); }
+  #overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .hint { position: absolute; bottom: 20px; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 13px; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  header { padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  #list { flex: 1; overflow: auto; padding: 12px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .mark { display: grid; grid-template-columns: 28px 1fr 24px; gap: 8px; align-items: start; }
+  .num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+         display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .mark small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  textarea { width: 100%; resize: vertical; min-height: 54px; background: var(--bg); color: var(--text);
+             border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .del { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 0; }
+  .del:hover { color: var(--danger); }
+  .empty { color: var(--muted); font-size: 14px; }
+  footer { padding: 14px 20px 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  footer label { font-size: 13px; color: var(--muted); }
+  #send { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 12px;
+          font: inherit; font-weight: 700; cursor: pointer; }
+  #send:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; }
+    main { padding: 12px; }
+    #stage img, #stage video { max-height: 60vh; }
+    .hint { position: static; margin-top: 8px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+  #done { display: none; text-align: center; padding: 10px; color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <div id="stage"><canvas id="overlay"></canvas></div>
+  <div class="hint" id="hint"></div>
+</main>
+<aside>
+  <header>
+    <h1>O que você quer mudar?</h1>
+    <p id="sub">Clique num ponto ou arraste para circular. Depois escreva a mudança.</p>
+  </header>
+  <div id="list"><p class="empty" id="empty">Nenhuma marcação ainda.</p></div>
+  <footer>
+    <label for="general">Mudança na imagem inteira (opcional)</label>
+    <textarea id="general" placeholder="Ex.: deixe a luz mais quente, fim de tarde"></textarea>
+    <button id="send" disabled>Enviar para o Claude</button>
+    <div id="done">Enviado. Volte ao Claude e diga “pronto”.</div>
+  </footer>
+</aside>
+<script>
+const P = new URLSearchParams(location.search);
+const KIND = P.get("kind");               // "image" | "video"
+const TOKEN = P.get("t");
+const stage = document.getElementById("stage");
+const canvas = document.getElementById("overlay");
+const ctx = canvas.getContext("2d");
+const list = document.getElementById("list");
+const marks = [];
+let media, drag = null;
+
+if (KIND === "video") {
+  media = document.createElement("video");
+  media.controls = true; media.preload = "auto";
+  document.getElementById("sub").textContent =
+    "Pause no momento certo, clique ou arraste no quadro para marcar. Cada marcação guarda o segundo do vídeo.";
+} else {
+  media = document.createElement("img");
+}
+media.src = "media?t=" + TOKEN;
+stage.prepend(media);
+document.getElementById("hint").textContent = KIND === "video"
+  ? "Dica: use os controles para pausar; a marcação vale para aquele instante."
+  : "Dica: um clique marca o objeto; arrastar desenha um círculo.";
+
+function rel(e) {
+  const r = media.getBoundingClientRect();
+  return { x: Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1),
+           y: Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1), r };
+}
+function inControls(e) {   // leave the bottom strip of a video to its own controls
+  if (KIND !== "video") return false;
+  const r = media.getBoundingClientRect();
+  return e.clientY > r.bottom - 48;
+}
+stage.addEventListener("pointerdown", e => {
+  if (inControls(e)) return;
+  e.preventDefault();
+  if (KIND === "video") media.pause();
+  drag = rel(e); drag.cur = drag;
+});
+window.addEventListener("pointermove", e => { if (drag) { drag.cur = rel(e); draw(); } });
+window.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const end = rel(e), a = drag; drag = null;
+  const dx = (end.x - a.x) * a.r.width, dy = (end.y - a.y) * a.r.height;
+  const radPx = Math.hypot(dx, dy) / 2;
+  const m = radPx < 6
+    ? { x: a.x, y: a.y, r: 0.04 }
+    : { x: (a.x + end.x) / 2, y: (a.y + end.y) / 2, r: radPx / Math.min(a.r.width, a.r.height) };
+  if (KIND === "video") m.t = Math.round(media.currentTime * 100) / 100;
+  m.comment = "";
+  marks.push(m); render(); draw();
+  list.querySelector(".mark:last-child textarea").focus();
+});
+
+function draw() {
+  const r = media.getBoundingClientRect();
+  canvas.width = r.width * devicePixelRatio; canvas.height = r.height * devicePixelRatio;
+  canvas.style.width = r.width + "px"; canvas.style.height = r.height + "px";
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  const s = Math.min(r.width, r.height);
+  const now = KIND === "video" ? media.currentTime : null;
+  marks.forEach((m, i) => {
+    if (now !== null && Math.abs(now - m.t) > 0.6) return;
+    ring(m.x * r.width, m.y * r.height, Math.max(m.r * s, 14), i + 1);
+  });
+  if (drag && drag.cur) {
+    const cx = (drag.x + drag.cur.x) / 2 * r.width, cy = (drag.y + drag.cur.y) / 2 * r.height;
+    const rad = Math.hypot((drag.cur.x - drag.x) * r.width, (drag.cur.y - drag.y) * r.height) / 2;
+    ring(cx, cy, Math.max(rad, 14), marks.length + 1);
+  }
+}
+function ring(x, y, rad, n) {
+  ctx.lineWidth = 3; ctx.strokeStyle = "#ffcc33";
+  ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "#ffcc33"; ctx.beginPath(); ctx.arc(x + rad * .7, y - rad * .7, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#1a1400"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(n, x + rad * .7, y - rad * .7);
+}
+function render() {
+  list.innerHTML = "";
+  if (!marks.length) list.innerHTML = '<p class="empty">Nenhuma marcação ainda.</p>';
+  marks.forEach((m, i) => {
+    const row = document.createElement("div"); row.className = "mark";
+    const when = m.t !== undefined ? `aos ${m.t.toFixed(1)} s` : "";
+    row.innerHTML = `<div class="num">${i + 1}</div>
+      <div>${when ? `<small>${when}</small>` : ""}<textarea placeholder="O que mudar aqui?"></textarea></div>
+      <button class="del" title="Remover marcação" aria-label="Remover marcação ${i + 1}">×</button>`;
+    const ta = row.querySelector("textarea"); ta.value = m.comment;
+    ta.addEventListener("input", () => { m.comment = ta.value; check(); });
+    row.querySelector(".del").addEventListener("click", () => { marks.splice(i, 1); render(); draw(); });
+    if (KIND === "video") row.addEventListener("click", ev => { if (ev.target.tagName !== "TEXTAREA") { media.currentTime = m.t; } });
+    list.appendChild(row);
+  });
+  check();
+}
+const general = document.getElementById("general");
+general.addEventListener("input", check);
+function check() {
+  const ok = marks.every(m => m.comment.trim()) && (marks.length || general.value.trim());
+  document.getElementById("send").disabled = !ok;
+}
+document.getElementById("send").addEventListener("click", async () => {
+  const body = { marks: marks.map(m => ({ ...m, comment: m.comment.trim() })), instruction: general.value.trim() };
+  const res = await fetch("submit?t=" + TOKEN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (res.ok) { document.getElementById("send").style.display = "none"; document.getElementById("done").style.display = "block"; }
+});
+media.addEventListener(KIND === "video" ? "loadedmetadata" : "load", draw);
+if (KIND === "video") media.addEventListener("timeupdate", draw);
+window.addEventListener("resize", draw);
+</script>
+</body>
+</html>
