@@ -32,6 +32,11 @@ mudar o site. Use só na conta do próprio usuário.
 4. Escreva o prompt, ajuste as definições, dispare, **espere**, e **olhe a imagem/vídeo**
    gerado antes de dizer que terminou. Itere se não ficou bom.
 
+> **Sempre confira o custo antes de disparar.** O modo (Imagem/Vídeo) e o modelo
+> **persistem entre projetos**: se a última geração foi vídeo, um projeto novo abre em
+> vídeo. Abra as definições e leia a linha **"A geração vai usar N créditos"**. Para
+> imagem tem que estar **0**. Se não estiver, troque para **Imagem** antes de clicar.
+
 ## Gerar imagem
 
 - Nas definições, deixe o modo em **Imagem**. Modelo padrão: **Nano Banana 3**.
@@ -39,8 +44,12 @@ mudar o site. Use só na conta do próprio usuário.
   **x1–x4**, proporção **16:9 / 9:16**.
 - **Custo: 0 créditos** no plano PRO (imagem é ilimitada; pode haver limite diário,
   não confirmado).
-- Escreva o prompt, clique em **Iniciar geração**. A imagem aparece em ~15–20 s.
-- Baixe pelo botão **Transferir** do item, ou olhe-a direto para revisar.
+- Escreva o prompt, clique em **Iniciar geração**. A imagem aparece em ~20–30 s
+  (antes disso fica um placeholder borrado; não confunda com o resultado).
+- Baixe pelo botão **Transferir** (ícone de download) do item: baixa direto, sem menu,
+  para a pasta **Downloads** do usuário, com nome tipo `Ceramic_owl_reading_newspaper_<id>.jpg`
+  (JPG, 2720×1530 em 2K 16:9). O arquivo mantém a data de criação da imagem, então
+  procure pelo nome, não pela data de modificação.
 
 ## Editar imagem (por texto)
 
