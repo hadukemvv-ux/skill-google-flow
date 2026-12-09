@@ -47,7 +47,9 @@ GitHub** junto com a atualização deste arquivo.
       recusa descrever a aparência e trava objetos, cores e logos. (O hambúrguer no Omni ganhou
       gergelim, cheddar e outra bandeira porque o comando contradizia a imagem inicial.)
 - [x] Modo Frames: `flow_frames_video` (imagem inicial e final; Omni aceita; 24 cr; força x1).
-      A barra de vídeo do Flow tem 1x–4x; o Animar não
+      A barra de vídeo do Flow tem 1x–4x; o Animar não. Testado com o hambúrguer: bandeira,
+      pão e queijo certos do início ao fim. O Frames às vezes não responde pelo `eb1hJf`; o
+      MCP então acha o vídeo pelo próprio comando e baixa sem gastar de novo
 - [x] Vídeo padrão: **Omni 1.2 Flash, 720p, 1 vídeo** (24 cr). Veo 3.1 Lite (10 cr) só quando
       pedido; o modelo nunca troca sozinho. Confirmado: o Animar não tem 1x–4x
 - [x] Pós-produção local com ffmpeg: `video_compose` (grátis) monta cenas de vídeo e imagem

@@ -760,7 +760,51 @@ class Flow:
             await box.fill("")
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution,
                     "videos": 1, "frames": [Path(f).name for _, f in slots]}
-        return await self._submit_video(box, prompt, cost, timeout_s, type_prompt=False)
+        try:
+            return await self._submit_video(box, prompt, cost, timeout_s, type_prompt=False)
+        except Exception as e:
+            if "eb1hJf" not in str(e) and "Timeout" not in e.__class__.__name__ and "Timeout" not in str(e):
+                raise
+        # Frames sometimes answers with another RPC: find the new item by its prompt and wait for it.
+        return await self._find_video_by_prompt(prompt, cost, timeout_s)
+
+    async def _find_video_by_prompt(self, prompt: str, cost: int, timeout_s: int) -> dict:
+        page = self.page
+        project = (await self.open_project()).split("/project/")[-1].split("/")[0]
+        key = prompt[len(prompt) // 2: len(prompt) // 2 + 60]  # middle: past the shared lock sentence
+        deadline = time.monotonic() + timeout_s
+        tried: set[str] = set()
+        while time.monotonic() < deadline:
+            bodies: list[str] = []
+
+            async def grab(r: Response) -> None:
+                if "batchexecute" in r.url:
+                    try:
+                        bodies.append(await r.text())
+                    except Exception:
+                        pass
+
+            page.on("response", grab)
+            await page.reload(wait_until="domcontentloaded")
+            await page.wait_for_timeout(9000)
+            page.remove_listener("response", grab)
+            cands: list[str] = []
+            for b in bodies:
+                i = b.find(key)
+                if i >= 0:
+                    ids = [u for u in re.findall(UUID, b[max(0, i - 4000):i]) if u != project]
+                    cands += list(reversed(ids))[:3]
+            for cid in dict.fromkeys(cands):
+                try:
+                    files = await self.download_video(cid, prompt)
+                except FlowError:
+                    continue
+                _remember(files, cid)
+                _set_last_item(cid)
+                return {"files": files, "credits_cost": cost, "item_id": cid}
+            await page.wait_for_timeout(15000)
+        raise FlowError(f"O vídeo foi pedido (créditos: {cost}) mas não achei o arquivo em {timeout_s}s. "
+                        "Confira no projeto do Flow e use flow_download_video.")
 
     async def _open_video_item(self, item_id: str) -> None:
         page = self.page
