@@ -33,7 +33,8 @@ VIDEO_FIELDS = {
                "sags and drips; shredded meat strands separate, flutter and settle loosely; lettuce "
                "edges flutter and fold on impact; tomato slices wobble, release juice droplets; "
                "buns squash slightly and bounce; crumbs and sauce splash outwards; steam curls",
-    "camera_move": "camera movement: static, slow push-in, orbit left, crane up, handheld...",
+    "camera_move": "camera movement: static, slow zoom in, zoom out back to the original framing. With a "
+                   "reference photo NEVER orbit/pan/tilt/crane or reveal new background (it gets invented)",
     "pace": "speed and timing over the ~8 s clip (slow-motion, quick, holds at the end)",
     "end": "what the last frame shows",
     "sound": "audio: music style, ambience, effects, or 'no music'",
@@ -82,7 +83,39 @@ def required(kind: str) -> tuple[str, ...]:
 
 ANCHOR = ("Animate the provided frame(s) exactly as they are: keep every object, shape, colour, "
           "texture, logo and lettering identical; do not redesign, recolour, replace or add objects, "
-          "and do not cut to a new composition.")
+          "and do not cut to a new composition. The background is only what the photo shows: the camera "
+          "never reveals anything outside the original frame (no orbit, pan, tilt, crane or pulling back "
+          "past the original framing), so no new walls, objects or room details are invented.")
+
+# With a photo, a moving camera makes the model INVENT the unseen room (an air conditioner that
+# was never there). Allowed: static camera, zoom in, zoom back out to the original framing;
+# the product itself may float, turn or move.
+_CAM_BAD = re.compile(
+    r"\b(orbit\w*|arc(s|ing)?|pan(s|ning|ned)?|tilt\w*|crane\w*|truck\w*|tracking|track(s|ing)? "
+    r"(left|right|around)|circl\w* around|around the (burger|product|subject|table)|360|"
+    r"(lower|higher|low|high|different|side|top|new) angle|from (the )?(side|above|below|behind)|"
+    r"reveal\w*|handheld|whip|fly(ing)? (through|over|around)|moves? (left|right|around)|"
+    r"panorâmica|gira(ndo)? em volta|ao redor)\b", re.I)
+_CAM_OUT = re.compile(r"\b(zoom\w* out|pull\w*[ -]?back|dolly\w* out|widen\w*|wider shot|abre o plano)\b", re.I)
+_CAM_OUT_OK = re.compile(r"original fram|starting fram|first frame|initial fram|enquadramento original", re.I)
+
+
+def camera_problem(text: str) -> str | None:
+    """Why a camera description would invent unseen background (None = fine)."""
+    t = text or ""
+    m = _CAM_BAD.search(t)
+    if m:
+        return m.group(0)
+    m = _CAM_OUT.search(t)
+    if m and not _CAM_OUT_OK.search(t):
+        return m.group(0)
+    return None
+
+
+CAMERA_RULE = ("Com foto de referência, a câmera não pode mostrar o que a foto não mostra (o modelo "
+               "inventa o ambiente: paredes, ar-condicionado, objetos). Use câmera estática, zoom in, ou "
+               "zoom out só de volta ao enquadramento original; o movimento fica no produto (flutuar, "
+               "girar, montar, o queijo escorrer). Trecho recusado: ")
 
 
 def build(spec: dict, kind: str, anchored: bool = False) -> str:
@@ -97,6 +130,10 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
             raise ValueError(
                 f"Com imagem de referência/quadro, não descreva a aparência ({', '.join(extra)}): a imagem "
                 "manda. Descreva só o que MUDA (motion, physics, camera_move, pace, sound) e, se quiser, keep.")
+    if anchored and kind == "video":
+        bad = camera_problem(spec.get("camera_move", "") + " " + spec.get("motion", ""))
+        if bad:
+            raise ValueError(CAMERA_RULE + repr(bad))
     missing = [f for f in required(kind) if f not in spec]
     if missing:
         raise ValueError(missing_message(kind, missing))
@@ -137,6 +174,8 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
             parts.append(f"Keep consistent throughout: {s['keep']}.")
         base_avoid = ("rigid stiff objects sliding like flat cut-outs or stickers, layers moving as solid blocks, "
                       "morphing, warping, flicker, unreadable or changing logos")
+        if "voiceover" not in s:  # the user prefers captions: no spoken words unless asked
+            base_avoid += ", any speech, narration or spoken words"
         parts.append(f"Avoid: {base_avoid}" + (f", {s['avoid']}" if "avoid" in s else "") + ".")
         return " ".join(parts)
     parts = [s["change"] + (f" — on {s['where']}" if "where" in s else "") + "."]
@@ -182,4 +221,8 @@ def resolve(prompt: str | None, spec: dict | None, kind: str, anchored: bool = F
     gaps = check(prompt or "", kind)
     if gaps:
         raise ValueError(missing_message(kind, gaps))
+    if anchored and kind == "video":
+        bad = camera_problem(prompt)
+        if bad:
+            raise ValueError(CAMERA_RULE + repr(bad))
     return (ANCHOR + " " + prompt.strip()) if anchored and kind == "video" else prompt.strip()

@@ -41,7 +41,10 @@ Videos (spend credits or Gemini quota: dry_run and confirm first; always pass it
   and sound, never the product's look;
 - real product that must end exactly on a photo: flow_frames_video (end = the improved photo);
 - otherwise google_generate_video (service=auto spends the Gemini allowance first);
-- voiceover or dialogue: flow_ingredients_video (voice + spec.voiceover);
+- text in the video: CAPTIONS by default (video_compose), music only, no voice; a spoken
+  voiceover (flow_ingredients_video) only when the user asks for one;
+- with a photo the camera stays still (zoom in, or back out to the original framing): moving
+  it makes the model invent the room; the product moves instead (float, turn, assemble);
 - longer with continuity: flow_extend_video; change a finished video: flow_edit_video.
 Check both quotas with google_quota. Finish with video_compose (ffmpeg, free)."""
 
@@ -223,6 +226,8 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
     user's reference images (product, person, place, style) and optionally a VOICE that speaks a
     narration or a line of dialogue. Use it for ads with voiceover, a spokesperson, or a scene
     that must contain the real product. Confirm with the user first; dry_run reads the cost.
+    The user's default is captions (video_compose) and music, NO voice: use `voice` only when
+    the user explicitly asks for a spoken voiceover.
 
     voice: one of Flow's voices: Achernar (F, soft, high), Achird (M, friendly, mid),
       Algenib (M, gravelly, low), Algieba (M, easy-going), Alnilam (M, firm), Aoede (F, breezy),

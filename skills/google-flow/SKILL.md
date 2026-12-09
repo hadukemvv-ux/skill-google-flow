@@ -40,7 +40,10 @@ Se as ferramentas `flow_*`, `google_*` e `gemini_*` existirem, use-as em vez de 
 8. **Com imagem de referência, a imagem manda.** O comando de vídeo descreve só o que muda
    (movimento, física, câmera, som), nunca a aparência do produto: descrever convida o modelo a
    redesenhar (o hambúrguer ganhou gergelim e cheddar assim). O movimento tem que bater com a
-   imagem inicial. Produto real: `flow_frames_video`; o quadro final é a **versão melhorada** da foto do
+   imagem inicial. **Câmera parada com foto:** estática, zoom in ou zoom out só de volta ao
+   enquadramento original; nada de órbita, arco, pan ou ângulo novo, porque o modelo inventa o
+   ambiente que a foto não mostra (um ar-condicionado que não existia). Quem se mexe é o produto:
+   flutua, gira, monta, o queijo escorre. O MCP recusa câmera que revela fundo. Produto real: `flow_frames_video`; o quadro final é a **versão melhorada** da foto do
    usuário (se ele pediu para melhorar), senão a foto original. O inicial sai dessa mesma versão. Sem
    referência, aí sim um comando completo do que a pessoa quer.
 9. **Vídeo com vida.** O modelo de vídeo só anima o que o comando descreve. Diga como CADA material se
@@ -49,8 +52,9 @@ Se as ferramentas `flow_*`, `google_*` e `gemini_*` existirem, use-as em vez de 
    migalhas e respingos voam; vapor sobe. Sem isso tudo cai como bloco rígido ("JPEG caindo").
 10. **Vídeo mais longo:** use `flow_extend_video` (Prolongar, 3-10 s, 3 créditos/s) em vez de
    emendar clipes soltos: a continuação parte do último quadro, sem corte.
-11. **Locução e fala:** `flow_ingredients_video` com `voice` (15 vozes) e o texto exato em
-   `spec.voiceover` (idioma e tom; até ~20 palavras em 8 s). Combine com `flow_extend_video`.
+11. **Texto no vídeo = legenda.** Padrão: música e legendas (`video_compose`), sem voz; o
+   comando já pede "sem fala". Locução falada (`flow_ingredients_video` com `voice` e
+   `spec.voiceover`) só quando o usuário pedir.
 12. **Montagem (`video_compose`) só lapida movimento real.** Zoom ou recorte em foto parada
    parece barato: use foto só como batida curta ou cartela final. Um assunto por vídeo, cortes
    ou fades curtos, transição chamativa no máximo uma vez, legendas de 2 a 4 palavras.

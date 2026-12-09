@@ -148,6 +148,13 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
 - [ ] Texto → vídeo direto
 - [ ] Rótulos da interface em inglês
 
+### Decisões de estilo (feedback do autor, 09/12)
+- [x] Com foto, câmera parada: estática, zoom in, zoom out só até o enquadramento original. Órbita,
+      arco, pan e ângulo novo inventam o ambiente (apareceu um ar-condicionado que não existia).
+      O refinador recusa. O movimento fica no produto (flutuar, girar, montar)
+- [x] Texto no vídeo por legenda (`video_compose`) e música; voz só quando pedida. O comando de
+      vídeo sem `voiceover` pede "sem fala"
+
 ## Limitações conhecidas
 
 - Não oficial: usa o site como o usuário. Mudanças na tela quebram até ajustarmos.
