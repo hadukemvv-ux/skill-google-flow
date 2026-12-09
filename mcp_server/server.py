@@ -207,8 +207,12 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
 
     item_id (required): the exact image to animate — the item_id returned by the generate/edit
       call for that image. Never guess it.
-    COMMAND QUALITY IS ENFORCED: pass `spec` (motion*, camera_move*, sound*, start, pace, end,
-      keep, avoid) or a detailed `prompt` that covers motion, camera movement and sound.
+    COMMAND QUALITY IS ENFORCED: pass `spec` (motion*, physics*, camera_move*, sound*, start,
+      pace, end, keep, avoid) or a detailed `prompt` covering motion, physics, camera and sound.
+      physics is what makes it look alive: describe how EACH material deforms and reacts
+      (cheese stretches and drips, meat strands separate and settle, leaves flutter, slices
+      wobble, crumbs and droplets fly, bread squashes on impact). Without it Veo moves objects
+      as rigid flat blocks ("looks like a JPEG falling").
     aspect: "16:9" or "9:16" (same as the image); omit to keep Flow's current one.
     max_credits: refuse if Flow says it would cost more (Veo 3.1 Lite = 10; Omni 1.2 Flash 720p = 24).
       If the current model is over budget the tool switches to Veo 3.1 Lite.
@@ -283,11 +287,10 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
         "start": s, "duration": s,                    # trim (images default 3 s)
         "speed": 1.0,                                 # 0.5 slow-motion .. 2 fast
         "keep_audio": true, "volume": 1.0,            # the clip's own Veo sound
-        "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down | parallax,
-            # videos: none/zoom_in/zoom_out. parallax (images): 2.5D depth, needs
-            # "background": the same photo WITHOUT the subject — make it free with
-            # flow_edit_image(instruction="Remove the <subject> completely; keep the same
-            # background, lighting and framing").
+        "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down,
+            # subtle (6-8%). Real motion must come from Veo clips: use still images only as
+            # short beats (<= 2 s) or end cards. (parallax exists but is experimental: the
+            # cut-out shows hard edges; do not use it in deliverables.)
         "grade": none | warm | cool | teal_orange | vivid | moody | film | bw,
         "fit": cover | blur,                          # blur = 16:9 clip inside 9:16 on blurred fill
         "transition": cut | fade | fadeblack | fadewhite | dissolve | slideleft | slideright |
@@ -304,6 +307,8 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
       "logo": {"file": png, "position": top_right | top_left | bottom_right | bottom_left | center,
                "width": 0.18, "opacity": 0.95} }
 
+    Editing taste: one subject/story per video (never mix unrelated clips), mostly cuts or
+    short fades (0.2-0.4 s); flashy transitions at most once; captions short (2-4 words).
     Times in captions are on the FINAL timeline: call with plan_only=true first to get each
     scene's start/end after transitions, then time the captions. Show the result to the user
     and offer review_open for notes."""

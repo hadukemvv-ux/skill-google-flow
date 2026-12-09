@@ -108,11 +108,11 @@ def _zoompan(motion: str, N: int, W: int, H: int) -> str:
     c_x, c_y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
     z, x, y = "1", c_x, c_y
     if motion == "zoom_in":
-        z = f"1+0.15*on/{N}"
+        z = f"1+0.06*on/{N}"
     elif motion == "zoom_out":
-        z = f"1.15-0.15*on/{N}"
+        z = f"1.06-0.06*on/{N}"
     elif motion in ("pan_left", "pan_right", "pan_up", "pan_down"):
-        z = "1.15"
+        z = "1.08"
         p = f"on/{N}" if motion in ("pan_right", "pan_down") else f"(1-on/{N})"
         if motion in ("pan_left", "pan_right"):
             x = f"(iw-iw/zoom)*{p}"
@@ -202,7 +202,7 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
         chains.append(_fit("0:v", W, H, fit, "f"))
         mv = ""
         if motion in ("zoom_in", "zoom_out"):
-            a = "0.12*n" if motion == "zoom_in" else f"0.12*({N}-n)"
+            a = "0.06*n" if motion == "zoom_in" else f"0.06*({N}-n)"
             mv = f",scale=w='trunc({W}*(1+{a}/{N})/2)*2':h=-2:eval=frame,crop={W}:{H}"
         elif motion != "none":
             raise PostError(f"Cena {i + 1}: em vídeo use motion none, zoom_in ou zoom_out.")

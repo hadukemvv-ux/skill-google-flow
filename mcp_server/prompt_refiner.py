@@ -29,6 +29,10 @@ IMAGE_REQUIRED = ("style", "subject", "setting", "composition", "lighting")
 VIDEO_FIELDS = {
     "start": "what is on screen at the first frame (usually the source image)",
     "motion": "what moves and how, in order (beat by beat if there are several)",
+    "physics": "how EACH material behaves, so nothing moves like a rigid cut-out: cheese stretches, "
+               "sags and drips; shredded meat strands separate, flutter and settle loosely; lettuce "
+               "edges flutter and fold on impact; tomato slices wobble, release juice droplets; "
+               "buns squash slightly and bounce; crumbs and sauce splash outwards; steam curls",
     "camera_move": "camera movement: static, slow push-in, orbit left, crane up, handheld...",
     "pace": "speed and timing over the ~8 s clip (slow-motion, quick, holds at the end)",
     "end": "what the last frame shows",
@@ -36,7 +40,7 @@ VIDEO_FIELDS = {
     "keep": "what must not change: logos, product shape, colours, faces",
     "avoid": "what must not happen (morphing, text glitches, extra objects)",
 }
-VIDEO_REQUIRED = ("motion", "camera_move", "sound")
+VIDEO_REQUIRED = ("motion", "physics", "camera_move", "sound")
 
 EDIT_FIELDS = {
     "change": "the exact change, with concrete details",
@@ -58,6 +62,9 @@ SIGNALS = {
     "camera_move": r"camera|push|pull|dolly|orbit|pan|tilt|crane|static|handheld|zoom|tracking|câmera|camera fixa",
     "motion": r"move|moving|spin|rotate|fall|drop|rise|walk|turn|fly|flow|slide|assemble|stack|explode|"
               r"gira|cai|sobe|anda|monta|move",
+    "physics": r"stretch|drip|droop|sag|ooze|melt|bounce|wobble|jiggle|flutter|squash|squish|splash|"
+               r"droplet|crumb|strand|fiber|fibre|steam|deform|bend|fold|ripple|flex|"
+               r"estica|escorr|derret|balan|quica|treme|respinga|migalh|fiapo|vapor|amass|dobra",
     "sound": r"music|sound|audio|ambience|ambient|sfx|silent|no music|jazz|beat|música|musica|som|trilha",
 }
 MIN_WORDS = {"image": 35, "video": 25, "edit": 6}
@@ -103,6 +110,7 @@ def build(spec: dict, kind: str) -> str:
         if "start" in s:
             parts.append(f"Opening frame: {s['start']}.")
         parts.append(f"Action: {s['motion']}.")
+        parts.append(f"Physical detail, everything soft and alive (never rigid flat layers): {s['physics']}.")
         parts.append(f"Camera: {s['camera_move']}.")
         if "pace" in s:
             parts.append(f"Pacing: {s['pace']}.")
@@ -111,7 +119,9 @@ def build(spec: dict, kind: str) -> str:
         parts.append(f"Audio: {s['sound']}.")
         if "keep" in s:
             parts.append(f"Keep consistent throughout: {s['keep']}.")
-        parts.append(f"Avoid: {s.get('avoid', 'morphing, warping, flicker, unreadable text')}.")
+        base_avoid = ("rigid stiff objects sliding like flat cut-outs or stickers, layers moving as solid blocks, "
+                      "morphing, warping, flicker, unreadable or changing logos")
+        parts.append(f"Avoid: {base_avoid}" + (f", {s['avoid']}" if "avoid" in s else "") + ".")
         return " ".join(parts)
     parts = [s["change"] + (f" — on {s['where']}" if "where" in s else "") + "."]
     if "keep" in s:
@@ -129,7 +139,7 @@ def check(prompt: str, kind: str) -> list[str]:
     if words < MIN_WORDS[kind]:
         gaps.append(f"detalhe (tem {words} palavras; mínimo {MIN_WORDS[kind]})")
     dims = {"image": ("style", "setting", "composition", "lighting"),
-            "video": ("motion", "camera_move", "sound"),
+            "video": ("motion", "physics", "camera_move", "sound"),
             "edit": ()}[kind]
     for d in dims:
         if not re.search(SIGNALS[d], text, re.I):

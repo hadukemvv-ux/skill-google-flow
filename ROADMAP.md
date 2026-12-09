@@ -48,8 +48,12 @@ GitHub** junto com a atualização deste arquivo.
       8 tratamentos de cor, legendas (pop, karaokê, caixa, título), música com ducking,
       whoosh nas transições, logo, vinheta, granulado, faixas de cinema e fade. Sai em 1080p
       e −14 LUFS. Testado: reel 9:16 de 4 cenas em 25 s
-- [x] Profundidade sem modelo de profundidade: o Flow faz de graça a mesma foto sem o objeto
-      ("placa limpa") e o recorte sai da diferença entre as duas
+- [~] Profundidade (parallax) por diferença com a "placa limpa": **ficou ruim** (bordas duras,
+      pedaços do fundo no recorte, cara de papelão). Experimental; não usar em entregas
+- [x] Lição dos testes: zoom/recorte em foto parada parece barato. A montagem só lapida
+      movimento real do Veo; movimentos em foto ficaram sutis (6–8%)
+- [x] Refinador de vídeo exige `physics` (como cada material se comporta). O vídeo do
+      hambúrguer caía em blocos rígidos porque o comando só dizia "as camadas caem"
 
 ### Revisão: próximos
 - [ ] Notas de vídeo — `flow_apply_video_notes` implementado: salva o quadro do segundo marcado
