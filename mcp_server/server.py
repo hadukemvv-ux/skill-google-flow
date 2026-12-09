@@ -15,6 +15,7 @@ except ImportError:  # mcp 1.x
 
 sys.path.insert(0, str(Path(__file__).parent))
 from flow_driver import Flow, FlowError, open_login_window  # noqa: E402
+from gemini_driver import Gemini  # noqa: E402
 
 mcp = MCPServer("google-flow")
 _lock = asyncio.Lock()  # one browser on the profile at a time
@@ -23,8 +24,8 @@ _lock = asyncio.Lock()  # one browser on the profile at a time
 @mcp.tool()
 def flow_login() -> str:
     """Open a normal Edge window on the MCP's own profile so the user can sign in to Google
-    and open Flow once. The user must close that window afterwards. Call this when another
-    tool says the profile is not set up or not signed in."""
+    once. That one login serves both Flow and Gemini. The user must close that window
+    afterwards. Call this when another tool says the profile is not set up or not signed in."""
     return open_login_window()
 
 
@@ -113,6 +114,21 @@ async def flow_download_video(item_id: str) -> dict:
         try:
             async with Flow() as f:
                 return {"files": await f.download_video(item_id)}
+        except FlowError as e:
+            return {"error": str(e)}
+
+
+@mcp.tool()
+async def gemini_generate_image(prompt: str, aspect: str = "16:9") -> dict:
+    """Generate one image in the Gemini app (Nano Banana) with the user's Google login, and save
+    the original-size file to Downloads/google-flow. Uses the GEMINI daily image quota, which is
+    separate from Flow's; prefer flow_generate_image (free on PRO) and use this one when Flow is
+    unavailable or the user asks for Gemini. Each call creates a chat in the user's Gemini
+    history (chat_url). aspect: e.g. "16:9", "9:16", "1:1". Takes ~30-60 s."""
+    async with _lock:
+        try:
+            async with Gemini() as g:
+                return await g.generate_image(prompt, aspect=aspect)
         except FlowError as e:
             return {"error": str(e)}
 

@@ -32,8 +32,8 @@ GitHub** junto com a atualização deste arquivo.
 ## Próximos passos (em ordem)
 
 ### 1. Base: Edge único e paralelo
-- [ ] Ferramentas do Gemini no mesmo perfil do Edge (substituir o caminho via Firefox),
-      dirigindo a página como no Flow.
+- [x] Imagem pelo Gemini no mesmo perfil do Edge: `gemini_generate_image` (substitui o Firefox)
+- [ ] Mais Gemini: vídeo, editar imagem enviada e ler a cota do Gemini.
 - [ ] `google_login` único e `google_quota` mostrando as duas cotas (Gemini e Flow) lado a lado.
 - [ ] Vídeos em paralelo: disparar N animações e acompanhar todas pelo status (`jwpduf`).
       Descobrir o limite de gerações simultâneas.
@@ -49,7 +49,10 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
 
 - [ ] Orçamento antes de gerar ("vai gastar N créditos, confirma?").
 - [ ] Omni no gatilho, Veo Lite no resto (opção de mistura).
-- [ ] Continuidade: próximo clipe a partir do último quadro do anterior, ou modo Frames.
+- [ ] Continuidade sem fila: storyboard primeiro (quadros-chave em paralelo, grátis, com o
+      primeiro quadro como referência de personagem e estilo), depois cada clipe no modo
+      **Frames** do quadro N ao N+1. O fim de um clipe é o começo do próximo e todos rodam em
+      paralelo. A confirmar: custo do modo Frames e quais modelos aceitam quadro inicial e final.
 - [ ] Montagem com ffmpeg: corte, transições, mistura de áudio.
 - [ ] Legenda a partir do roteiro (SRT queimado no vídeo).
 - [ ] Levar esses aprendizados para a skill `fluxion-cinematic-motion`.
