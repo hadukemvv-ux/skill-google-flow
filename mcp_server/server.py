@@ -247,8 +247,9 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
                             dry_run: bool = False) -> list:
     """Video between a START image and an END image (Flow "Frames"): the model only invents the
     motion between two fixed pictures, so the product is guaranteed to look right at both ends.
-    THE BEST CHOICE WHEN THE USER HAS A REAL PRODUCT PHOTO: use the real photo (extended to the
-    video aspect with flow_generate_image + references if needed) as end_file, and a free image
+    THE BEST CHOICE WHEN THE USER HAS A REAL PRODUCT PHOTO: use the user's photo as end_file — the
+    IMPROVED version if the user had it improved in this chat, otherwise the original (extended to
+    the video aspect with flow_generate_image + references if needed), and a free image
     made from it (e.g. exploded view) as start_file. Spends credits (Omni 720p = 24): confirm
     with the user and dry_run first. Always ONE video (the tool forces x1).
 

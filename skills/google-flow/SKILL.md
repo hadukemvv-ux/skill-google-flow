@@ -34,7 +34,8 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
 7. **Com imagem de referência, a imagem manda.** O comando de vídeo descreve só o que muda
    (movimento, física, câmera, som), nunca a aparência do produto: descrever convida o modelo a
    redesenhar (o hambúrguer ganhou gergelim e cheddar assim). O movimento tem que bater com a
-   imagem inicial. Produto real: `flow_frames_video` com a foto real como quadro final. Sem
+   imagem inicial. Produto real: `flow_frames_video`; o quadro final é a **versão melhorada** da foto do
+   usuário (se ele pediu para melhorar), senão a foto original. O inicial sai dessa mesma versão. Sem
    referência, aí sim um comando completo do que a pessoa quer.
 8. **Vídeo com vida.** O Veo só anima o que o comando descreve. Diga como CADA material se
    comporta (`spec.physics`): queijo estica, cede e escorre; carne desfiada se solta em fiapos e
