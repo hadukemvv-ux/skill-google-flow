@@ -20,6 +20,17 @@ Nada aqui é API oficial: são endpoints internos que podem mudar sem aviso.
 | Voz / narração | **Não existe como ferramenta** | áudio nativo do modelo de vídeo (não verificado) | — |
 | Ferramentas (SVG, camadas, mockup, resize, stringout...) | Listadas, não testadas | — | — |
 
+## Custo de vídeo: Flow vs Gemini (medido)
+
+O mesmo vídeo (imagem → vídeo, 8 s, Veo) custa cotas muito diferentes nos dois produtos:
+
+- **Flow (Veo 3.1 Lite):** 10 créditos (saldo caiu de 684 → 674). Omni 1.2 Flash 720p = 24.
+- **Gemini (`--video` da skill nano-banana):** **360 créditos** da cota diária (caiu de 2349 → 1989, de 2400).
+
+São cotas separadas, sem transferência entre produtos. Para vídeo, o Flow é a opção barata;
+a cota do Gemini é grande mas rende poucos vídeos. Um MCP unificado pode escolher o destino
+conforme onde há saldo.
+
 ## O bloqueio principal: reCAPTCHA Enterprise
 
 Toda chamada de **geração** (`ogiZ0b` e `eb1hJf`) leva um token reCAPTCHA Enterprise
