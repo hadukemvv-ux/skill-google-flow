@@ -93,6 +93,10 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
 - [ ] Levar esses aprendizados para a skill `fluxion-cinematic-motion`.
 
 ### 3. Música: Google Flow Music (Lyria)
+Achado (09/12): o botão **Flow Music** do Flow abre outro site, `flowmusic.app`, com o modelo
+**Lyria 3.5**: "Criar músicas para vídeos", efeitos sonoros (FX), separação de stems, remix,
+downloads ilimitados e **créditos diários** (cota própria). Pede para entrar ou cadastrar:
+o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
 - [ ] Mapear o Google Flow Music (modelo Lyria) no mesmo perfil do Edge, com o mesmo login:
       chamadas internas, duração das faixas, custo e cota.
 - [ ] MCP: gerar trilha a partir do clima do roteiro e baixar o arquivo.
