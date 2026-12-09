@@ -6,8 +6,9 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 |---|---|
 | `flow_login` | Abre um Edge normal no perfil do MCP para você logar no Google (uma vez). |
 | `flow_quota` | Saldo de créditos do Flow e data de reposição. |
-| `flow_generate_image` | Gera 1–4 imagens (Nano Banana 3, grátis no PRO) e salva em `Downloads/google-flow`. Recusa se o Flow disser que custaria créditos. Devolve o `item_id`. |
-| `flow_animate_image` | Transforma uma imagem em vídeo de ~8 s **com áudio** (MP4 720p). **Gasta créditos**; tem teto (`max_credits`, padrão 10) e troca para o Veo 3.1 Lite se o modelo atual passar do teto. `dry_run` mostra o custo sem gastar. |
+| `flow_generate_image` | Gera 1–4 imagens (Nano Banana 3, grátis no PRO) e salva em `Downloads/google-flow`. Formato à escolha (16:9, 9:16, 1:1, 4:5 e outros). Recusa se o Flow disser que custaria créditos. Devolve o `item_id`. |
+| `flow_generate_images` | Várias imagens **diferentes em paralelo** (até 8 prompts; 3 saem no tempo de 1). |
+| `flow_animate_image` | Transforma uma imagem em vídeo de ~8 s **com áudio** (MP4 720p), em 16:9 ou 9:16. **Gasta créditos**; tem teto (`max_credits`, padrão 10) e troca para o Veo 3.1 Lite se o modelo atual passar do teto. `dry_run` mostra o custo sem gastar. |
 | `flow_download_video` | Baixa um vídeo já pronto pelo `item_id` (sem custo). |
 
 Roda **sem janela** (Edge headless) com um perfil próprio em `~/.google-flow-mcp/edge-profile`,
@@ -41,4 +42,5 @@ Variáveis: `GOOGLE_FLOW_MCP_HEADLESS=0` (usa janela fora da tela), `GOOGLE_FLOW
 O vídeo é baixado do player da página (arquivo original, 720p). O menu de download do Flow
 oferece 1080p/4K "aumentados", que não usamos.
 
-Ainda não implementado: edição de imagem por texto, texto → vídeo direto, escolher a proporção.
+Ainda não implementado: edição de imagem por texto, texto → vídeo direto. Veja o
+[ROADMAP](../ROADMAP.md).

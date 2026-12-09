@@ -13,6 +13,10 @@ GitHub** junto com a atualização deste arquivo.
   Google. O agente escolhe onde gerar conforme o custo e o saldo de cada uma.
 - **Gerações em paralelo.** O Flow aceita várias gerações ao mesmo tempo. O MCP não deve
   enfileirar uma por vez: dispara várias e acompanha todas.
+- **A central é o Claude.** Nada de página própria (o Flow já é uma página). O Claude, via MCP
+  e skill, pergunta o que fazer (formato, nível do vídeo, modelo, orçamento) e executa.
+- **Formato sempre escolhível.** 16:9 (YouTube) ou 9:16 (Reels/Shorts/TikTok) em tudo que o
+  Google permitir.
 
 ## Feito
 
@@ -21,15 +25,18 @@ GitHub** junto com a atualização deste arquivo.
 - [x] Repositório público (MIT) e landing page
 - [x] MCP do Flow, Edge invisível: `flow_login`, `flow_quota`, `flow_generate_image`,
       `flow_animate_image` (teto de créditos, ensaio sem gastar), `flow_download_video`
+- [x] Formato: imagem em 14 proporções (16:9, 9:16, 1:1, 4:5…); vídeo em 16:9 ou 9:16
+- [x] Imagens em paralelo: `flow_generate_images` (3 imagens em ~30 s, o tempo de uma)
+- [x] Confirmado: o perfil do Edge logado no Flow já entra no Gemini
 
 ## Próximos passos (em ordem)
 
 ### 1. Base: Edge único e paralelo
-- [ ] Gemini no mesmo perfil do Edge (substituir o caminho via Firefox). Pegar a sessão pelo
-      próprio Playwright, sem ler o banco de cookies em disco.
+- [ ] Ferramentas do Gemini no mesmo perfil do Edge (substituir o caminho via Firefox),
+      dirigindo a página como no Flow.
 - [ ] `google_login` único e `google_quota` mostrando as duas cotas (Gemini e Flow) lado a lado.
-- [ ] Paralelismo no Flow: navegador persistente, disparar N gerações e acompanhar pelo status
-      (`jwpduf`), sem a trava de uma por vez. Descobrir o limite de gerações simultâneas.
+- [ ] Vídeos em paralelo: disparar N animações e acompanhar todas pelo status (`jwpduf`).
+      Descobrir o limite de gerações simultâneas.
 
 ### 2. Vídeos de ~1 minuto em três níveis
 Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o custo).
@@ -56,7 +63,6 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
 ### Depois
 - [ ] Editar imagem por texto no MCP
 - [ ] Texto → vídeo direto
-- [ ] Escolher proporção (16:9 / 9:16) para Reels e Shorts
 - [ ] Rótulos da interface em inglês
 
 ## Limitações conhecidas

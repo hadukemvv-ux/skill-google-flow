@@ -41,14 +41,18 @@ async def flow_quota() -> dict:
 
 
 @mcp.tool()
-async def flow_generate_image(prompt: str, count: int = 1, resolution: str = "2K") -> dict:
+async def flow_generate_image(prompt: str, aspect: str = "16:9", count: int = 1,
+                              resolution: str = "2K") -> dict:
     """Generate image(s) in Google Flow with Nano Banana 3 (free on the PRO plan) and save them
     to the user's Downloads/google-flow folder. Returns the saved file paths and an item_id
     (pass it to flow_animate_image to turn the image into a video). Open the files to review
     the result before telling the user it is done.
 
     prompt: what to draw. Concrete numbers beat adjectives ("12mm fisheye", "lens 15 cm away").
-    count: 1 to 4 images.
+    aspect: "16:9" (YouTube) or "9:16" (Reels/Shorts/TikTok); also 1:1, 4:5, 3:4, 4:3, 3:2,
+      2:3, 5:4, 21:9, 4:1, 1:4, 8:1, 1:8. Ask the user which format if they did not say.
+      An image meant to become a video must be 16:9 or 9:16.
+    count: 1 to 4 variations of the same prompt.
     resolution: "1K" or "2K".
     The tool refuses to run if Flow says the generation would cost credits."""
     if not 1 <= count <= 4:
@@ -58,19 +62,36 @@ async def flow_generate_image(prompt: str, count: int = 1, resolution: str = "2K
     async with _lock:
         try:
             async with Flow() as f:
-                return await f.generate_image(prompt, count=count, resolution=resolution)
+                return await f.generate_image(prompt, aspect=aspect, count=count, resolution=resolution)
         except FlowError as e:
             return {"error": str(e)}
 
 
 @mcp.tool()
-async def flow_animate_image(prompt: str, item_id: str | None = None, max_credits: int = 10,
-                             dry_run: bool = False) -> dict:
+async def flow_generate_images(prompts: list[str], aspect: str = "16:9", resolution: str = "2K") -> dict:
+    """Generate several DIFFERENT images at once: all prompts are sent back to back and Flow
+    runs them in parallel (3 images take about as long as 1). Free on the PRO plan. Use it for
+    storyboards, scene keyframes or variations of an idea. Returns one entry per prompt, in order,
+    each with its files (or an error). Same aspect options as flow_generate_image."""
+    if not 1 <= len(prompts) <= 8:
+        return {"error": "Envie de 1 a 8 prompts por vez."}
+    async with _lock:
+        try:
+            async with Flow() as f:
+                return await f.generate_images(prompts, aspect=aspect, resolution=resolution)
+        except FlowError as e:
+            return {"error": str(e)}
+
+
+@mcp.tool()
+async def flow_animate_image(prompt: str, item_id: str | None = None, aspect: str | None = None,
+                             max_credits: int = 10, dry_run: bool = False) -> dict:
     """Turn a Flow image into an ~8 s video with sound (Flow's "Animar") and save the MP4 to
     Downloads/google-flow. THIS SPENDS CREDITS: confirm with the user first.
 
     prompt: how the image should move, plus any sound ("soft jazz plays").
     item_id: the image's item_id from flow_generate_image; omit to use the last generated image.
+    aspect: "16:9" or "9:16" (use the same format as the image); omit to keep Flow's current one.
     max_credits: refuse if Flow says it would cost more (Veo 3.1 Lite = 10; Omni 1.2 Flash 720p = 24).
       If the current model is over budget the tool switches to Veo 3.1 Lite.
     dry_run: go up to reading the cost and stop, spending nothing.
@@ -78,7 +99,8 @@ async def flow_animate_image(prompt: str, item_id: str | None = None, max_credit
     async with _lock:
         try:
             async with Flow() as f:
-                return await f.animate(prompt, item_id=item_id, max_credits=max_credits, dry_run=dry_run)
+                return await f.animate(prompt, item_id=item_id, max_credits=max_credits,
+                                       dry_run=dry_run, aspect=aspect)
         except FlowError as e:
             return {"error": str(e)}
 

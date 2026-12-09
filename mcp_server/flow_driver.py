@@ -33,7 +33,10 @@ RX_NEW_PROJECT = re.compile(r"novo projeto|new project", re.I)
 RX_SETTINGS_TRIGGER = re.compile(r"acionador de defini|settings trigger|generation settings", re.I)
 RX_PROMPT = re.compile(r"o que quer criar|o que voc[eê] quer criar|what do you want to create", re.I)
 RX_IMAGE_TAB = re.compile(r"\b(imagem|image)\b", re.I)
-RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
+RX_ASPECT_BTN = re.compile(r"^\s*(formato|format|aspect ratio)\s*:", re.I)
+IMAGE_ASPECTS = ("16:9", "9:16", "1:1", "4:5", "3:4", "4:3", "3:2", "2:3", "5:4", "21:9", "4:1", "1:4", "8:1", "1:8")
+VIDEO_ASPECTS = ("16:9", "9:16")
+RX_ANIMATE =re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
 RX_VEO_LITE = re.compile(r"^\s*veo 3\.1\s*-\s*lite\s*$", re.I)
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
@@ -140,7 +143,10 @@ class Flow:
         state = _load_state()
         pid = state.get("project_id")
         await page.goto(f"{FLOW}/project/{pid}" if pid else FLOW, wait_until="domcontentloaded")
-        await page.wait_for_load_state("networkidle", timeout=30000)
+        try:  # projects with videos keep streaming, so the network may never go idle
+            await page.wait_for_load_state("networkidle", timeout=8000)
+        except Exception:
+            pass
         if "accounts.google.com" in page.url or page.url.rstrip("/").endswith("/about"):
             raise FlowError("Não está logado no Flow neste perfil: rode a ferramenta de login.")
         if "/project/" not in page.url:
@@ -177,11 +183,12 @@ class Flow:
             await page.wait_for_timeout(700)
         # Options live in radio groups; scope to them so item cards ("16:9" etc.) are not hit.
         groups = page.locator("[role=radiogroup]")
-        for label in (aspect, resolution.upper(), f"x{count}"):
+        for label in (resolution.upper(), f"x{count}"):
             opt = groups.get_by_role("radio", name=label, exact=True)
             if await opt.count():
                 await opt.first.click()
                 await page.wait_for_timeout(250)
+        await self._pick_image_aspect(aspect)
         checked = await image_tab.get_attribute("aria-checked")
         cost = await self._cost_shown()
         await page.keyboard.press("Escape")
@@ -189,9 +196,30 @@ class Flow:
             raise FlowError("Não consegui trocar o Flow para o modo Imagem.")
         return cost
 
+    async def _pick_image_aspect(self, aspect: str) -> None:
+        """Image aspect is a dropdown button ("Formato: 16:9") with menuitemradio options."""
+        page = self.page
+        btn = page.get_by_role("button", name=RX_ASPECT_BTN).first
+        if not await btn.count():
+            raise FlowError("Não achei o seletor de formato da imagem.")
+        if (await btn.get_attribute("aria-label") or "").strip().endswith(aspect):
+            return
+        await btn.click()
+        await page.wait_for_timeout(600)
+        opt = page.get_by_role("menuitemradio", name=re.compile(rf"^\s*{re.escape(aspect)}\b"))
+        if not await opt.count():
+            await page.keyboard.press("Escape")
+            raise FlowError(f"O Flow não oferece o formato {aspect} para imagem.")
+        await opt.first.click()
+        await page.wait_for_timeout(500)
+        if not (await btn.get_attribute("aria-label") or "").strip().endswith(aspect):
+            raise FlowError(f"Não consegui trocar o formato para {aspect}.")
+
     # ---------- actions ----------
     async def generate_image(self, prompt: str, aspect: str = "16:9", count: int = 1,
                              resolution: str = "2K", timeout_s: int = 180) -> dict:
+        if aspect not in IMAGE_ASPECTS:
+            raise FlowError(f"Formato de imagem inválido: {aspect}. Opções: {', '.join(IMAGE_ASPECTS)}.")
         await self.open_project()
         cost = await self.ensure_image_mode(aspect, count, resolution)
         if cost != 0:
@@ -218,6 +246,59 @@ class Flow:
             _save_state(state)
         return {"files": await self._download(urls, prompt, "jpg"), "credits_cost": 0, "item_id": item_id}
 
+    async def generate_images(self, prompts: list[str], aspect: str = "16:9", resolution: str = "2K",
+                              timeout_s: int = 300) -> dict:
+        """Fire several image prompts back to back without waiting (Flow runs them in parallel),
+        then collect every result. Returns one entry per prompt, in order."""
+        if aspect not in IMAGE_ASPECTS:
+            raise FlowError(f"Formato de imagem inválido: {aspect}. Opções: {', '.join(IMAGE_ASPECTS)}.")
+        await self.open_project()
+        cost = await self.ensure_image_mode(aspect, 1, resolution)
+        if cost != 0:
+            raise FlowError(f"O Flow diz que esta geração custaria {cost} créditos; esperado 0. Abortei.")
+        page = self.page
+        bodies: dict[int, str] = {}
+        pending: list[asyncio.Task] = []
+
+        def on_response(r: Response) -> None:
+            if "rpcids=ogiZ0b" in r.url:
+                pending.append(asyncio.ensure_future(_store(r)))
+
+        async def _store(r: Response) -> None:
+            try:
+                text = await r.text()
+            except Exception:
+                text = ""
+            for i, p in enumerate(prompts):  # the response echoes its prompt
+                if i not in bodies and json.dumps(p)[1:-1][:60] in text.replace('\\"', '"'):
+                    bodies[i] = text
+                    return
+            bodies[min(set(range(len(prompts))) - set(bodies), default=len(bodies))] = text
+
+        page.on("response", on_response)
+        box = page.get_by_role("textbox", name=RX_PROMPT)
+        for p in prompts:
+            await box.click()
+            await box.fill("")
+            await page.keyboard.type(p)
+            async with page.expect_request(lambda q: "rpcids=ogiZ0b" in q.url, timeout=30000):
+                await page.locator("button[type=submit]").last.click()
+            await page.wait_for_timeout(800)
+        deadline = time.monotonic() + timeout_s
+        while len(bodies) < len(prompts) and time.monotonic() < deadline:
+            await page.wait_for_timeout(1000)
+            if pending:
+                await asyncio.gather(*pending)
+        page.remove_listener("response", on_response)
+        results = []
+        for i, p in enumerate(prompts):
+            urls = _signed_urls(bodies.get(i, ""), "image")
+            if urls:
+                results.append({"prompt": p, "files": await self._download(urls, p, "jpg")})
+            else:
+                results.append({"prompt": p, "error": "sem resultado (recusado ou tempo esgotado)"})
+        return {"results": results, "credits_cost": 0}
+
     async def open_item(self, item_id: str | None = None) -> str:
         """Open an image item's page (/edit/<itemId>); default: the last generated one."""
         pid_url = await self.open_project()
@@ -230,8 +311,9 @@ class Flow:
         await self.page.get_by_text(RX_ANIMATE).first.wait_for(timeout=30000)
         return self.page.url
 
-    async def _video_cost_panel(self, max_credits: int) -> int:
-        """Open the settings in animate view; if over budget, try Veo 3.1 Lite. Return the cost."""
+    async def _video_cost_panel(self, max_credits: int, aspect: str | None = None) -> int:
+        """Open the settings in animate view, set the aspect; if over budget, try Veo 3.1 Lite.
+        Return the cost."""
         page = self.page
         for attempt in range(4):
             await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
@@ -243,6 +325,17 @@ class Flow:
             await page.wait_for_timeout(1000)
         else:
             raise FlowError("O painel de definições do vídeo não abriu.")
+        if aspect:  # video aspect radios read "crop_16_9 16:9" / "crop_9_16 9:16"
+            opt = page.get_by_role("radio", name=re.compile(rf"(^|\s){re.escape(aspect)}\s*$"))
+            if not await opt.count():
+                await page.keyboard.press("Escape")
+                raise FlowError(f"O Flow não oferece o formato {aspect} para este vídeo.")
+            if await opt.first.get_attribute("aria-checked") != "true":
+                await opt.first.click()
+                await page.wait_for_timeout(600)
+            if await opt.first.get_attribute("aria-checked") != "true":
+                raise FlowError(f"Não consegui trocar o formato do vídeo para {aspect}.")
+            cost = await self._cost_shown()
         if cost > max_credits:
             # The model picker is a button reading e.g. "Omni 1.2 Flash arrow_drop_down";
             # its options are menuitems.
@@ -260,14 +353,17 @@ class Flow:
         return cost
 
     async def animate(self, prompt: str, item_id: str | None = None, max_credits: int = 10,
-                      timeout_s: int = 420, dry_run: bool = False) -> dict:
-        """Turn an image item into a video (Animar). Refuses if the shown cost > max_credits."""
+                      timeout_s: int = 420, dry_run: bool = False, aspect: str | None = None) -> dict:
+        """Turn an image item into a video (Animar). Refuses if the shown cost > max_credits.
+        aspect: "16:9" or "9:16"; None keeps whatever Flow has selected."""
+        if aspect and aspect not in VIDEO_ASPECTS:
+            raise FlowError(f"Vídeo só aceita {', '.join(VIDEO_ASPECTS)}.")
         page = self.page
         await self.open_item(item_id)
         await page.get_by_text(RX_ANIMATE).first.click()
         box = page.get_by_role("textbox", name=RX_MOTION)
         await box.wait_for(timeout=15000)
-        cost = await self._video_cost_panel(max_credits)
+        cost = await self._video_cost_panel(max_credits, aspect)
         if cost < 0:
             raise FlowError("Não consegui ler o custo do vídeo; abortei para não gastar créditos às cegas.")
         if cost > max_credits:
@@ -374,13 +470,21 @@ async def _cli() -> None:
     async with Flow() as f:
         if cmd == "quota":
             print(json.dumps(await f.quota(), ensure_ascii=False))
-        elif cmd == "image":
-            print(json.dumps(await f.generate_image(" ".join(sys.argv[2:])), ensure_ascii=False))
+        elif cmd == "images":  # images [aspect] "p1" "p2" ...
+            args = sys.argv[2:]
+            aspect = args.pop(0) if args and re.fullmatch(r"\d+:\d+", args[0]) else "16:9"
+            print(json.dumps(await f.generate_images(args, aspect=aspect), ensure_ascii=False))
         elif cmd == "fetch-video":
             print(json.dumps(await f.download_video(sys.argv[2], "flow_video"), ensure_ascii=False))
-        elif cmd in ("video", "video-dry"):
-            print(json.dumps(await f.animate(" ".join(sys.argv[2:]), dry_run=cmd == "video-dry"),
-                             ensure_ascii=False))
+        else:  # image / video / video-dry, with an optional leading aspect: image 9:16 <prompt>
+            args = sys.argv[2:]
+            aspect = args.pop(0) if args and re.fullmatch(r"\d+:\d+", args[0]) else None
+            prompt = " ".join(args)
+            if cmd == "image":
+                out = await f.generate_image(prompt, aspect=aspect or "16:9")
+            else:
+                out = await f.animate(prompt, dry_run=cmd == "video-dry", aspect=aspect)
+            print(json.dumps(out, ensure_ascii=False))
 
 
 if __name__ == "__main__":
