@@ -80,8 +80,15 @@ GitHub** junto com a atualização deste arquivo.
 
 ### 1. Base: Edge único e paralelo
 - [x] Imagem pelo Gemini no mesmo perfil do Edge: `gemini_generate_image` (substitui o Firefox)
-- [ ] Mais Gemini: vídeo, editar imagem enviada e ler a cota do Gemini.
-- [ ] `google_login` único e `google_quota` mostrando as duas cotas (Gemini e Flow) lado a lado.
+- [x] Cota do Gemini: página `/usage` (janela atual de ~5 h e semanal, em % usado; "utilização
+      adicional" paga aparece e fica desativada). Só o painel de limites é lido, nunca a lista de chats
+- [x] Vídeo pelo Gemini: "Criar vídeo" (Gemini Omni), 16:9 ou 9:16, Vídeo ou GIF, com imagens de
+      referência. Testado: hambúrguer girando, 10 s, 92 s para sair, sem gastar crédito do Flow
+- [x] `google_quota` (as duas cotas lado a lado) e `google_generate_video` (auto: Gemini enquanto
+      houver folga, abaixo de 85%; Flow Frames quando precisa de quadro final ou o Gemini encheu)
+- [x] Imagem pelo Gemini aceita referências
+- [ ] Medir quanto um vídeo gasta da janela do Gemini (a página demora a atualizar)
+- [ ] Gemini: editar imagem enviada com as marcações desenhadas nela
 - [ ] Vídeos em paralelo: disparar N animações e acompanhar todas pelo status (`jwpduf`).
       Descobrir o limite de gerações simultâneas.
 

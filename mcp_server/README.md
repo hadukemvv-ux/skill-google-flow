@@ -17,6 +17,9 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 | `video_compose` | **Pós-produção local (grátis)**: junta clipes e imagens com transições, zoom/pan, profundidade 2.5D, cor, legendas (pop, karaokê), música com ducking, whoosh, logo e fades. 1080p, −14 LUFS. `plan_only` devolve os tempos de cada cena para cronometrar as legendas. |
 | `show_media` | Mostra uma imagem ou vídeo (tira de quadros) no chat. |
 | `flow_animate_image` | Transforma uma imagem em vídeo de ~8 s **com áudio** (MP4 720p), em 16:9 ou 9:16. **Gasta créditos.** Padrão: **Omni 1.2 Flash, 720p, 1 vídeo** (24 créditos). `model="veo_lite"` (10 créditos) só quando você pedir economia. O modelo nunca troca sozinho; teto `max_credits` padrão 30. `dry_run` mostra o custo sem gastar. |
+| `google_quota` | **As duas cotas da mesma assinatura lado a lado**: créditos do Flow e uso do Gemini (janela atual de ~5 h e semanal), e onde gerar o próximo vídeo. |
+| `google_generate_video` | Vídeo a partir da sua imagem **no melhor lugar**: `auto` usa o Gemini enquanto houver folga (não gasta crédito do Flow) e o Flow quando precisa de quadro final exato ou o Gemini está cheio. |
+| `gemini_generate_video` | Vídeo pelo "Criar vídeo" do Gemini (Gemini Omni), 16:9 ou 9:16, com som, a partir das suas imagens. Usa a cota do Gemini. |
 | `gemini_generate_image` | Gera uma imagem pelo app do Gemini (Nano Banana), no mesmo Edge e com o mesmo login. Usa a cota diária do Gemini, separada da do Flow. Cada chamada cria um chat no seu histórico do Gemini. |
 | `flow_download_video` | Baixa um vídeo já pronto pelo `item_id` (sem custo). |
 

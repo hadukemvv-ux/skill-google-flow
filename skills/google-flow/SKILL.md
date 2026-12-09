@@ -28,20 +28,23 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
    comando final antes de gerar.
 4. **Gere, mostre e revise.** O resultado volta com prévia. Ofereça `review_open` para o
    usuário circular e comentar; aplique com `flow_edit_image` (grátis).
-5. **Vídeo gasta créditos.** Passe sempre o `item_id` exato da imagem (o que a geração ou a
+5. **Uma assinatura, duas cotas.** `google_quota` mostra o Flow (créditos) e o Gemini (janelas de
+   uso). Para vídeo, gaste primeiro a cota do Gemini (`google_generate_video` com `auto`); o Flow
+   fica para quando precisa do quadro final exato (Frames) ou o Gemini encheu.
+6. **Vídeo gasta créditos.** Passe sempre o `item_id` exato da imagem (o que a geração ou a
    edição devolveu). Faça `dry_run` e confirme o custo com o usuário antes.
-6. Notas em vídeo: `flow_apply_video_notes` (ensaio por padrão).
-7. **Com imagem de referência, a imagem manda.** O comando de vídeo descreve só o que muda
+7. Notas em vídeo: `flow_apply_video_notes` (ensaio por padrão).
+8. **Com imagem de referência, a imagem manda.** O comando de vídeo descreve só o que muda
    (movimento, física, câmera, som), nunca a aparência do produto: descrever convida o modelo a
    redesenhar (o hambúrguer ganhou gergelim e cheddar assim). O movimento tem que bater com a
    imagem inicial. Produto real: `flow_frames_video`; o quadro final é a **versão melhorada** da foto do
    usuário (se ele pediu para melhorar), senão a foto original. O inicial sai dessa mesma versão. Sem
    referência, aí sim um comando completo do que a pessoa quer.
-8. **Vídeo com vida.** O Veo só anima o que o comando descreve. Diga como CADA material se
+9. **Vídeo com vida.** O Veo só anima o que o comando descreve. Diga como CADA material se
    comporta (`spec.physics`): queijo estica, cede e escorre; carne desfiada se solta em fiapos e
    assenta; folhas tremulam e dobram; fatias balançam e soltam gotas; pão amassa e quica;
    migalhas e respingos voam; vapor sobe. Sem isso tudo cai como bloco rígido ("JPEG caindo").
-9. **Montagem (`video_compose`) só lapida movimento real.** Zoom ou recorte em foto parada
+10. **Montagem (`video_compose`) só lapida movimento real.** Zoom ou recorte em foto parada
    parece barato: use foto só como batida curta ou cartela final. Um assunto por vídeo, cortes
    ou fades curtos, transição chamativa no máximo uma vez, legendas de 2 a 4 palavras.
 

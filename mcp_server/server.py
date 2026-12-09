@@ -37,7 +37,7 @@ can circle and comment -> apply with flow_edit_image / flow_apply_video_notes.
 Finish videos with video_compose (ffmpeg, free): transitions, captions, music, depth, grade.
 Always pass the user's own photos in `references`. With a reference image, the image rules: video
 commands describe only motion; for real products prefer flow_frames_video (end frame = real photo). Always pass item_id explicitly to video
-tools. Images and edits cost 0 credits; anything video costs credits: dry-run and confirm first."""
+tools. Images and edits cost 0 credits; anything video costs credits: dry-run and confirm first.\nOne subscription, two quotas: google_quota shows Flow credits and Gemini usage; spend the\nGemini allowance first for videos (google_generate_video service=auto)."""
 
 mcp = MCPServer("google-flow", instructions=INSTRUCTIONS)
 _lock = asyncio.Lock()  # one browser per server process; a file lock covers other sessions
@@ -301,8 +301,91 @@ async def flow_download_video(item_id: str) -> list:
     return _with_previews(r if isinstance(r, dict) else {"files": r})
 
 
+GEMINI_LIMIT_PCT = 85  # leave a margin in the Gemini windows for the user's own chats
+
+
+async def _both_quotas() -> dict:
+    flow = await _run(Flow, "quota")
+    gem = await _run(Gemini, "quota")
+    out = {"flow": flow, "gemini": gem.get("gemini", gem)}
+    g = out["gemini"] if isinstance(out["gemini"], dict) else {}
+    cur = (g.get("current_5h") or {}).get("used_pct")
+    week = (g.get("weekly") or {}).get("used_pct")
+    gem_ok = cur is not None and week is not None and cur < GEMINI_LIMIT_PCT and week < GEMINI_LIMIT_PCT
+    flow_left = flow.get("credits") if isinstance(flow, dict) else None
+    out["video_plan"] = (
+        "Gemini primeiro (não gasta créditos do Flow)" if gem_ok else
+        f"Flow (Gemini acima de {GEMINI_LIMIT_PCT}% ou indisponível)")
+    out["gemini_has_room"] = gem_ok
+    out["flow_videos_left_omni"] = (flow_left // 24) if isinstance(flow_left, int) else None
+    return out
+
+
 @mcp.tool()
-async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9") -> list:
+async def google_quota() -> dict:
+    """Both quotas of the user's ONE Google subscription, side by side, and where the next video
+    should go. Flow: credits (Omni 720p = 24 per video; images free). Gemini: usage windows
+    (current ~5 h and weekly, % used; images and videos there do NOT spend Flow credits).
+    Call it before planning videos; prefer spending the Gemini allowance first."""
+    return await _both_quotas()
+
+
+@mcp.tool()
+async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
+                                references: list[str] | None = None, dry_run: bool = False) -> list:
+    """One video in the Gemini app ("Criar vídeo", Gemini Omni), 16:9 or 9:16, with sound.
+    Spends the GEMINI usage windows, NOT Flow credits: the way to use the part of the
+    subscription that otherwise sits idle. references: the user's images (the video follows
+    them); with references the command describes only motion (the image rules). No end frame:
+    for an exact final product shot use flow_frames_video. Takes ~1-4 min. Confirm with the user
+    first; dry_run sets everything up without sending. Each call creates a chat in Gemini."""
+    final, err = _refine(prompt, spec, "video", anchored=bool(references))
+    if err:
+        return err
+    r = await _run(Gemini, "generate_video", final, aspect=aspect, references=references, dry_run=dry_run)
+    if isinstance(r, dict) and "error" not in r:
+        r["prompt_used"] = final
+    return _with_previews(r)
+
+
+@mcp.tool()
+async def google_generate_video(start_file: str, prompt: str = "", spec: dict | None = None,
+                                end_file: str | None = None, aspect: str = "9:16",
+                                service: str = "auto", dry_run: bool = False) -> list:
+    """Make one video from the user's image using the BEST PLACE of the subscription:
+    service="auto" (default): with end_file -> Flow Frames (exact final shot, 24 credits);
+    otherwise Gemini if its usage windows have room (no Flow credits), else Flow Frames from
+    the start image (24 credits). service="gemini" or "flow" forces one. The command describes
+    only motion/physics/camera/sound (the image rules). Confirm with the user before spending;
+    dry_run reports the choice and the cost without generating."""
+    final, err = _refine(prompt, spec, "video", anchored=True)
+    if err:
+        return err
+    if service not in ("auto", "gemini", "flow"):
+        return _err("service deve ser auto, gemini ou flow.")
+    choice, why = service, "pedido"
+    if service == "auto":
+        if end_file:
+            choice, why = "flow", "tem quadro final: só o Flow Frames garante o produto no fim"
+        else:
+            q = await _both_quotas()
+            choice = "gemini" if q.get("gemini_has_room") else "flow"
+            why = q["video_plan"]
+    if choice == "gemini":
+        r = await _run(Gemini, "generate_video", final, aspect=aspect, references=[start_file], dry_run=dry_run)
+    else:
+        r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, dry_run=dry_run)
+    if isinstance(r, dict):
+        r.setdefault("service", choice)
+        r["why"] = why
+        if "error" not in r:
+            r["prompt_used"] = final
+    return _with_previews(r)
+
+
+@mcp.tool()
+async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
+                                references: list[str] | None = None) -> list:
     """Generate one image in the Gemini app (Nano Banana) with the user's Google login, and save
     the original-size file to Downloads/google-flow. Uses the GEMINI daily image quota, which is
     separate from Flow's; prefer flow_generate_image (free on PRO) and use this one when Flow is
@@ -311,7 +394,7 @@ async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspe
     final, err = _refine(prompt, spec, "image")
     if err:
         return err
-    return _with_previews(await _run(Gemini, "generate_image", final, aspect=aspect))
+    return _with_previews(await _run(Gemini, "generate_image", final, aspect=aspect, references=references))
 
 
 @mcp.tool()
