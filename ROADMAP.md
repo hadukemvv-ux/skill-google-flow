@@ -47,10 +47,11 @@ Cada clipe do Flow tem 8 s (o preço é por clipe; cortar para 5 s não muda o c
 - [ ] Legenda a partir do roteiro (SRT queimado no vídeo).
 - [ ] Levar esses aprendizados para a skill `fluxion-cinematic-motion`.
 
-### 3. Música
-- [ ] Investigar geração de música do Google (Lyria) acessível pela assinatura e se dá para
-      automatizar no Edge. O Flow não gera trilha; o áudio do Veo é por clipe.
-- [ ] Fallback: biblioteca de músicas livres de direitos.
+### 3. Música: Google Flow Music (Lyria)
+- [ ] Mapear o Google Flow Music (modelo Lyria) no mesmo perfil do Edge, com o mesmo login:
+      chamadas internas, duração das faixas, custo e cota.
+- [ ] MCP: gerar trilha a partir do clima do roteiro e baixar o arquivo.
+- [ ] Usar a trilha na montagem dos vídeos (nível A/B/C), por baixo do áudio dos clipes do Veo.
 
 ### Depois
 - [ ] Editar imagem por texto no MCP
