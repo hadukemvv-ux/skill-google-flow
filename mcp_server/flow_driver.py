@@ -45,6 +45,9 @@ RX_ADD_INGREDIENT = re.compile(r"adicionar ingredientes|add ingredients", re.I)
 RX_UPLOAD = re.compile(r"carregar conte|upload media", re.I)
 RX_ADD_TO_PROMPT = re.compile(r"^\s*(adicionar ao comando|add to prompt)\s*$", re.I)
 RX_SAVE_FRAME =re.compile(r"^\s*(guardar|salvar|save) frame\s*$", re.I)
+RX_ADD_CLIP = re.compile(r"adicionar clipe|add clip", re.I)
+RX_EXTEND = re.compile(r"prolongar|extend", re.I)
+RX_NEXT = re.compile(r"o que acontece a seguir|what happens next", re.I)
 RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
 VIDEO_MODELS = {
@@ -806,6 +809,72 @@ class Flow:
         raise FlowError(f"O vídeo foi pedido (créditos: {cost}) mas não achei o arquivo em {timeout_s}s. "
                         "Confira no projeto do Flow e use flow_download_video.")
 
+    async def extend_video(self, prompt: str, item_id: str, seconds: int = 4, max_credits: int = 30,
+                           dry_run: bool = False, timeout_s: int = 420) -> dict:
+        """Prolongar: continue a video from its last frame by 3-10 s (Omni: 3 credits per second).
+        The result is the original plus the new seconds as one continuous clip."""
+        if not 3 <= int(seconds) <= 10:
+            raise FlowError("Prolongar aceita de 3 a 10 segundos.")
+        seconds = int(seconds)
+        page = self.page
+        await self._open_video_item(item_id)
+        await page.get_by_role("button", name=RX_ADD_CLIP).first.click()
+        await page.wait_for_timeout(1200)
+        await page.get_by_role("menuitem", name=RX_EXTEND).first.click()
+        box = page.get_by_role("textbox", name=RX_NEXT)
+        await box.wait_for(timeout=15000)
+        await page.locator("button").filter(has_text=re.compile(r"^\s*\d+\s*s\s*$")).last.click()
+        rng = page.locator("input[type=range]").last
+        await rng.wait_for(timeout=10000)
+        for _ in range(12):
+            now = int(await rng.input_value())
+            if now == seconds:
+                break
+            await rng.focus()
+            await page.keyboard.press("ArrowRight" if now < seconds else "ArrowLeft")
+            await page.wait_for_timeout(250)
+        await page.wait_for_timeout(600)
+        if int(await rng.input_value()) != seconds:
+            raise FlowError(f"Não consegui escolher {seconds} s no Prolongar.")
+        cost = await self._cost_shown()
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(500)
+        if cost < 0:
+            raise FlowError("Não consegui ler o custo; abortei para não gastar créditos às cegas.")
+        if cost > max_credits:
+            raise FlowError(f"Prolongar {seconds} s custaria {cost} créditos, acima do teto de {max_credits}. Abortei.")
+        if dry_run:
+            return {"dry_run": True, "credits_cost": cost, "seconds": seconds, "item_id": item_id}
+        steps = page.locator("flow-editor-history-step-video").filter(has_text=RX_EXTEND)
+        before = await steps.count()
+        await box.click()
+        await page.keyboard.type(prompt)
+        await page.locator("button[type=submit]").last.click()
+        await page.wait_for_timeout(5000)
+        # The result is a NEW VERSION of the same item: a "Prolongar" step in the item history.
+        deadline = time.monotonic() + timeout_s
+        src, dur = None, 0
+        while time.monotonic() < deadline:
+            await page.wait_for_timeout(10000)
+            await self._open_video_item(item_id)
+            if await steps.count() <= before:
+                continue
+            await steps.last.click()
+            await page.wait_for_timeout(4000)
+            got = await page.evaluate("""() => { const v = document.querySelector('video');
+                return v ? [v.currentSrc || v.src || '', v.duration || 0] : null }""")
+            if got and "flow-content.google/video/" in got[0] and got[1] > seconds:
+                src, dur = got
+                break
+        if not src:
+            raise FlowError(f"O Prolongar não ficou pronto em {timeout_s}s (créditos: {cost}). Veja o histórico do vídeo no Flow.")
+        files = await self._download([src], prompt, "mp4")
+        media = re.search(UUID, src.split("/video/")[-1])
+        return {"files": files, "credits_cost": cost, "seconds_added": seconds,
+                "duration_s": round(dur, 1), "item_id": item_id,
+                "media_id": media.group(0) if media else None,
+                "note": "o resultado é uma versão nova do mesmo item (histórico do vídeo)"}
+
     async def _open_video_item(self, item_id: str) -> None:
         page = self.page
         base = (await self.open_project()).split("/edit/")[0]
@@ -932,6 +1001,9 @@ async def _cli() -> None:
     async with Flow() as f:
         if cmd == "quota":
             print(json.dumps(await f.quota(), ensure_ascii=False))
+        elif cmd in ("extend", "extend-dry"):  # extend <item_id> <seconds> <prompt>
+            print(json.dumps(await f.extend_video(" ".join(sys.argv[4:]), sys.argv[2], int(sys.argv[3]),
+                                                  dry_run=cmd == "extend-dry"), ensure_ascii=False))
         elif cmd == "images":  # images [aspect] "p1" "p2" ...
             args = sys.argv[2:]
             aspect = args.pop(0) if args and re.fullmatch(r"\d+:\d+", args[0]) else "16:9"

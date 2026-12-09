@@ -134,7 +134,8 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
 - [ ] Referências também no vídeo (Ingredientes do modo vídeo) e na geração em lote
 - [x] Mapeado (ver FINDINGS, "Mapa de funções extras"): Prolongar, Adicionar clipe, Vozes,
       Personagens, Avatares, vídeo como entrada e GIF no Gemini
-- [ ] `flow_extend_video`: Prolongar 3-10 s (3 créditos/s), para vídeos de 15-20 s contínuos
+- [x] `flow_extend_video`: Prolongar 3-10 s (3 créditos/s). Testado: hambúrguer 8 s + 4 s = 12 s
+      contínuo, 12 créditos. O resultado é uma versão nova do mesmo item (histórico do vídeo)
 - [ ] `flow_edit_video`: editar um vídeo por texto (Adicionar clipe); ler o custo primeiro
 - [ ] Voz no vídeo: escolher uma voz do Flow como ingrediente (locução / fala)
 - [ ] Ingredientes com várias referências (produto + estilo + voz + personagem)

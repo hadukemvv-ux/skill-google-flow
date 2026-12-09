@@ -200,6 +200,28 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
 
 
 @mcp.tool()
+async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = None,
+                            seconds: int = 4, max_credits: int = 30, dry_run: bool = False) -> list:
+    """Make a Flow video LONGER with real continuity (Flow's "Prolongar"): the model continues
+    from the video's last frame and returns ONE clip = original + `seconds` new (3-10 s).
+    Cost: 3 credits per second on Omni (4 s = 12, 10 s = 30). Confirm with the user first;
+    dry_run reads the cost without generating. Chain it for 15-20 s videos (8 + 4 + 4...).
+
+    item_id: the VIDEO item (from flow_animate_image / flow_frames_video / a previous extend;
+      the result keeps the same item_id, as a new version in its history).
+    The command describes only what happens NEXT (motion, physics, camera, sound), continuing
+    the previous clip's pace and music; never re-describe the product (the image rules)."""
+    final, err = _refine(prompt, spec, "video", anchored=True)
+    if err:
+        return err
+    r = await _run(Flow, "extend_video", final, item_id, seconds=seconds,
+                   max_credits=max_credits, dry_run=dry_run)
+    if isinstance(r, dict) and "error" not in r:
+        r["prompt_used"] = final
+    return _with_previews(r)
+
+
+@mcp.tool()
 async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None = None,
                              aspect: str | None = None, model: str = "omni",
                              resolution: str = "720p", max_credits: int = 30,

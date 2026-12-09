@@ -44,7 +44,9 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
    comporta (`spec.physics`): queijo estica, cede e escorre; carne desfiada se solta em fiapos e
    assenta; folhas tremulam e dobram; fatias balançam e soltam gotas; pão amassa e quica;
    migalhas e respingos voam; vapor sobe. Sem isso tudo cai como bloco rígido ("JPEG caindo").
-10. **Montagem (`video_compose`) só lapida movimento real.** Zoom ou recorte em foto parada
+10. **Vídeo mais longo:** use `flow_extend_video` (Prolongar, 3-10 s, 3 créditos/s) em vez de
+   emendar clipes soltos: a continuação parte do último quadro, sem corte.
+11. **Montagem (`video_compose`) só lapida movimento real.** Zoom ou recorte em foto parada
    parece barato: use foto só como batida curta ou cartela final. Um assunto por vídeo, cortes
    ou fades curtos, transição chamativa no máximo uma vez, legendas de 2 a 4 palavras.
 
