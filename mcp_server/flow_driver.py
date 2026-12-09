@@ -33,6 +33,10 @@ RX_NEW_PROJECT = re.compile(r"novo projeto|new project", re.I)
 RX_SETTINGS_TRIGGER = re.compile(r"acionador de defini|settings trigger|generation settings", re.I)
 RX_PROMPT = re.compile(r"o que quer criar|o que voc[eê] quer criar|what do you want to create", re.I)
 RX_IMAGE_TAB = re.compile(r"\b(imagem|image)\b", re.I)
+RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
+RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
+RX_VEO_LITE = re.compile(r"^\s*veo 3\.1\s*-\s*lite\s*$", re.I)
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX_COST = re.compile(r"usar\s+(\d+)\s*cr[ée]ditos?|use\s+(\d+)\s*credits?", re.I)
 
 
@@ -205,7 +209,132 @@ class Flow:
         if not urls:
             snippet = re.sub(r"\s+", " ", body)[:300]
             raise FlowError(f"O Flow não devolveu imagem (HTTP {resp.status}). Resposta: {snippet}")
-        return {"files": await self._download(urls, prompt, "jpg"), "credits_cost": 0}
+        # Response starts [[["<mediaId>",null,"<itemId>",...: the item id opens /edit/<itemId>.
+        ids = re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body)
+        item_id = ids[0][1] if ids else None
+        if item_id:
+            state = _load_state()
+            state["last_item_id"] = item_id
+            _save_state(state)
+        return {"files": await self._download(urls, prompt, "jpg"), "credits_cost": 0, "item_id": item_id}
+
+    async def open_item(self, item_id: str | None = None) -> str:
+        """Open an image item's page (/edit/<itemId>); default: the last generated one."""
+        pid_url = await self.open_project()
+        item_id = item_id or _load_state().get("last_item_id")
+        if item_id:
+            await self.page.goto(f"{pid_url.split('/edit/')[0]}/edit/{item_id}", wait_until="domcontentloaded")
+        else:  # nothing recorded: open the newest tile in the project
+            await self.page.locator("[role=group] img").first.click()
+        await self.page.wait_for_url(re.compile(r"/edit/"), timeout=30000)
+        await self.page.get_by_text(RX_ANIMATE).first.wait_for(timeout=30000)
+        return self.page.url
+
+    async def _video_cost_panel(self, max_credits: int) -> int:
+        """Open the settings in animate view; if over budget, try Veo 3.1 Lite. Return the cost."""
+        page = self.page
+        for attempt in range(4):
+            await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
+            await page.wait_for_timeout(1200)
+            cost = await self._cost_shown()
+            if cost >= 0:
+                break
+            await page.keyboard.press("Escape")
+            await page.wait_for_timeout(1000)
+        else:
+            raise FlowError("O painel de definições do vídeo não abriu.")
+        if cost > max_credits:
+            # The model picker is a button reading e.g. "Omni 1.2 Flash arrow_drop_down";
+            # its options are menuitems.
+            picker = page.locator("button,[role=button]").filter(has_text="arrow_drop_down")
+            picker = picker.filter(has_text=re.compile(r"omni|veo", re.I)).first
+            if await picker.count():
+                await picker.click()
+                await page.wait_for_timeout(800)
+                lite = page.get_by_role("menuitem", name=RX_VEO_LITE)
+                if await lite.count():
+                    await lite.first.click()
+                    await page.wait_for_timeout(1000)
+            cost = await self._cost_shown()
+        await page.keyboard.press("Escape")
+        return cost
+
+    async def animate(self, prompt: str, item_id: str | None = None, max_credits: int = 10,
+                      timeout_s: int = 420, dry_run: bool = False) -> dict:
+        """Turn an image item into a video (Animar). Refuses if the shown cost > max_credits."""
+        page = self.page
+        await self.open_item(item_id)
+        await page.get_by_text(RX_ANIMATE).first.click()
+        box = page.get_by_role("textbox", name=RX_MOTION)
+        await box.wait_for(timeout=15000)
+        cost = await self._video_cost_panel(max_credits)
+        if cost < 0:
+            raise FlowError("Não consegui ler o custo do vídeo; abortei para não gastar créditos às cegas.")
+        if cost > max_credits:
+            raise FlowError(f"Este vídeo custaria {cost} créditos, acima do teto de {max_credits}. Abortei.")
+        if dry_run:
+            return {"dry_run": True, "credits_cost": cost, "item_url": page.url}
+
+        seen: list[str] = []
+
+        async def collect(r: Response) -> None:
+            if "batchexecute" in r.url:
+                try:
+                    seen.append(await r.text())
+                except Exception:
+                    pass
+
+        page.on("response", collect)
+        await box.click()
+        await page.keyboard.type(prompt)
+        async with page.expect_response(lambda r: "rpcids=eb1hJf" in r.url, timeout=60000) as info:
+            await page.locator("button[type=submit]").last.click()
+        body = await (await info.value).text()
+        if "eb1hJf" not in body or "wrb.fr" not in body:
+            raise FlowError("O Flow recusou o pedido de vídeo: " + re.sub(r"\s+", " ", body)[:300])
+        m = re.search(r'"eb1hJf","\[null,(\d+)', body)
+        credits_left = int(m.group(1)) if m else None
+        # Status polls (jwpduf) carry [mediaId, projectId, itemId, ...] and a state: 2 running, 3 done.
+        rx_poll = re.compile(rf'\\*"({UUID})\\*",\\*"({UUID})\\*",\\*"({UUID})\\*",null,null,\[\[')
+        deadline = time.monotonic() + timeout_s
+        item_id, status = None, None
+        while time.monotonic() < deadline:
+            await page.wait_for_timeout(5000)
+            for text in reversed(seen):
+                if '"jwpduf"' not in text:
+                    continue
+                ids = rx_poll.search(text)
+                st = re.findall(r"null,\[(\d)\],1", text)
+                if ids and st:
+                    item_id, status = ids.group(3), int(st[-1])
+                break
+            if status == 3:
+                break
+            if status is not None and status > 3:
+                break
+        page.remove_listener("response", collect)
+        if status != 3 or not item_id:
+            (HOME / "last_video_debug.txt").write_text("\n\n".join(seen), encoding="utf-8")
+            why = f"terminou com estado {status}" if status else f"não ficou pronto em {timeout_s}s"
+            raise FlowError(f"O vídeo {why} (créditos debitados: {cost}). Confira no projeto do Flow.")
+        files = await self.download_video(item_id, prompt)
+        return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}
+
+    async def download_video(self, item_id: str, name: str = "flow_video") -> list[str]:
+        """Download a finished video item from its player (original 720p file; costs nothing)."""
+        page = self.page
+        base = (await self.open_project()).split("/edit/")[0]
+        await page.goto(f"{base}/edit/{item_id}", wait_until="domcontentloaded")
+        src = None
+        for _ in range(30):
+            src = await page.evaluate(
+                "() => { const v = document.querySelector('video'); return v ? (v.currentSrc || v.src) : null }")
+            if src and "flow-content.google/video/" in src:
+                break
+            await page.wait_for_timeout(1000)
+        if not src or "flow-content.google/video/" not in src:
+            raise FlowError("Não achei o player do vídeo na página do item.")
+        return await self._download([src], name, "mp4")
 
     async def _download(self, urls: list[str], prompt: str, ext: str) -> list[str]:
         OUT.mkdir(parents=True, exist_ok=True)
@@ -247,6 +376,11 @@ async def _cli() -> None:
             print(json.dumps(await f.quota(), ensure_ascii=False))
         elif cmd == "image":
             print(json.dumps(await f.generate_image(" ".join(sys.argv[2:])), ensure_ascii=False))
+        elif cmd == "fetch-video":
+            print(json.dumps(await f.download_video(sys.argv[2], "flow_video"), ensure_ascii=False))
+        elif cmd in ("video", "video-dry"):
+            print(json.dumps(await f.animate(" ".join(sys.argv[2:]), dry_run=cmd == "video-dry"),
+                             ensure_ascii=False))
 
 
 if __name__ == "__main__":
