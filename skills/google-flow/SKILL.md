@@ -1,11 +1,10 @@
 ---
 name: google-flow
 description: >
-  Gera e edita imagens e gera vídeos no Google Flow (flow.google.com) usando a
-  sessão logada do próprio usuário, por meio de um navegador que o agente controla.
-  Use quando pedirem imagem, edição de imagem ou vídeo "pelo Flow", ou vídeo barato
-  (o Flow custa muito menos crédito que o Gemini). O agente abre o Flow, escreve o
-  prompt, escolhe o modelo, dispara a geração, OLHA o resultado e itera.
+  Gera e edita imagens e gera vídeos no Google Flow (e imagens no Gemini) com o login
+  Google do próprio usuário. Use quando pedirem imagem, foto de produto, edição de
+  imagem, vídeo curto ou vídeo barato, inclusive a partir de uma foto do usuário. Use
+  as ferramentas do MCP google-flow quando existirem; sem elas, dirija o site.
 ---
 
 # Google Flow
@@ -14,7 +13,28 @@ Ferramenta **não oficial**: dirige a interface web do Flow com a sessão do usu
 Não há API nem chave. Gasta a cota do plano do usuário. Pode quebrar quando o Google
 mudar o site. Use só na conta do próprio usuário.
 
-## Pré-requisitos
+## Com o MCP `google-flow` (preferido)
+
+Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
+
+1. **Entenda o pedido** e pergunte o que faltar: formato (16:9 ou 9:16), estilo, o que não
+   pode mudar. Não invente detalhes importantes.
+2. **Foto do usuário = referência.** Se ele anexar ou citar uma foto (produto, marca, lugar,
+   pessoa), passe o caminho em `references` e diga em `spec.keep` o que deve ficar idêntico
+   (logo, bandeira, embalagem, formato, cores). Nunca gere "parecido" sem a foto.
+   Imagem anexada no chat: use o caminho de origem do anexo ("Image: source: ...").
+3. **Comando refinado é obrigatório.** Prefira `spec` (o MCP monta o comando final em
+   inglês); um `prompt` vago é recusado com a lista do que falta. `refine_prompt` mostra o
+   comando final antes de gerar.
+4. **Gere, mostre e revise.** O resultado volta com prévia. Ofereça `review_open` para o
+   usuário circular e comentar; aplique com `flow_edit_image` (grátis).
+5. **Vídeo gasta créditos.** Passe sempre o `item_id` exato da imagem (o que a geração ou a
+   edição devolveu). Faça `dry_run` e confirme o custo com o usuário antes.
+6. Notas em vídeo: `flow_apply_video_notes` (ensaio por padrão).
+
+## Sem o MCP: dirigindo o site
+
+### Pré-requisitos
 
 - O agente precisa de um **navegador que ele controle** (ex.: o painel de navegador do
   Claude) e o usuário precisa estar **logado em `gemini.google.com` / `flow.google.com`**

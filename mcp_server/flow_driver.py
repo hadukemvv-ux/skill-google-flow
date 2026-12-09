@@ -41,7 +41,10 @@ RX_SELECT_TOOL = re.compile(r"^\s*(selecionar|select)\s*$", re.I)
 RX_OBJECT_BOX = re.compile(r"descreva as altera..es para|describe (the )?changes (for|to)", re.I)
 RX_EDIT_PROMPT = re.compile(r"o que quer alterar|what do you want to change", re.I)
 RX_APPLY = re.compile(r"aplicar \d+ altera|apply \d+ change", re.I)
-RX_SAVE_FRAME = re.compile(r"^\s*(guardar|salvar|save) frame\s*$", re.I)
+RX_ADD_INGREDIENT = re.compile(r"adicionar ingredientes|add ingredients", re.I)
+RX_UPLOAD = re.compile(r"carregar conte|upload media", re.I)
+RX_ADD_TO_PROMPT = re.compile(r"^\s*(adicionar ao comando|add to prompt)\s*$", re.I)
+RX_SAVE_FRAME =re.compile(r"^\s*(guardar|salvar|save) frame\s*$", re.I)
 RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
 RX_VEO_LITE = re.compile(r"^\s*veo 3\.1\s*-\s*lite\s*$", re.I)
@@ -99,6 +102,19 @@ def _splice(original: str, at: float, clip: str) -> str:
     if r.returncode != 0:
         raise FlowError("ffmpeg falhou ao emendar: " + r.stderr[-300:])
     return out
+
+
+def _item_from_body(body: str, exclude: tuple[str, ...] = ()) -> str | None:
+    """Item id of a generated image in an ogiZ0b response ([[["<mediaId>",null,"<itemId>",...)."""
+    ids = [b for _, b in re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body) if b not in exclude]
+    return ids[0] if ids else None
+
+
+def _set_last_item(item_id: str | None) -> None:
+    if item_id:
+        state = _load_state()
+        state["last_item_id"] = item_id
+        _save_state(state)
 
 
 def item_for_file(path: str) -> str | None:
@@ -313,9 +329,44 @@ class Flow:
         if not (await btn.get_attribute("aria-label") or "").strip().endswith(aspect):
             raise FlowError(f"Não consegui trocar o formato para {aspect}.")
 
+    # ---------- references ("Ingredientes") ----------
+    async def _add_references(self, files: list[str]) -> list[str]:
+        """Upload local images and attach them to the open prompt as ingredients (references).
+        Returns the uploaded item ids."""
+        page = self.page
+        ids = []
+        for i, f in enumerate(files, 1):
+            src = Path(f)
+            if not src.exists():
+                raise FlowError(f"Referência não encontrada: {f}")
+            # Flow lists uploads by file name: give each one a unique, recognisable name (JPEG).
+            tmp = HOME / "uploads"
+            tmp.mkdir(parents=True, exist_ok=True)
+            name = f"ref_{time.strftime('%H%M%S')}_{i}_{re.sub(r'[^A-Za-z0-9]+', '_', src.stem)[:30]}.jpg"
+            up = tmp / name
+            from PIL import Image as _PIL
+            _PIL.open(src).convert("RGB").save(up, "JPEG", quality=92)
+            await page.get_by_role("button", name=RX_ADD_INGREDIENT).last.click()
+            await page.wait_for_timeout(1200)
+            async with page.expect_response(lambda r: "rpcids=maseQ" in r.url, timeout=90000) as info:
+                async with page.expect_file_chooser(timeout=15000) as fc:
+                    await page.get_by_role("button", name=RX_UPLOAD).first.click()
+                await (await fc.value).set_files(str(up))
+            body = await (await info.value).text()
+            m = re.search(rf'\\*"({UUID})\\*",\\*"({UUID})\\*",\\*"({UUID})\\*"', body)
+            ids.append(m.group(3) if m else None)
+            opt = page.get_by_role("option", name=re.compile(re.escape(up.stem)))
+            await opt.first.wait_for(timeout=30000)
+            await opt.first.click()
+            await page.wait_for_timeout(800)
+            await page.get_by_role("button", name=RX_ADD_TO_PROMPT).first.click()
+            await page.wait_for_timeout(1200)
+        return ids
+
     # ---------- actions ----------
     async def generate_image(self, prompt: str, aspect: str = "16:9", count: int = 1,
-                             resolution: str = "2K", timeout_s: int = 180) -> dict:
+                             resolution: str = "2K", timeout_s: int = 180,
+                             references: list[str] | None = None) -> dict:
         if aspect not in IMAGE_ASPECTS:
             raise FlowError(f"Formato de imagem inválido: {aspect}. Opções: {', '.join(IMAGE_ASPECTS)}.")
         await self.open_project()
@@ -326,6 +377,11 @@ class Flow:
         box = page.get_by_role("textbox", name=RX_PROMPT)
         await box.click()
         await box.fill("")
+        ref_ids: list[str] = []
+        if references:
+            ref_ids = [i for i in await self._add_references(references) if i]
+            await box.click()
+            await page.keyboard.press("End")
         await page.keyboard.type(prompt)
         async with page.expect_response(lambda r: "rpcids=ogiZ0b" in r.url, timeout=timeout_s * 1000) as info:
             await page.locator("button[type=submit]").last.click()
@@ -335,13 +391,8 @@ class Flow:
         if not urls:
             snippet = re.sub(r"\s+", " ", body)[:300]
             raise FlowError(f"O Flow não devolveu imagem (HTTP {resp.status}). Resposta: {snippet}")
-        # Response starts [[["<mediaId>",null,"<itemId>",...: the item id opens /edit/<itemId>.
-        ids = re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body)
-        item_id = ids[0][1] if ids else None
-        if item_id:
-            state = _load_state()
-            state["last_item_id"] = item_id
-            _save_state(state)
+        item_id = _item_from_body(body, exclude=tuple(ref_ids))
+        _set_last_item(item_id)
         files = _remember(await self._download(urls, prompt, "jpg"), item_id)
         return {"files": files, "credits_cost": 0, "item_id": item_id}
 
@@ -390,12 +441,18 @@ class Flow:
                 await asyncio.gather(*pending)
         page.remove_listener("response", on_response)
         results = []
+        last = None
         for i, p in enumerate(prompts):
-            urls = _signed_urls(bodies.get(i, ""), "image")
+            body = bodies.get(i, "")
+            urls = _signed_urls(body, "image")
             if urls:
-                results.append({"prompt": p, "files": await self._download(urls, p, "jpg")})
+                item = _item_from_body(body)
+                files = _remember(await self._download(urls, p, "jpg"), item)
+                results.append({"prompt": p, "files": files, "item_id": item})
+                last = item or last
             else:
                 results.append({"prompt": p, "error": "sem resultado (recusado ou tempo esgotado)"})
+        _set_last_item(last)
         return {"results": results, "credits_cost": 0}
 
     async def _main_image_box(self) -> dict:
@@ -419,15 +476,15 @@ class Flow:
         return box
 
     async def edit_image(self, marks: list[dict], instruction: str = "", item_id: str | None = None,
-                         timeout_s: int = 180) -> dict:
+                         timeout_s: int = 180, references: list[str] | None = None) -> dict:
         """Comment-on-the-image editing (Flow "Editar" > "Selecionar").
 
         marks: [{"x": 0..1, "y": 0..1, "comment": "..."}] — x/y are fractions of the image width
         and height; Flow detects the object under each point and the comment applies to it.
         instruction: optional change for the whole image. All changes go in one generation.
         """
-        if not marks and not instruction:
-            raise FlowError("Nada para editar: envie marcações ou uma instrução.")
+        if not marks and not instruction and not references:
+            raise FlowError("Nada para editar: envie marcações, uma instrução ou referências.")
         page = self.page
         await self.open_item(item_id)
         await page.get_by_role("button", name=RX_EDIT_BTN).first.click()
@@ -467,6 +524,8 @@ class Flow:
             main = page.get_by_role("textbox", name=RX_EDIT_PROMPT).or_(page.get_by_placeholder(RX_EDIT_PROMPT)).first
             await main.click()
             await page.keyboard.type(instruction)
+        if references:
+            await self._add_references(references)
         apply_btn = page.get_by_role("button", name=RX_APPLY)
         target = apply_btn.first if await apply_btn.count() else page.get_by_role("button", name="Iniciar geração").first
         async with page.expect_response(lambda r: "rpcids=ogiZ0b" in r.url, timeout=timeout_s * 1000) as info:
@@ -742,6 +801,9 @@ async def _cli() -> None:
         elif cmd in ("vnotes", "vnotes-dry"):  # vnotes <video_item> '<marks json>' <motion prompt>
             out = await f.apply_video_notes(sys.argv[2], " ".join(sys.argv[4:]), json.loads(sys.argv[3]),
                                             dry_run=cmd == "vnotes-dry")
+            print(json.dumps(out, ensure_ascii=False))
+        elif cmd == "image-ref":  # image-ref <aspect> <ref file> <prompt>
+            out = await f.generate_image(" ".join(sys.argv[4:]), aspect=sys.argv[2], references=[sys.argv[3]])
             print(json.dumps(out, ensure_ascii=False))
         elif cmd == "fetch-video":
             print(json.dumps(await f.download_video(sys.argv[2], "flow_video"), ensure_ascii=False))

@@ -4,9 +4,10 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 
 | Ferramenta | O que faz |
 |---|---|
+| `refine_prompt` | Monta ou confere o comando sem gerar. Todas as ferramentas de geração **recusam comando vago** e aceitam um `spec` estruturado (estilo, assunto, cenário, composição, luz, o que manter da referência, o que evitar; no vídeo: movimento, câmera, som). |
 | `flow_login` | Abre um Edge normal no perfil do MCP para você logar no Google (uma vez). |
 | `flow_quota` | Saldo de créditos do Flow e data de reposição. |
-| `flow_generate_image` | Gera 1–4 imagens (Nano Banana 3, grátis no PRO) e salva em `Downloads/google-flow`. Formato à escolha (16:9, 9:16, 1:1, 4:5 e outros). Recusa se o Flow disser que custaria créditos. Devolve o `item_id`. |
+| `flow_generate_image` | Gera 1–4 imagens (Nano Banana 3, grátis no PRO) e salva em `Downloads/google-flow`. Formato à escolha (16:9, 9:16, 1:1, 4:5 e outros). Aceita **fotos suas como referência** (`references`). Recusa se o Flow disser que custaria créditos. Devolve o `item_id`. |
 | `flow_generate_images` | Várias imagens **diferentes em paralelo** (até 8 prompts; 3 saem no tempo de 1). |
 | `flow_edit_image` | **Edita comentando em cima da imagem**: pontos `{x, y, comment}` (o Flow reconhece o objeto em cada ponto) e/ou uma instrução geral. Tudo numa geração, 0 créditos. |
 | `review_open` | Abre a imagem ou o vídeo numa janela do Edge para **você clicar/circular e escrever** o que mudar (no vídeo, cada marcação guarda o segundo). |

@@ -37,6 +37,13 @@ GitHub** junto com a atualização deste arquivo.
 - [x] Trava entre processos: várias sessões do Claude esperam a vez para usar o perfil do Edge
       (antes, duas sessões ao mesmo tempo derrubavam o navegador uma da outra)
 
+- [x] Fotos do usuário como referência: `references` envia a foto para o projeto
+      (Ingredientes) e anexa ao comando. Testado com um hambúrguer real: manteve bandeira,
+      papel da marca, pão e recheio
+- [x] Refinador obrigatório: `spec` estruturado (o MCP escreve o comando final) ou prompt
+      detalhado; comando vago é recusado com o que falta; `refine_prompt` mostra a prévia
+- [x] Vídeo exige o `item_id` exato da imagem (antes podia animar uma imagem antiga)
+
 ### Revisão: próximos
 - [ ] Notas de vídeo — `flow_apply_video_notes` implementado: salva o quadro do segundo marcado
       ("Guardar frame"), edita o quadro com as marcações (grátis), reanima (Veo Lite, 10 cr)
@@ -92,6 +99,8 @@ Mesmo MCP e mesmas ferramentas, com dois guias separados:
       e coloca no código da página.
 
 ### Depois
+- [ ] Referências também no vídeo (Ingredientes do modo vídeo) e na geração em lote
+- [ ] Investigar abas Vozes e Avatares do seletor de Ingredientes do Flow
 - [ ] Texto → vídeo direto
 - [ ] Rótulos da interface em inglês
 

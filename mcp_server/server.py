@@ -1,6 +1,11 @@
 """MCP server for Google Flow and Gemini, using the user's own Google login in a dedicated
-Edge profile. Results come back with a visual preview; the user can circle and comment on a
-result in a review window, and those notes are applied with Flow's point-and-comment editing.
+Edge profile.
+
+- Commands are refined and enforced: vague prompts are refused with what is missing; a
+  structured `spec` lets the server write the final prompt (prompt_refiner.py).
+- The user's own photos can be used as references ("ingredients").
+- Results come back with a visual preview; the user can circle and comment on a result in a
+  review window, and those notes are applied with Flow's point-and-comment editing.
 
 Run:  python server.py   (stdio transport; add it to your MCP client)
 """
@@ -21,10 +26,29 @@ except ImportError:  # mcp 1.x
 sys.path.insert(0, str(Path(__file__).parent))
 from flow_driver import Flow, FlowError, item_for_file, open_login_window  # noqa: E402
 from gemini_driver import Gemini  # noqa: E402
+import prompt_refiner as refiner  # noqa: E402
 import review  # noqa: E402
 
-mcp = MCPServer("google-flow")
-_lock = asyncio.Lock()  # one browser on the profile at a time (parallelism happens inside it)
+INSTRUCTIONS = """Google Flow / Gemini studio driven with the user's own Google login.
+Workflow: understand what the user wants -> write a precise command (spec or detailed prompt;
+the server refuses vague ones) -> generate -> show the preview -> offer review_open so the user
+can circle and comment -> apply with flow_edit_image / flow_apply_video_notes.
+Always pass the user's own photos in `references`. Always pass item_id explicitly to video
+tools. Images and edits cost 0 credits; anything video costs credits: dry-run and confirm first."""
+
+mcp = MCPServer("google-flow", instructions=INSTRUCTIONS)
+_lock = asyncio.Lock()  # one browser per server process; a file lock covers other sessions
+
+
+def _err(msg: str) -> list:
+    return [json.dumps({"error": msg}, ensure_ascii=False)]
+
+
+def _refine(prompt: str | None, spec: dict | None, kind: str) -> tuple[str | None, list | None]:
+    try:
+        return refiner.resolve(prompt, spec, kind), None
+    except ValueError as e:
+        return None, _err(str(e))
 
 
 def _with_previews(result: dict) -> list:
@@ -50,6 +74,31 @@ async def _run(cls, method: str, *args, **kwargs):
 
 
 @mcp.tool()
+def refine_prompt(kind: str, spec: dict | None = None, prompt: str = "") -> dict:
+    """Build or check a generation command WITHOUT generating. kind: "image", "video" or "edit".
+
+    With spec: returns the final English prompt the server will send. With prompt: returns
+    what is missing. Without either: returns the fields to fill. Use it to show the user the
+    refined command before generating, and whenever a tool refused a prompt as vague.
+
+    image spec fields: style*, subject*, action, setting*, composition*, camera, lighting*, mood,
+      keep (what must stay exactly as in the references), text (exact text or 'no text'), avoid
+    video spec fields: start, motion*, camera_move*, pace, end, sound*, keep, avoid
+    edit spec fields: change*, where, keep, avoid      (* = required)"""
+    if kind not in ("image", "video", "edit"):
+        return {"error": "kind deve ser image, video ou edit."}
+    if spec:
+        try:
+            return {"final_prompt": refiner.build(spec, kind)}
+        except ValueError as e:
+            return {"error": str(e)}
+    if prompt:
+        gaps = refiner.check(prompt, kind)
+        return {"ok": not gaps, "missing": gaps} if gaps else {"ok": True, "final_prompt": prompt.strip()}
+    return {"fields": refiner.fields(kind), "required": list(refiner.required(kind))}
+
+
+@mcp.tool()
 def flow_login() -> str:
     """Open a normal Edge window on the MCP's own profile so the user can sign in to Google
     once. That one login serves both Flow and Gemini. The user must close that window
@@ -65,91 +114,132 @@ async def flow_quota() -> dict:
 
 
 @mcp.tool()
-async def flow_generate_image(prompt: str, aspect: str = "16:9", count: int = 1,
-                              resolution: str = "2K") -> list:
+async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
+                              count: int = 1, resolution: str = "2K",
+                              references: list[str] | None = None) -> list:
     """Generate image(s) in Google Flow with Nano Banana 3 (free on the PRO plan), save them to
-    Downloads/google-flow and show a preview. Returns the file paths and an item_id.
+    Downloads/google-flow and show a preview. Returns files, item_id and the prompt used.
 
-    prompt: what to draw. Concrete numbers beat adjectives ("12mm fisheye", "lens 15 cm away").
+    COMMAND QUALITY IS ENFORCED: pass `spec` (preferred; see refine_prompt for fields) or a
+    detailed `prompt` covering style, subject, setting, composition and lighting. Vague prompts
+    are refused with what is missing; ask the user for anything you do not know.
     aspect: "16:9" (YouTube) or "9:16" (Reels/Shorts/TikTok); also 1:1, 4:5, 3:4, 4:3, 3:2,
       2:3, 5:4, 21:9, 4:1, 1:4, 8:1, 1:8. Ask the user which format if they did not say.
       An image meant to become a video must be 16:9 or 9:16.
-    count: 1 to 4 variations of the same prompt. resolution: "1K" or "2K".
+    references: paths of the user's own images (product, logo, place, person, style). ALWAYS
+      pass the photo when the user gives or mentions one, and state in spec.keep what must stay
+      identical (brand, logo, packaging, shape, colours).
+    count: 1 to 4 variations. resolution: "1K" or "2K".
     Afterwards offer review_open so the user can circle and comment on what to change."""
     if not 1 <= count <= 4:
-        return [json.dumps({"error": "count deve ser de 1 a 4."})]
+        return _err("count deve ser de 1 a 4.")
     if resolution.upper() not in ("1K", "2K"):
-        return [json.dumps({"error": "resolution deve ser 1K ou 2K."})]
-    r = await _run(Flow, "generate_image", prompt, aspect=aspect, count=count, resolution=resolution)
+        return _err("resolution deve ser 1K ou 2K.")
+    final, err = _refine(prompt, spec, "image")
+    if err:
+        return err
+    r = await _run(Flow, "generate_image", final, aspect=aspect, count=count, resolution=resolution,
+                   references=references)
+    if isinstance(r, dict) and "error" not in r:
+        r["prompt_used"] = final
     return _with_previews(r)
 
 
 @mcp.tool()
-async def flow_generate_images(prompts: list[str], aspect: str = "16:9", resolution: str = "2K") -> list:
-    """Generate several DIFFERENT images at once: all prompts are sent back to back and Flow
-    runs them in parallel (3 images take about as long as 1). Free on the PRO plan. Use it for
-    storyboards, scene keyframes or variations of an idea. Returns one entry per prompt, in
-    order, with previews. Same aspect options as flow_generate_image."""
-    if not 1 <= len(prompts) <= 8:
-        return [json.dumps({"error": "Envie de 1 a 8 prompts por vez."})]
-    return _with_previews(await _run(Flow, "generate_images", prompts, aspect=aspect, resolution=resolution))
+async def flow_generate_images(prompts: list[str] | None = None, specs: list[dict] | None = None,
+                               aspect: str = "16:9", resolution: str = "2K") -> list:
+    """Generate several DIFFERENT images at once: all are sent back to back and Flow runs them
+    in parallel (3 images take about as long as 1). Free on the PRO plan. Use it for
+    storyboards, keyframes, site/landing assets or variations. Returns one entry per image, in
+    order, with files and item_id. Give `specs` (one brief per image, preferred) or detailed
+    `prompts`; each one is checked like in flow_generate_image."""
+    items = specs or prompts or []
+    if not 1 <= len(items) <= 8:
+        return _err("Envie de 1 a 8 imagens por vez.")
+    finals = []
+    for i, it in enumerate(items, 1):
+        final, err = _refine(None if specs else it, it if specs else None, "image")
+        if err:
+            return _err(f"Imagem {i}: " + json.loads(err[0])["error"])
+        finals.append(final)
+    return _with_previews(await _run(Flow, "generate_images", finals, aspect=aspect, resolution=resolution))
 
 
 @mcp.tool()
 async def flow_edit_image(marks: list[dict] | None = None, instruction: str = "",
-                          item_id: str | None = None, file: str | None = None) -> list:
+                          item_id: str | None = None, file: str | None = None,
+                          references: list[str] | None = None) -> list:
     """Edit a Flow image by commenting on points of it (Flow's Editar > Selecionar), all in one
-    generation. Free on the PRO plan. Returns the edited file with a preview.
+    generation. Free on the PRO plan. Returns the edited file (new item_id) with a preview.
 
     marks: [{"x": 0-1, "y": 0-1, "comment": "what to change there"}] — x/y are fractions of the
       image width/height (0,0 = top-left). Flow recognises the object under each point and the
-      comment applies to it. Use the marks from review_result as they are.
-    instruction: optional change for the whole image ("warmer sunset light").
-    item_id / file: which image; a file this MCP downloaded is resolved to its item. Omit both
-      to edit the last generated image."""
+      comment applies to it. Use the marks from review_result as they are, but rewrite each
+      comment into a precise instruction (concrete colour, material, size, style).
+    instruction: optional change for the whole image (detailed, at least a full sentence).
+    references: the user's own images to copy something from (a logo, a product).
+    item_id / file: which image; a file this MCP downloaded is resolved to its item."""
     marks = marks or []
+    for i, m in enumerate(marks, 1):
+        if len(str(m.get("comment", "")).split()) < 4:
+            return _err(f"Marcação {i}: comentário vago. Descreva a mudança com detalhes concretos.")
+    if instruction:
+        gaps = refiner.check(instruction, "edit")
+        if gaps:
+            return _err(refiner.missing_message("edit", gaps))
     if file and not item_id:
         item_id = item_for_file(file)
         if not item_id:
-            return [json.dumps({"error": "Esse arquivo não veio do Flow por este MCP; não sei qual item editar."})]
-    return _with_previews(await _run(Flow, "edit_image", marks, instruction, item_id=item_id))
+            return _err("Esse arquivo não veio do Flow por este MCP; gere a partir dele com references.")
+    return _with_previews(await _run(Flow, "edit_image", marks, instruction, item_id=item_id,
+                                     references=references))
 
 
 @mcp.tool()
-async def flow_animate_image(prompt: str, item_id: str | None = None, aspect: str | None = None,
-                             max_credits: int = 10, dry_run: bool = False) -> list:
+async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None = None,
+                             aspect: str | None = None, max_credits: int = 10,
+                             dry_run: bool = False) -> list:
     """Turn a Flow image into an ~8 s video with sound (Flow's "Animar") and save the MP4 to
     Downloads/google-flow, with a preview strip of frames. THIS SPENDS CREDITS: confirm with
     the user first.
 
-    prompt: how the image should move, plus any sound ("soft jazz plays").
-    item_id: the image's item_id; omit to use the last generated or edited image.
-    aspect: "16:9" or "9:16" (use the same format as the image); omit to keep Flow's current one.
+    item_id (required): the exact image to animate — the item_id returned by the generate/edit
+      call for that image. Never guess it.
+    COMMAND QUALITY IS ENFORCED: pass `spec` (motion*, camera_move*, sound*, start, pace, end,
+      keep, avoid) or a detailed `prompt` that covers motion, camera movement and sound.
+    aspect: "16:9" or "9:16" (same as the image); omit to keep Flow's current one.
     max_credits: refuse if Flow says it would cost more (Veo 3.1 Lite = 10; Omni 1.2 Flash 720p = 24).
       If the current model is over budget the tool switches to Veo 3.1 Lite.
-    dry_run: go up to reading the cost and stop, spending nothing.
-    Takes ~1-3 minutes."""
-    r = await _run(Flow, "animate", prompt, item_id=item_id, max_credits=max_credits,
+    dry_run: go up to reading the cost and stop, spending nothing. Takes ~1-3 minutes."""
+    final, err = _refine(prompt, spec, "video")
+    if err:
+        return err
+    r = await _run(Flow, "animate", final, item_id=item_id, max_credits=max_credits,
                    dry_run=dry_run, aspect=aspect)
+    if isinstance(r, dict) and "error" not in r:
+        r["prompt_used"] = final
     return _with_previews(r)
 
 
 @mcp.tool()
-async def flow_apply_video_notes(video_item_id: str, motion_prompt: str, marks: list[dict],
-                                 instruction: str = "", max_credits: int = 10, dry_run: bool = True,
+async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_prompt: str = "",
+                                 motion_spec: dict | None = None, instruction: str = "",
+                                 max_credits: int = 10, dry_run: bool = True,
                                  aspect: str | None = None) -> list:
     """Apply the user's review notes (from review_result on a Flow video) to that video:
     1) save the frame at the first note's second ("Guardar frame"), 2) edit that frame with the
     point comments (free), 3) animate from the edited frame (Veo 3.1 Lite = 10 credits),
     4) splice: the original up to that second + the new clip, in one MP4.
 
-    marks: [{"t": seconds, "x": 0-1, "y": 0-1, "comment": "..."}] as review_result returns them.
-      Notes at later seconds are folded into the motion prompt.
-    motion_prompt: how the new clip should move (usually the original video's prompt).
-    dry_run defaults to True: it saves and edits the frame (free) and reports the cost of the
-      animation without spending. Show the user the edited frame and the cost, and call again
-      with dry_run=False only after they approve."""
-    r = await _run(Flow, "apply_video_notes", video_item_id, motion_prompt, marks, instruction=instruction,
+    marks: [{"t": seconds, "x": 0-1, "y": 0-1, "comment": "..."}] as review_result returns them
+      (rewrite each comment into a precise instruction). Later notes go into the motion prompt.
+    motion_prompt / motion_spec: how the new clip moves — enforced like flow_animate_image.
+    dry_run defaults to True: it saves and edits the frame (free) and reports the animation
+      cost without spending. Show the user the edited frame and cost; only then dry_run=False."""
+    final, err = _refine(motion_prompt, motion_spec, "video")
+    if err:
+        return err
+    r = await _run(Flow, "apply_video_notes", video_item_id, final, marks, instruction=instruction,
                    max_credits=max_credits, dry_run=dry_run, aspect=aspect)
     if isinstance(r, dict) and r.get("dry_run"):
         return _with_previews({**r, "files": r.get("edited_frame", [])})
@@ -165,13 +255,16 @@ async def flow_download_video(item_id: str) -> list:
 
 
 @mcp.tool()
-async def gemini_generate_image(prompt: str, aspect: str = "16:9") -> list:
+async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9") -> list:
     """Generate one image in the Gemini app (Nano Banana) with the user's Google login, and save
     the original-size file to Downloads/google-flow. Uses the GEMINI daily image quota, which is
     separate from Flow's; prefer flow_generate_image (free on PRO) and use this one when Flow is
     unavailable or the user asks for Gemini. Each call creates a chat in the user's Gemini
-    history (chat_url). aspect: e.g. "16:9", "9:16", "1:1". Takes ~30-60 s."""
-    return _with_previews(await _run(Gemini, "generate_image", prompt, aspect=aspect))
+    history (chat_url). Same command rules as flow_generate_image. Takes ~30-60 s."""
+    final, err = _refine(prompt, spec, "image")
+    if err:
+        return err
+    return _with_previews(await _run(Gemini, "generate_image", final, aspect=aspect))
 
 
 @mcp.tool()
@@ -179,7 +272,7 @@ def show_media(file: str) -> list:
     """Show an image or video (as a strip of frames) from disk in the chat."""
     data = review.preview(file)
     if not data:
-        return [json.dumps({"error": "Não consegui gerar a prévia desse arquivo."})]
+        return _err("Não consegui gerar a prévia desse arquivo.")
     return [file, Image(data=data, format="jpeg")]
 
 
@@ -201,13 +294,12 @@ def review_open(file: str) -> dict:
 async def review_result(review_id: str, wait_s: int = 60) -> list:
     """Get what the user marked in review_open: marks [{x, y, r, comment, t?}] plus an optional
     whole-image instruction, and a picture with the numbered circles. Waits up to wait_s for the
-    user to send. For a Flow image pass marks/instruction/item_id straight to flow_edit_image.
-    For a Flow video (item_id present, marks with t in seconds) use flow_apply_video_notes,
-    first with dry_run=True."""
+    user to send. For a Flow image pass marks/instruction/item_id to flow_edit_image. For a Flow
+    video (marks with t in seconds) use flow_apply_video_notes, first with dry_run=True."""
     try:
         r = await asyncio.to_thread(review.get_review, review_id, wait_s)
     except KeyError as e:
-        return [json.dumps({"error": str(e)})]
+        return _err(str(e))
     out: list = [json.dumps(r, ensure_ascii=False, indent=1)]
     if r.get("status") == "submitted" and r.get("marks"):
         data = await asyncio.to_thread(review.annotated, r["file"], r["marks"])
