@@ -34,8 +34,11 @@ Fase de **investigação e protótipo**. O que existe hoje:
 - [FINDINGS.md](FINDINGS.md) — como o Flow funciona por dentro: chamadas internas, custos e o bloqueio de reCAPTCHA.
 - [tools/capture-hook.js](tools/capture-hook.js) — snippet de console usado para mapear as chamadas do Flow.
 
-Próximo passo: um **servidor MCP** com `gerar_imagem`, `editar_imagem`, `animar_video`,
-`cota_gemini` e `cota_flow`, para você pedir em linguagem natural dentro do Claude.
+- [mcp_server/](mcp_server/) — **servidor MCP do Flow** (funcionando): `flow_login`, `flow_quota`
+  e `flow_generate_image`. Roda sem janela, com um perfil próprio do Edge. Instruções no
+  [README do servidor](mcp_server/README.md).
+
+Próximos passos: edição de imagem e vídeo no MCP do Flow, e as ferramentas do Gemini.
 
 ## Autenticação (planejado)
 

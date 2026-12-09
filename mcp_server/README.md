@@ -1,0 +1,39 @@
+# Servidor MCP do Google Flow
+
+Ferramentas para qualquer agente que fale MCP (Claude, etc.):
+
+| Ferramenta | O que faz |
+|---|---|
+| `flow_login` | Abre um Edge normal no perfil do MCP para você logar no Google (uma vez). |
+| `flow_quota` | Saldo de créditos do Flow e data de reposição. |
+| `flow_generate_image` | Gera 1–4 imagens (Nano Banana 3, grátis no PRO) e salva em `Downloads/google-flow`. Recusa se o Flow disser que custaria créditos. |
+
+Roda **sem janela** (Edge headless) com um perfil próprio em `~/.google-flow-mcp/edge-profile`,
+separado do seu Edge do dia a dia.
+
+## Instalar (Windows, Edge)
+
+```powershell
+pip install "mcp>=1.2" playwright
+```
+
+1. Copie esta pasta para um lugar fixo, ex.: `~/.google-flow-mcp/mcp_server`.
+2. Registre no Claude Code:
+   ```powershell
+   claude mcp add --scope user google-flow -- python $HOME\.google-flow-mcp\mcp_server\server.py
+   ```
+3. Abra uma sessão nova do Claude e peça: *"faça login no Flow"* (abre o Edge; logue no Google,
+   abra o Flow e **feche a janela**).
+4. Pronto: *"gera uma imagem no Flow de ..."*.
+
+## Como funciona
+
+- O login é feito **por você, num Edge normal** (sem automação). O MCP só reaproveita a sessão.
+- Cada geração passa pelo reCAPTCHA da própria página do Flow, num navegador real. Nada aqui
+  tenta esconder automação ou contornar essa verificação.
+- O resultado é capturado da resposta da própria página e baixado com a sua sessão.
+
+Variáveis: `GOOGLE_FLOW_MCP_HEADLESS=0` (usa janela fora da tela), `GOOGLE_FLOW_MCP_SHOW=1`
+(mostra a janela, útil para depurar), `GOOGLE_FLOW_MCP_OUT` (pasta de saída).
+
+Ainda não implementado: edição de imagem e vídeo (o caminho está mapeado em `../FINDINGS.md`).
