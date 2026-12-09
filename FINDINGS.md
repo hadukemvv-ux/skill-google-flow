@@ -139,6 +139,36 @@ Video Resizer, **Stringout Creator (juntar clipes)**, efeitos experimentais.
 Comandos: Storyboard Studio, Style Writer, Prompt Tree, Story Sketch.
 Nenhuma foi testada; cada uma deve ter suas próprias chamadas.
 
+## Mapa de funções extras (2026-12-09, só leitura, nada gerado)
+
+### Flow: editor de vídeo (abrir um vídeo → botão `add` na linha do tempo)
+- **Prolongar** (`keyboard_double_arrow_right`): continua o vídeo a partir do último quadro.
+  Caixa "O que acontece a seguir?", controle de duração **3 a 10 s** e **3 créditos por segundo**
+  no Omni 1.2 Flash (3 s = 9, 4 s = 12, 10 s = 30). Com isso um vídeo de 8 s vira 18 s com
+  continuidade real.
+- **Adicionar clipe**: abre "Selecione o conteúdo multimédia" (vídeos do projeto ou upload),
+  com corte de início e fim, e "Adicionar multimédia". A caixa vira "Descreva como editar este
+  vídeo…": **edição de vídeo por texto** no Omni. Custo ainda não lido.
+- A linha do tempo tem corte (`content_cut`) e zoom; o vídeo final junta os clipes.
+- Na imagem, o editor tem também **recortar** (moldura com "Recortar") e um seletor de objeto.
+
+### Flow: modo Ingredientes (Vídeo → Ingredientes, 24 créditos no Omni 720p)
+Abas do seletor: Tudo, Estilo, Imagens, Vídeos, **Vozes**, **Personagens**, **Avatares**, Carregamentos.
+- **Vozes**: vozes prontas com prévia (Achernar, Achird, Algenib, Algieba, Alnilam, Aoede,
+  Autonoe, Callirrhoe, Charon, Despina, Enceladus, Erinome, Fenrir, Gacrux, Iapetus…), cada
+  uma com descrição ("Male, friendly, mid pitch"). Vai para o comando como ingrediente:
+  locução e diálogo no vídeo sem gravar.
+- **Personagens**: vazio até criar um (personagem fixo entre vídeos).
+- **Avatares**: "Eu" (o avatar da própria conta).
+- Várias referências ao mesmo tempo: produto, pessoa, estilo e voz juntos.
+
+### Gemini: "Criar vídeo" (Gemini Omni)
+- Orientação Horizontal 16:9 / Vertical 9:16; formato **Vídeo ou GIF**.
+- Aceita **imagens e vídeos** como entrada (input `image/*,video/*`): vídeo seu como base.
+- Galeria de modelos prontos: Estilo, GIFs, Celebração, Criadores.
+- Tela de abertura cita avatar ("Apareça em qualquer cena") e refinar o vídeo conversando.
+- Sem controle de duração (o teste saiu com 10 s). Sem quadro final.
+
 ## Próximos passos sugeridos
 
 1. Confirmar leitura headless (`nzlxg`, `jwpduf`) só com cookies do Firefox.

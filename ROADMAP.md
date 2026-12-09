@@ -132,7 +132,14 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
 
 ### Depois
 - [ ] Referências também no vídeo (Ingredientes do modo vídeo) e na geração em lote
-- [ ] Investigar abas Vozes e Avatares do seletor de Ingredientes do Flow
+- [x] Mapeado (ver FINDINGS, "Mapa de funções extras"): Prolongar, Adicionar clipe, Vozes,
+      Personagens, Avatares, vídeo como entrada e GIF no Gemini
+- [ ] `flow_extend_video`: Prolongar 3-10 s (3 créditos/s), para vídeos de 15-20 s contínuos
+- [ ] `flow_edit_video`: editar um vídeo por texto (Adicionar clipe); ler o custo primeiro
+- [ ] Voz no vídeo: escolher uma voz do Flow como ingrediente (locução / fala)
+- [ ] Ingredientes com várias referências (produto + estilo + voz + personagem)
+- [ ] Gemini: vídeo a partir de um vídeo seu, e GIF
+- [ ] Gemini: avatar e refinar o vídeo conversando
 - [ ] Texto → vídeo direto
 - [ ] Rótulos da interface em inglês
 
