@@ -16,8 +16,9 @@ Nada aqui é API oficial: são endpoints internos que podem mudar sem aviso.
 | Imagem → vídeo (Animar) | Sim, testado (Veo 3.1 Lite) | `eb1hJf` + polling `jwpduf` | **10 créditos** |
 | Texto → vídeo | Visto na UI, não disparado | provavelmente `eb1hJf` | Omni 1.2 Flash 720p 8 s = 24; Veo 3.1 Lite = 10 |
 | Saldo de créditos | Sim | `nzlxg` | — |
-| Música | **Não existe no Flow** | — | — |
-| Voz / narração | **Não existe como ferramenta** | áudio nativo do modelo de vídeo (não verificado) | — |
+| Música | Fora do Flow: botão leva a `flowmusic.app` (Lyria 3.5), não mapeado | — | — |
+| Voz / narração | Sim, testado: 15 vozes no modo Ingredientes (ver "Mapa de funções extras") | `eb1hJf` | 24 créditos (Omni) |
+| Prolongar / editar vídeo | Sim, testado | versão nova no histórico do item | 3 cr/s; edição 24 |
 | Ferramentas (SVG, camadas, mockup, resize, stringout...) | Listadas, não testadas | — | — |
 
 ## Custo de vídeo: Flow vs Gemini (medido)
@@ -27,9 +28,12 @@ O mesmo vídeo (imagem → vídeo, 8 s, Veo) custa cotas muito diferentes nos do
 - **Flow (Veo 3.1 Lite):** 10 créditos (saldo caiu de 684 → 674). Omni 1.2 Flash 720p = 24.
 - **Gemini (`--video` da skill nano-banana):** **360 créditos** da cota diária (caiu de 2349 → 1989, de 2400).
 
-São cotas separadas, sem transferência entre produtos. Para vídeo, o Flow é a opção barata;
-a cota do Gemini é grande mas rende poucos vídeos. Um MCP unificado pode escolher o destino
-conforme onde há saldo.
+São cotas separadas, sem transferência entre produtos.
+
+> **Atualização (09/12, app do Gemini):** a página `gemini.google.com/usage` mostra a cota em
+> **janelas de uso** (atual de ~5 h e semanal, em %). Um vídeo pelo "Criar vídeo" do app gastou
+> ~16% da janela de 5 h e ~1% da semanal. Como a janela repõe a cada ~5 h, o MCP gasta o Gemini
+> primeiro e guarda os créditos do Flow (que repõem uma vez no ciclo).
 
 ## O bloqueio principal: reCAPTCHA Enterprise
 
@@ -38,11 +42,11 @@ Toda chamada de **geração** (`ogiZ0b` e `eb1hJf`) leva um token reCAPTCHA Ente
 As chamadas de leitura (`nzlxg`, `as29s`, `jwpduf`, `ngNC2`) **não** levam.
 
 Consequência:
-- **Script headless puro (como a skill do Gemini) não funciona para gerar.** Não há como
+- **Chamadas HTTP soltas (como a skill do Gemini faz) não funcionam para gerar.** Não há como
   obter esse token fora de uma página real do Flow, e contornar reCAPTCHA está fora de questão.
 - **Leitura dá para fazer headless** com cookies (saldo, status de vídeo, listar mídia) — a confirmar fora do navegador.
 - **Geração precisa de um navegador real e logado**, com a página do Flow fazendo o próprio
-  reCAPTCHA. Caminho recomendado: automação de navegador (Playwright com perfil persistente
+  reCAPTCHA. Caminho adotado (funciona, inclusive com o Edge invisível): automação de navegador (Playwright com perfil persistente
   do usuário), dirigindo a interface ou chamando as funções da página de dentro dela.
 
 ## Protocolo

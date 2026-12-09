@@ -30,14 +30,20 @@ import prompt_refiner as refiner  # noqa: E402
 import post  # noqa: E402
 import review  # noqa: E402
 
-INSTRUCTIONS = """Google Flow / Gemini studio driven with the user's own Google login.
-Workflow: understand what the user wants -> write a precise command (spec or detailed prompt;
-the server refuses vague ones) -> generate -> show the preview -> offer review_open so the user
-can circle and comment -> apply with flow_edit_image / flow_apply_video_notes.
-Finish videos with video_compose (ffmpeg, free): transitions, captions, music, depth, grade.
-Always pass the user's own photos in `references`. With a reference image, the image rules: video
-commands describe only motion; for real products prefer flow_frames_video (end frame = real photo). Always pass item_id explicitly to video
-tools. Images and edits cost 0 credits; anything video costs credits: dry-run and confirm first.\nOne subscription, two quotas: google_quota shows Flow credits and Gemini usage; spend the\nGemini allowance first for videos (google_generate_video service=auto)."""
+INSTRUCTIONS = """Google Flow + Gemini studio driven with the user's own Google login (one
+subscription, two quotas). Workflow: understand what the user wants -> write a precise command
+(spec or detailed prompt; vague ones are refused) -> generate -> show the preview -> offer
+review_open so the user can circle and comment -> apply (flow_edit_image, flow_edit_video,
+flow_apply_video_notes).
+Images: flow_generate_image(s), free. Always pass the user's own photos in `references`.
+Videos (spend credits or Gemini quota: dry_run and confirm first; always pass item_id):
+- with a reference image, the image rules: the command describes only motion, physics, camera
+  and sound, never the product's look;
+- real product that must end exactly on a photo: flow_frames_video (end = the improved photo);
+- otherwise google_generate_video (service=auto spends the Gemini allowance first);
+- voiceover or dialogue: flow_ingredients_video (voice + spec.voiceover);
+- longer with continuity: flow_extend_video; change a finished video: flow_edit_video.
+Check both quotas with google_quota. Finish with video_compose (ffmpeg, free)."""
 
 mcp = MCPServer("google-flow", instructions=INSTRUCTIONS)
 _lock = asyncio.Lock()  # one browser per server process; a file lock covers other sessions
@@ -53,6 +59,13 @@ def _refine(prompt: str | None, spec: dict | None, kind: str,
         return refiner.resolve(prompt, spec, kind, anchored), None
     except ValueError as e:
         return None, _err(str(e))
+
+
+def _done(r, final: str) -> list:
+    """Attach the command that was sent and return the result with previews."""
+    if isinstance(r, dict) and "error" not in r:
+        r["prompt_used"] = final
+    return _with_previews(r)
 
 
 def _with_previews(result: dict) -> list:
@@ -75,6 +88,9 @@ async def _run(cls, method: str, *args, **kwargs):
                 return await getattr(obj, method)(*args, **kwargs)
         except FlowError as e:
             return {"error": str(e)}
+        except Exception as e:  # browser/page failures: report them instead of an opaque tool error
+            return {"error": f"Falha inesperada ({e.__class__.__name__}): {str(e).splitlines()[0][:300]}. "
+                             "Se for vídeo, confira no Flow se algo foi gerado antes de repetir."}
 
 
 @mcp.tool()
@@ -87,7 +103,8 @@ def refine_prompt(kind: str, spec: dict | None = None, prompt: str = "") -> dict
 
     image spec fields: style*, subject*, action, setting*, composition*, camera, lighting*, mood,
       keep (what must stay exactly as in the references), text (exact text or 'no text'), avoid
-    video spec fields: start, motion*, camera_move*, pace, end, sound*, keep, avoid
+    video spec fields: start, motion*, physics*, camera_move*, pace, end, sound*, voiceover,
+      keep, avoid
     edit spec fields: change*, where, keep, avoid      (* = required)"""
     if kind not in ("image", "video", "edit"):
         return {"error": "kind deve ser image, video ou edit."}
@@ -144,9 +161,7 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
         return err
     r = await _run(Flow, "generate_image", final, aspect=aspect, count=count, resolution=resolution,
                    references=references)
-    if isinstance(r, dict) and "error" not in r:
-        r["prompt_used"] = final
-    return _with_previews(r)
+    return _done(r, final)
 
 
 @mcp.tool()
@@ -224,9 +239,30 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
         return err
     r = await _run(Flow, "ingredients_video", final, references, voice, aspect=aspect, model=model,
                    resolution=resolution, max_credits=max_credits, dry_run=dry_run)
-    if isinstance(r, dict) and "error" not in r:
-        r["prompt_used"] = final
-    return _with_previews(r)
+    return _done(r, final)
+
+
+VIDEO_EDIT_LOCK = ("Keep the same motion, camera move, timing, product, logos, voice and music; "
+                   "change nothing that was not asked.")
+
+
+@mcp.tool()
+async def flow_edit_video(item_id: str, instruction: str = "", spec: dict | None = None,
+                          max_credits: int = 30, dry_run: bool = False) -> list:
+    """Edit a whole Flow VIDEO by text (Omni, 24 credits): time of day, lighting, background,
+    weather, add or remove an element, change a colour. Motion, timing, voice and music stay.
+    Tested: day -> night with neon kept the burger, the hand, the logo and the voiceover word
+    for word. Confirm with the user first; dry_run reads the cost.
+
+    item_id: the VIDEO item (the result stays the same item_id, as a new version in its history).
+    Pass spec (change*, where, keep, avoid) or a precise instruction (6+ words). For a change at
+    one moment of the video, use flow_apply_video_notes instead."""
+    final, err = _refine(instruction, spec, "edit")
+    if err:
+        return err
+    final = f"{final} {VIDEO_EDIT_LOCK}"
+    r = await _run(Flow, "edit_video", final, item_id, max_credits=max_credits, dry_run=dry_run)
+    return _done(r, final)
 
 
 @mcp.tool()
@@ -246,9 +282,7 @@ async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = 
         return err
     r = await _run(Flow, "extend_video", final, item_id, seconds=seconds,
                    max_credits=max_credits, dry_run=dry_run)
-    if isinstance(r, dict) and "error" not in r:
-        r["prompt_used"] = final
-    return _with_previews(r)
+    return _done(r, final)
 
 
 @mcp.tool()
@@ -271,7 +305,7 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
       pace, keep, avoid) or a detailed `prompt` covering motion, physics, camera and sound.
       physics is what makes it look alive: describe how EACH material deforms and reacts
       (cheese stretches and drips, meat strands separate and settle, leaves flutter, slices
-      wobble, crumbs and droplets fly, bread squashes on impact). Without it Veo moves objects
+      wobble, crumbs and droplets fly, bread squashes on impact). Without it the model moves objects
       as rigid flat blocks ("looks like a JPEG falling").
     aspect: "16:9" or "9:16" (same as the image); omit to keep Flow's current one.
     model: "omni" (default: Omni 1.2 Flash, Flow's newest and best; 720p = 24 credits) or
@@ -287,9 +321,7 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
     r = await _run(Flow, "animate", final, item_id=item_id, max_credits=max_credits,
                    model=model, resolution=resolution,
                    dry_run=dry_run, aspect=aspect)
-    if isinstance(r, dict) and "error" not in r:
-        r["prompt_used"] = final
-    return _with_previews(r)
+    return _done(r, final)
 
 
 @mcp.tool()
@@ -315,9 +347,7 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
         return err
     r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, model=model,
                    resolution=resolution, max_credits=max_credits, dry_run=dry_run)
-    if isinstance(r, dict) and "error" not in r:
-        r["prompt_used"] = final
-    return _with_previews(r)
+    return _done(r, final)
 
 
 @mcp.tool()
@@ -403,9 +433,7 @@ async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspe
     if err:
         return err
     r = await _run(Gemini, "generate_video", final, aspect=aspect, references=references, dry_run=dry_run)
-    if isinstance(r, dict) and "error" not in r:
-        r["prompt_used"] = final
-    return _with_previews(r)
+    return _done(r, final)
 
 
 @mcp.tool()
@@ -447,8 +475,8 @@ async def google_generate_video(start_file: str, prompt: str = "", spec: dict | 
 async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
                                 references: list[str] | None = None) -> list:
     """Generate one image in the Gemini app (Nano Banana) with the user's Google login, and save
-    the original-size file to Downloads/google-flow. Uses the GEMINI daily image quota, which is
-    separate from Flow's; prefer flow_generate_image (free on PRO) and use this one when Flow is
+    the original-size file to Downloads/google-flow. Uses the GEMINI usage windows (see
+    google_quota), which are separate from Flow's credits; prefer flow_generate_image (free on PRO) and use this one when Flow is
     unavailable or the user asks for Gemini. Each call creates a chat in the user's Gemini
     history (chat_url). Same command rules as flow_generate_image. Takes ~30-60 s."""
     final, err = _refine(prompt, spec, "image")

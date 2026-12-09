@@ -1,10 +1,11 @@
 ---
 name: google-flow
 description: >
-  Gera e edita imagens e gera vídeos no Google Flow (e imagens no Gemini) com o login
-  Google do próprio usuário. Use quando pedirem imagem, foto de produto, edição de
-  imagem, vídeo curto ou vídeo barato, inclusive a partir de uma foto do usuário. Use
-  as ferramentas do MCP google-flow quando existirem; sem elas, dirija o site.
+  Gera e edita imagens e vídeos no Google Flow e no Gemini com o login Google do próprio
+  usuário, usando as duas cotas da mesma assinatura. Use quando pedirem imagem, foto de
+  produto, edição de imagem ou de vídeo, vídeo curto, vídeo com locução ou vídeo mais longo,
+  inclusive a partir de uma foto do usuário. Use as ferramentas do MCP google-flow quando
+  existirem; sem elas, dirija o site.
 ---
 
 # Google Flow
@@ -15,7 +16,7 @@ mudar o site. Use só na conta do próprio usuário.
 
 ## Com o MCP `google-flow` (preferido)
 
-Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
+Se as ferramentas `flow_*`, `google_*` e `gemini_*` existirem, use-as em vez de dirigir o navegador:
 
 1. **Entenda o pedido** e pergunte o que faltar: formato (16:9 ou 9:16), estilo, o que não
    pode mudar. Não invente detalhes importantes.
@@ -33,14 +34,16 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
    fica para quando precisa do quadro final exato (Frames) ou o Gemini encheu.
 6. **Vídeo gasta créditos.** Passe sempre o `item_id` exato da imagem (o que a geração ou a
    edição devolveu). Faça `dry_run` e confirme o custo com o usuário antes.
-7. Notas em vídeo: `flow_apply_video_notes` (ensaio por padrão).
+7. **Mudar um vídeo pronto:** a cena toda (noite, luz, fundo, clima) com `flow_edit_video`
+   (24 créditos; mantém movimento, voz e música); um momento específico com as notas de
+   `review_open` + `flow_apply_video_notes` (ensaio por padrão).
 8. **Com imagem de referência, a imagem manda.** O comando de vídeo descreve só o que muda
    (movimento, física, câmera, som), nunca a aparência do produto: descrever convida o modelo a
    redesenhar (o hambúrguer ganhou gergelim e cheddar assim). O movimento tem que bater com a
    imagem inicial. Produto real: `flow_frames_video`; o quadro final é a **versão melhorada** da foto do
    usuário (se ele pediu para melhorar), senão a foto original. O inicial sai dessa mesma versão. Sem
    referência, aí sim um comando completo do que a pessoa quer.
-9. **Vídeo com vida.** O Veo só anima o que o comando descreve. Diga como CADA material se
+9. **Vídeo com vida.** O modelo de vídeo só anima o que o comando descreve. Diga como CADA material se
    comporta (`spec.physics`): queijo estica, cede e escorre; carne desfiada se solta em fiapos e
    assenta; folhas tremulam e dobram; fatias balançam e soltam gotas; pão amassa e quica;
    migalhas e respingos voam; vapor sobe. Sem isso tudo cai como bloco rígido ("JPEG caindo").
@@ -59,10 +62,11 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
 - O agente precisa de um **navegador que ele controle** (ex.: o painel de navegador do
   Claude) e o usuário precisa estar **logado em `gemini.google.com` / `flow.google.com`**
   nesse navegador. Se não estiver, peça para o usuário logar; não digite senha nem código.
-- Toda **geração** passa por um reCAPTCHA que a própria página resolve. Por isso isto
-  **não funciona por script headless** — tem que ser num navegador real e logado.
+- Toda **geração** passa por um reCAPTCHA que a própria página resolve. Por isso não dá
+  para gerar com chamadas HTTP soltas: tem que ser a página real, num navegador logado (o
+  MCP faz isso com um Edge invisível).
 
-## Fluxo geral
+### Fluxo geral
 
 1. Abra `https://flow.google.com`. Se cair em `/about`, clique em **"Criar com o Google Flow"**.
 2. Abra um projeto: clique em **"Novo projeto"** (ou um projeto existente). A URL vira
@@ -77,7 +81,7 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
 > vídeo. Abra as definições e leia a linha **"A geração vai usar N créditos"**. Para
 > imagem tem que estar **0**. Se não estiver, troque para **Imagem** antes de clicar.
 
-## Gerar imagem
+### Gerar imagem
 
 - Nas definições, deixe o modo em **Imagem**. Modelo padrão: **Nano Banana 3**.
 - Opções: resolução **1K/2K**, nível de raciocínio **Baixo/Médio/Alto**, quantidade
@@ -91,7 +95,7 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
   (JPG, 2720×1530 em 2K 16:9). O arquivo mantém a data de criação da imagem, então
   procure pelo nome, não pela data de modificação.
 
-## Editar imagem (por texto)
+### Editar imagem (por texto)
 
 1. Abra a imagem (clique nela). A URL vira `/edit/<mediaId>`.
 2. Clique em **Editar**. Na caixa **"O que quer alterar?"** descreva a mudança
@@ -99,29 +103,33 @@ Se as ferramentas `flow_*` existirem, use-as em vez de dirigir o navegador:
 3. **Iniciar geração**. Gera uma nova versão a partir da original. **Custo: 0 créditos.**
 4. Saia com **"Edição concluída"**.
 
-## Gerar vídeo (imagem → vídeo / Animar)
+### Gerar vídeo (imagem → vídeo / Animar)
 
 1. Abra a imagem e clique em **Animar** (ou mude o modo para **Vídeo** nas definições).
 2. Escolha o **modelo** no seletor:
-   - **Veo 3.1 - Lite** → **10 créditos**. Só quando o usuário pedir economia ou para testes.
-   - **Padrão: Omni 1.2 Flash, 720p.** O Animar gera sempre **1 vídeo** (não tem 1x–4x).
-   - **Omni 1.2 Flash** → 360p/720p, 8 s → **24 créditos** (720p).
-3. Na caixa **"Como é que esta imagem se deve mover?"** descreva o movimento (e peça o
-   áudio no prompt, ex.: "a soft ukulele melody plays" — o Veo gera som junto).
-4. **Iniciar geração.** O vídeo é **assíncrono**: dispara e fica pronto em ~30–60 s.
-   Confira na biblioteca do projeto. Um clipe de 8 s / 720p ficou pronto em ~30–40 s nos testes.
+   - **Padrão: Omni 1.2 Flash, 720p, 8 s → 24 créditos.** O Animar gera sempre **1 vídeo**.
+   - **Veo 3.1 - Lite → 10 créditos**, só quando o usuário pedir economia ou para testes.
+3. Na caixa **"Como é que esta imagem se deve mover?"** descreva o movimento e o som (o
+   modelo gera o áudio junto, ex.: "a soft ukulele melody plays").
+4. **Iniciar geração.** O vídeo é **assíncrono**: fica pronto em ~1–2 min. Confira na
+   biblioteca do projeto.
 
-Modos extra de vídeo: **Frames** (imagem inicial/final) e **Ingredientes** (referências).
+Outros modos: **Frames** (imagem inicial e final), **Ingredientes** (referências e vozes),
+e, dentro de um vídeo aberto, **Prolongar** (3–10 s, 3 créditos/s) e a caixa
+**"Descreva como editar este vídeo"** (24 créditos). O resultado dos dois vira uma versão nova
+no histórico do próprio vídeo.
 
-## Cota de créditos
+### Cota de créditos
 
 - No painel da conta (avatar, canto superior): mostra **"N créditos do Google Flow"** e a
-  data de reposição (ciclo semanal/mensal, **não diário**).
-- Imagem e edição não consomem créditos; vídeo sim.
-- **Flow vs Gemini:** o mesmo vídeo custa ~10 créditos no Flow e ~360 na cota do Gemini.
-  Para vídeo, prefira o Flow.
+  data de reposição (**não é diária**).
+- Imagem e edição de imagem não consomem créditos; vídeo sim.
+- **Gemini:** cota separada, em janelas de uso (atual de ~5 h e semanal) em
+  `gemini.google.com/usage`. Um vídeo no Gemini gasta ~16% da janela de 5 h. Como a janela
+  repõe a cada ~5 h, gaste o Gemini primeiro e guarde os créditos do Flow para Frames,
+  Prolongar, voz e edição.
 
-## Dicas de prompt
+### Dicas de prompt
 
 - **Números batem adjetivos:** "lente a 15 cm do rosto", "fisheye 12 mm", em vez de "close".
 - **Uma referência por função:** diga para que serve cada imagem.

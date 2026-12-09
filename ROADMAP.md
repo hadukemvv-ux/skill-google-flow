@@ -69,8 +69,8 @@ GitHub** junto com a atualização deste arquivo.
       ("Guardar frame"), edita o quadro com as marcações (grátis), reanima (Omni, 24 cr)
       e emenda original + clipe novo com ffmpeg. Ensaio sem gastar é o padrão.
       **Falta validar ao vivo** (o perfil estava em uso por outra sessão durante o teste).
-- [ ] Opção 2 para vídeo: edição nativa do Flow ("Descreva como editar este vídeo", Omni 1.2
-      Flash). Não mostra o custo antes de enviar; medir o custo uma vez antes de liberar.
+- [x] Opção 2 para vídeo: `flow_edit_video` (edição nativa "Descreva como editar este vídeo",
+      Omni, 24 cr; o custo aparece ao passar o mouse no enviar). Testado: dia → noite
 - [ ] Gemini: editar imagem enviada com as marcações desenhadas nela
 - [ ] Confirmar ao vivo o `item_id` da edição só com instrução (correção feita; o perfil estava
       em uso por outra sessão no teste)
@@ -91,7 +91,6 @@ GitHub** junto com a atualização deste arquivo.
       a página leva alguns minutos para atualizar). Dá ~4 vídeos por janela até a margem de 85%,
       e a janela repõe a cada ~5 h. `google_quota` mostra quantos ainda cabem
 - [ ] Vídeos em lote divididos entre Gemini e Flow ao mesmo tempo (duas abas no mesmo Edge)
-- [ ] Gemini: editar imagem enviada com as marcações desenhadas nela
 - [ ] Vídeos em paralelo: disparar N animações e acompanhar todas pelo status (`jwpduf`).
       Descobrir o limite de gerações simultâneas.
 
@@ -131,12 +130,14 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
       das próprias skills (as regras e fluxos deles ficam no projeto deles).
 
 ### Depois
-- [ ] Referências também no vídeo (Ingredientes do modo vídeo) e na geração em lote
+- [x] Referências no vídeo: `flow_ingredients_video` (modo Ingredientes)
+- [ ] Referências na geração em lote (`flow_generate_images`)
 - [x] Mapeado (ver FINDINGS, "Mapa de funções extras"): Prolongar, Adicionar clipe, Vozes,
       Personagens, Avatares, vídeo como entrada e GIF no Gemini
 - [x] `flow_extend_video`: Prolongar 3-10 s (3 créditos/s). Testado: hambúrguer 8 s + 4 s = 12 s
       contínuo, 12 créditos. O resultado é uma versão nova do mesmo item (histórico do vídeo)
-- [ ] `flow_edit_video`: editar um vídeo por texto (Adicionar clipe); ler o custo primeiro
+- [x] `flow_edit_video`: editar o vídeo inteiro por texto (24 cr). Mantém movimento, voz e música
+- [ ] Adicionar clipe: juntar outro vídeo na linha do tempo do Flow (hoje: `video_compose`)
 - [x] Voz no vídeo (`flow_ingredients_video`): uma das 15 vozes do Flow como ingrediente e o
       texto exato em `spec.voiceover`. Testado: "Lá de Casa Burger. Feito na hora, do jeito que
       você gosta. Peça já o seu!" saiu idêntico, em português, com a voz Achird (24 créditos)

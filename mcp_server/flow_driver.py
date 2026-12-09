@@ -47,6 +47,7 @@ RX_ADD_TO_PROMPT = re.compile(r"^\s*(adicionar ao comando|add to prompt)\s*$", r
 RX_SAVE_FRAME =re.compile(r"^\s*(guardar|salvar|save) frame\s*$", re.I)
 RX_ADD_CLIP = re.compile(r"adicionar clipe|add clip", re.I)
 RX_EXTEND = re.compile(r"prolongar|extend", re.I)
+RX_EDIT_VIDEO = re.compile(r"descreva como editar|describe how to edit", re.I)
 RX_NEXT = re.compile(r"o que acontece a seguir|what happens next", re.I)
 RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
@@ -908,15 +909,29 @@ class Flow:
             raise FlowError(f"Prolongar {seconds} s custaria {cost} créditos, acima do teto de {max_credits}. Abortei.")
         if dry_run:
             return {"dry_run": True, "credits_cost": cost, "seconds": seconds, "item_id": item_id}
-        steps = page.locator("flow-editor-history-step-video").filter(has_text=RX_EXTEND)
+        r = await self._submit_new_version(item_id, box, prompt, cost, timeout_s, "O Prolongar")
+        r["seconds_added"] = seconds
+        return r
+
+    async def _video_now(self) -> tuple[str, float]:
+        got = await self.page.evaluate("""() => { const v = document.querySelector('video');
+            return v ? [v.currentSrc || v.src || '', v.duration || 0] : ['', 0] }""")
+        return got[0], got[1]
+
+    async def _submit_new_version(self, item_id: str, box, prompt: str, cost: int, timeout_s: int,
+                                  what: str) -> dict:
+        """Submit from a video item's own prompt bar (Prolongar / edit). Flow stores the result as
+        a NEW VERSION of the same item (a step in its history), not as a new item."""
+        page = self.page
+        steps = page.locator("flow-editor-history-step-video")
         before = await steps.count()
+        old_src, _ = await self._video_now()
         await box.click()
         await page.keyboard.type(prompt)
         await page.locator("button[type=submit]").last.click()
         await page.wait_for_timeout(5000)
-        # The result is a NEW VERSION of the same item: a "Prolongar" step in the item history.
         deadline = time.monotonic() + timeout_s
-        src, dur = None, 0
+        src, dur = "", 0.0
         while time.monotonic() < deadline:
             await page.wait_for_timeout(10000)
             await self._open_video_item(item_id)
@@ -924,19 +939,40 @@ class Flow:
                 continue
             await steps.last.click()
             await page.wait_for_timeout(4000)
-            got = await page.evaluate("""() => { const v = document.querySelector('video');
-                return v ? [v.currentSrc || v.src || '', v.duration || 0] : null }""")
-            if got and "flow-content.google/video/" in got[0] and got[1] > seconds:
-                src, dur = got
+            src, dur = await self._video_now()
+            if "flow-content.google/video/" in src and src.split("?")[0] != old_src.split("?")[0] and dur > 0:
                 break
+            src = ""
         if not src:
-            raise FlowError(f"O Prolongar não ficou pronto em {timeout_s}s (créditos: {cost}). Veja o histórico do vídeo no Flow.")
-        files = await self._download([src], prompt, "mp4")
+            raise FlowError(f"{what} não ficou pronto em {timeout_s}s (créditos: {cost}). Veja o histórico do vídeo no Flow.")
+        files = _remember(await self._download([src], prompt, "mp4"), item_id)
+        _set_last_item(item_id)
         media = re.search(UUID, src.split("/video/")[-1])
-        return {"files": files, "credits_cost": cost, "seconds_added": seconds,
-                "duration_s": round(dur, 1), "item_id": item_id,
+        return {"files": files, "credits_cost": cost, "duration_s": round(dur, 1), "item_id": item_id,
                 "media_id": media.group(0) if media else None,
                 "note": "o resultado é uma versão nova do mesmo item (histórico do vídeo)"}
+
+    async def edit_video(self, instruction: str, item_id: str, max_credits: int = 30,
+                         dry_run: bool = False, timeout_s: int = 420) -> dict:
+        """Edit a whole video by text (the video item's "Descreva como editar este vídeo", Omni):
+        change lighting, time of day, background, add or remove an element. 24 credits."""
+        page = self.page
+        await self._open_video_item(item_id)
+        box = page.get_by_role("textbox", name=RX_EDIT_VIDEO)
+        await box.wait_for(timeout=15000)
+        await box.click()
+        await page.keyboard.type(instruction)
+        await page.locator("button[type=submit]").last.hover()
+        await page.wait_for_timeout(1500)
+        cost = await self._cost_shown()
+        await box.fill("")
+        if cost < 0:
+            raise FlowError("Não consegui ler o custo; abortei para não gastar créditos às cegas.")
+        if cost > max_credits:
+            raise FlowError(f"Editar este vídeo custaria {cost} créditos, acima do teto de {max_credits}. Abortei.")
+        if dry_run:
+            return {"dry_run": True, "credits_cost": cost, "item_id": item_id}
+        return await self._submit_new_version(item_id, box, instruction, cost, timeout_s, "A edição do vídeo")
 
     async def _open_video_item(self, item_id: str) -> None:
         page = self.page
@@ -1024,6 +1060,16 @@ class Flow:
             await page.wait_for_timeout(1000)
         if not src or "flow-content.google/video/" not in src:
             raise FlowError("Não achei o player do vídeo na página do item.")
+        # An item edited or extended in Flow keeps its versions in a history: take the newest.
+        steps = page.locator("flow-editor-history-step-video")
+        if await steps.count() > 1:
+            await steps.last.click()
+            for _ in range(20):
+                await page.wait_for_timeout(1000)
+                new, dur = await self._video_now()
+                if "flow-content.google/video/" in new and dur > 0:
+                    src = new
+                    break
         return await self._download([src], name, "mp4")
 
     async def _download(self, urls: list[str], prompt: str, ext: str) -> list[str]:
@@ -1064,6 +1110,9 @@ async def _cli() -> None:
     async with Flow() as f:
         if cmd == "quota":
             print(json.dumps(await f.quota(), ensure_ascii=False))
+        elif cmd in ("vedit", "vedit-dry"):  # vedit <item_id> <instruction>
+            print(json.dumps(await f.edit_video(" ".join(sys.argv[3:]), sys.argv[2],
+                                                dry_run=cmd == "vedit-dry"), ensure_ascii=False))
         elif cmd in ("extend", "extend-dry"):  # extend <item_id> <seconds> <prompt>
             print(json.dumps(await f.extend_video(" ".join(sys.argv[4:]), sys.argv[2], int(sys.argv[3]),
                                                   dry_run=cmd == "extend-dry"), ensure_ascii=False))

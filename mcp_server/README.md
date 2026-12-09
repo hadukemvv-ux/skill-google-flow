@@ -4,7 +4,7 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 
 | Ferramenta | O que faz |
 |---|---|
-| `refine_prompt` | Monta ou confere o comando sem gerar. Todas as ferramentas de geração **recusam comando vago** e aceitam um `spec` estruturado (estilo, assunto, cenário, composição, luz, o que manter da referência, o que evitar; no vídeo: movimento, câmera, som). |
+| `refine_prompt` | Monta ou confere o comando sem gerar. Todas as ferramentas de geração **recusam comando vago** e aceitam um `spec` estruturado (estilo, assunto, cenário, composição, luz, o que manter da referência, o que evitar; no vídeo: movimento, física de cada material, câmera, som, locução). |
 | `flow_login` | Abre um Edge normal no perfil do MCP para você logar no Google (uma vez). |
 | `flow_quota` | Saldo de créditos do Flow e data de reposição. |
 | `flow_generate_image` | Gera 1–4 imagens (Nano Banana 3, grátis no PRO) e salva em `Downloads/google-flow`. Formato à escolha (16:9, 9:16, 1:1, 4:5 e outros). Aceita **fotos suas como referência** (`references`). Recusa se o Flow disser que custaria créditos. Devolve o `item_id`. |
@@ -18,11 +18,12 @@ Ferramentas para qualquer agente que fale MCP (Claude, etc.):
 | `show_media` | Mostra uma imagem ou vídeo (tira de quadros) no chat. |
 | `flow_animate_image` | Transforma uma imagem em vídeo de ~8 s **com áudio** (MP4 720p), em 16:9 ou 9:16. **Gasta créditos.** Padrão: **Omni 1.2 Flash, 720p, 1 vídeo** (24 créditos). `model="veo_lite"` (10 créditos) só quando você pedir economia. O modelo nunca troca sozinho; teto `max_credits` padrão 30. `dry_run` mostra o custo sem gastar. |
 | `flow_ingredients_video` | Vídeo com **Ingredientes**: suas imagens (produto, pessoa, lugar) e uma das **15 vozes** do Flow falando o texto que você escrever (locução ou fala). Testado em português: sai palavra por palavra. 24 créditos. |
+| `flow_edit_video` | **Edita um vídeo pronto por texto** (noite, luz, fundo, clima, tirar ou pôr um elemento). Mantém movimento, voz e música. 24 créditos. Testado: dia → noite com neon, locução idêntica. |
 | `flow_extend_video` | **Prolongar**: deixa o vídeo mais longo com continuidade real, 3 a 10 s a mais (3 créditos/s no Omni). Encadeie para 15-20 s. |
 | `google_quota` | **As duas cotas da mesma assinatura lado a lado**: créditos do Flow e uso do Gemini (janela atual de ~5 h e semanal), e onde gerar o próximo vídeo. |
 | `google_generate_video` | Vídeo a partir da sua imagem **no melhor lugar**: `auto` usa o Gemini enquanto houver folga (não gasta crédito do Flow) e o Flow quando precisa de quadro final exato ou o Gemini está cheio. |
 | `gemini_generate_video` | Vídeo pelo "Criar vídeo" do Gemini (Gemini Omni), 16:9 ou 9:16, com som, a partir das suas imagens. Usa a cota do Gemini. |
-| `gemini_generate_image` | Gera uma imagem pelo app do Gemini (Nano Banana), no mesmo Edge e com o mesmo login. Usa a cota diária do Gemini, separada da do Flow. Cada chamada cria um chat no seu histórico do Gemini. |
+| `gemini_generate_image` | Gera uma imagem pelo app do Gemini (Nano Banana), no mesmo Edge e com o mesmo login. Usa as janelas de uso do Gemini, separadas dos créditos do Flow. Cada chamada cria um chat no seu histórico do Gemini. |
 | `flow_download_video` | Baixa um vídeo já pronto pelo `item_id` (sem custo). |
 
 Roda **sem janela** (Edge headless) com um perfil próprio em `~/.google-flow-mcp/edge-profile`,
@@ -31,8 +32,10 @@ separado do seu Edge do dia a dia.
 ## Instalar (Windows, Edge)
 
 ```powershell
-pip install "mcp>=1.2" playwright
+pip install "mcp>=1.2" playwright pillow
 ```
+
+Precisa também do **Microsoft Edge** instalado e do **ffmpeg** no PATH (montagem e prévias de vídeo).
 
 1. Copie esta pasta para um lugar fixo, ex.: `~/.google-flow-mcp/mcp_server`.
 2. Registre no Claude Code:
@@ -60,5 +63,8 @@ Toda ferramenta que gera algo devolve também uma **prévia** (imagem, ou tira d
 vídeo), então o resultado aparece direto na conversa. A janela de revisão roda só em
 `127.0.0.1`, com um endereço aleatório por revisão.
 
-Ainda não implementado: texto → vídeo direto, aplicar notas de vídeo automaticamente. Veja o
+Vídeos editados ou prolongados no Flow continuam com o mesmo `item_id`: o resultado é uma versão
+nova no histórico do vídeo, e `flow_download_video` baixa sempre a versão mais recente.
+
+Ainda não implementado: texto → vídeo direto, personagens fixos, música (Flow Music). Veja o
 [ROADMAP](../ROADMAP.md).
