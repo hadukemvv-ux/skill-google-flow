@@ -5,14 +5,12 @@ like a person would (type, send, wait, click "download original size"); no cooki
 """
 from __future__ import annotations
 
-import asyncio
-import json
 import re
 import time
 
 from pathlib import Path
 
-from flow_driver import HOME, OUT, Flow, FlowError
+from flow_driver import OUT, Flow, FlowError
 
 GEMINI = "https://gemini.google.com/app"
 RX_DOWNLOAD = re.compile(r"transferir imagem no tamanho original|baixar imagem em tamanho original|"
@@ -207,25 +205,3 @@ class Gemini(Flow):
         return {"files": [str(path)], "service": "gemini", "chat_url": chat_url,
                 "note": "a página de uso do Gemini pode levar alguns minutos para refletir o gasto",
                 "quota_before": before["gemini"], "quota_after": after["gemini"]}
-
-
-async def _cli() -> None:
-    import sys
-    args = sys.argv[1:]
-    if args and args[0] == "quota":
-        async with Gemini() as g:
-            print(json.dumps(await g.quota(), ensure_ascii=False))
-        return
-    if args and args[0] in ("video", "video-dry"):  # video <aspect> <ref|-> <prompt>
-        dry = args[0] == "video-dry"
-        refs = None if args[2] == "-" else [args[2]]
-        async with Gemini() as g:
-            print(json.dumps(await g.generate_video(" ".join(args[3:]), args[1], refs, dry_run=dry), ensure_ascii=False))
-        return
-    aspect = args.pop(0) if args and re.fullmatch(r"\d+:\d+", args[0]) else "16:9"
-    async with Gemini() as g:
-        print(json.dumps(await g.generate_image(" ".join(args), aspect=aspect), ensure_ascii=False))
-
-
-if __name__ == "__main__":
-    asyncio.run(_cli())

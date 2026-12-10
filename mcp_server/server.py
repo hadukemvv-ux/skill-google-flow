@@ -42,8 +42,8 @@ Videos (spend credits or Gemini quota: dry_run and confirm first; always pass it
   and sound, never the product's look;
 - real product that must end exactly on a photo: flow_frames_video (end = the improved photo);
 - otherwise google_generate_video (service=auto spends the Gemini allowance first);
-- text in the video: CAPTIONS by default (video_compose), music only, no voice; a spoken
-  voiceover (flow_ingredients_video) only when the user asks for one;
+- text in the video: CAPTIONS by default (video_compose), music only, no voice; a voice only
+  when the user asks: gemini_tts (emotion tags), then video_compose "voice";
 - with a photo the camera stays still (zoom in, or back out to the original framing): moving
   it makes the model invent the room; the product moves instead (float, turn, assemble);
 - longer with continuity: flow_extend_video; change a finished video: flow_edit_video.
@@ -225,10 +225,10 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
                                  dry_run: bool = False) -> list:
     """Video built from INGREDIENTS (Flow "Ingredientes", ~8 s, 24 credits on Omni 720p): the
     user's reference images (product, person, place, style) and optionally a VOICE that speaks a
-    narration or a line of dialogue. Use it for ads with voiceover, a spokesperson, or a scene
-    that must contain the real product. Confirm with the user first; dry_run reads the cost.
-    The user's default is captions (video_compose) and music, NO voice: use `voice` only when
-    the user explicitly asks for a spoken voiceover.
+    narration or a line of dialogue. Use it for a spokesperson or a scene that must contain the
+    real product. Confirm with the user first; dry_run reads the cost. For a voice-over on a
+    finished video prefer gemini_tts (free, emotion tags) + video_compose "voice"; Flow voices
+    only when the voice must be generated inside the clip.
 
     voice: one of Flow's voices: Achernar (F, soft, high), Achird (M, friendly, mid),
       Algenib (M, gravelly, low), Algieba (M, easy-going), Alnilam (M, firm), Aoede (F, breezy),
@@ -382,7 +382,8 @@ async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_p
                                  motion_spec: dict | None = None, instruction: str = "",
                                  max_credits: int = 30, dry_run: bool = True,
                                  aspect: str | None = None) -> list:
-    """Apply the user's review notes (from review_result on a Flow video) to that video:
+    """EXPERIMENTAL (not validated end to end yet). Apply the user's review notes (from
+    review_result on a Flow video) to that video:
     1) save the frame at the first note's second ("Guardar frame"), 2) edit that frame with the
     point comments (free), 3) animate from the edited frame (Omni 1.2 Flash, 24 credits),
     4) splice: the original up to that second + the new clip, in one MP4.
@@ -515,8 +516,8 @@ async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspe
 @mcp.tool()
 async def video_compose(spec: dict, plan_only: bool = False) -> list:
     """Assemble a finished video locally with ffmpeg (free, no credits): Flow/Gemini clips and
-    images in order, with transitions, camera motion, depth (parallax), colour grade, captions,
-    music with ducking, transition whooshes, logo and fades. Output 1080p MP4 in
+    images in order, with transitions, camera motion, colour grade, captions (labels with
+    arrows), voice-over, music with ducking, transition whooshes, logo and fades. Output 1080p MP4 in
     Downloads/google-flow, normalised to -14 LUFS (social media standard).
 
     spec = {
@@ -529,10 +530,12 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
             # frames (motion-compensated). The cheap way to make a clip longer: one good 5 s
             # assembly at speed 0.5 + interpolate = 10 s, no credits. Slower to render.
         "keep_audio": true, "volume": 1.0,            # the clip's own Veo sound
-        "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down,
-            # subtle (6-8%). Real motion must come from Veo clips: use still images only as
-            # short beats (<= 2 s) or end cards. (parallax exists but is experimental: the
-            # cut-out shows hard edges; do not use it in deliverables.)
+        "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down | path,
+            # subtle (6-8%). Real motion comes from the video clips; still images as short
+            # beats or end cards, or a guided tour with "path":
+        "path": [{"t": s, "x": 0.5, "y": 0.63, "zoom": 1.35}, ...],   # images, motion=path:
+            # view centre (0-1 of the photo) and zoom per keyframe, eased; equal neighbours =
+            # the camera holds (e.g. stop on each layer, then move up to the next)
         "grade": none | warm | cool | teal_orange | vivid | moody | film | bw,
         "fit": cover | blur,                          # blur = 16:9 clip inside 9:16 on blurred fill
         "transition": cut | fade | fadeblack | fadewhite | dissolve | slideleft | slideright |
@@ -550,9 +553,12 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
         "position": bottom | center | top | lower_third,   "size": s | m | l | xl,
         "color": "#FFFFFF", "accent": "#FFC83D",   "box": bool,   "uppercase": bool,
         "items": [{"text": "Queijo *derretendo*", "start": s, "end": s, "anim": "drop"}]},
+            # label with a blinking arrow: {"text": "Tomate", "arrow": "left"|"right" (edge the
+            #   label sits on), "y": 0.46 (height of the layer on screen), "start", "end"}
             # *word* = accent colour; "\\n" = second line. Long text shrinks to stay on one line.
             # Pick the animation by meaning: drop when something lands, stamp for price/offer,
             # words for a short phrase, spread/blur for the brand at the end, rise as default.
+      "voice": {"file": wav (gemini_tts), "start": s, "volume": 1.6},   # music ducks under it
       "music": {"file": path, "volume": 0.5, "duck": true, "start": s, "fade_in": 1, "fade_out": 2},
       "clip_volume": 1.0,
       "look": {"grade": ..., "vignette": bool, "grain": bool, "letterbox": bool,
@@ -582,14 +588,16 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
 
 @mcp.tool()
 async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None) -> dict:
-    """Expressive voice-over with Gemini TTS (Gemini API key, free tier). Steer the delivery with
-    audio tags inside the text, before the words they change: [whispers] [shouting] [excited]
-    [scared] [angry] [sad] [laughs] [sighs] [surprised] [slow] [fast] [softly] (200+ exist), and
-    optionally a style note ("warm late-night radio host, Brazilian Portuguese").
+    """Voice-over with emotion (Gemini TTS, the user's free Gemini API key). Steer the delivery
+    with audio tags inside the text, before the words they change: [excited] [whispers]
+    [shouting] [scared] [angry] [sad] [sighs] [laughs] [surprised] [slow] [fast] [softly]
+    (200+ exist); `style` = overall direction ("playful Brazilian radio announcer").
     Dialogue: speakers={"Ana": "Kore", "Beto": "Puck"} with text 'Ana: ...\nBeto: ...'.
-    Returns a WAV in Downloads/google-flow; put it in video_compose as "music" or mix it.
+    Each take is transcribed and redone (up to 3x) if the model speaks extra words; the result
+    has `words` = [[start_s, word], ...] to time scenes and captions. Returns a WAV: pass it
+    to video_compose as {"voice": {"file", "start"}} (music ducks under it).
     Voices: Kore, Puck, Charon, Aoede, Fenrir, Leda, Orus, Zephyr and 22 more (error lists all).
-    Text in videos is still captions by default: use a voice only when the user asks."""
+    Only when the user asks for a voice; the default for text in videos is captions."""
     try:
         return await asyncio.to_thread(tts.speak, text, voice, style, speakers)
     except tts.TTSError as e:

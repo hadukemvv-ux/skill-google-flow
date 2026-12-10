@@ -9,20 +9,19 @@ One JSON "timeline" describes everything:
     {"file": "clip.mp4", "start": 0, "duration": 4, "speed": 1, "keep_audio": true,
      "volume": 1, "motion": "zoom_in", "grade": "warm", "fit": "cover",
      "transition": "fade", "transition_s": 0.5},
-    {"file": "photo.jpg", "duration": 3, "motion": "parallax", "background": "clean_plate.jpg"}
   ],
-  "captions": {"style": "pop", "position": "bottom",
+  "captions": {"anim": "pop", "position": "bottom",
                "items": [{"text": "Lá de casa", "start": 0.2, "end": 2.0}]},
+  "voice": {"file": "voz.wav", "start": 0.4},
   "music": {"file": "song.mp3", "volume": 0.5, "duck": true, "fade_in": 1, "fade_out": 2},
   "look": {"vignette": true, "grain": true, "letterbox": false, "fade_in": 0.4, "fade_out": 0.8},
   "whoosh": true,                          # soft sound effect on each transition
-  "logo": {"file": "logo.png", "position": "top_right", "width": 0.18}
+  "logo": {"file": "logo.png", "position": "bottom", "width": 0.34, "start": 9, "anim": "pop"}
 }
 """
 from __future__ import annotations
 
 import json
-import math
 import shutil
 import subprocess
 import tempfile
@@ -40,7 +39,7 @@ TRANSITIONS = ("cut", "fade", "fadeblack", "fadewhite", "dissolve", "wipeleft", 
                "wipedown", "slideleft", "slideright", "slideup", "slidedown", "smoothleft", "smoothright",
                "smoothup", "smoothdown", "circleopen", "circleclose", "zoomin", "radial", "pixelize",
                "hblur", "distance")
-MOTIONS = ("none", "zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down", "parallax")
+MOTIONS = ("none", "zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down", "path")
 GRADES = {
     "none": "",
     "warm": "colorbalance=rs=.05:gs=.01:bs=-.05:rm=.04:bm=-.04,eq=saturation=1.08",
@@ -105,10 +104,29 @@ def _fit(src: str, W: int, H: int, mode: str, out: str) -> str:
     return f"[{src}]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1[{out}]"
 
 
-def _zoompan(motion: str, N: int, W: int, H: int) -> str:
+def _path_expr(keys: list[dict], field: str, default: float) -> str:
+    """Piecewise expression over zoompan's frame index `on`, smoothstep-eased between keyframes
+    (equal neighbouring values = the camera holds still there)."""
+    pts = [(round(float(k["t"]) * FPS), float(k.get(field, default))) for k in keys]
+    expr = f"{pts[-1][1]:.4f}"
+    for (n0, v0), (n1, v1) in reversed(list(zip(pts, pts[1:]))):
+        if n1 <= n0:
+            continue
+        e = f"(({'on'}-{n0})/{n1 - n0})"
+        seg = f"{v0:.4f}+({v1 - v0:.4f})*{e}*{e}*(3-2*{e})" if v1 != v0 else f"{v0:.4f}"
+        expr = f"if(lt(on,{n1}),{seg},{expr})"
+    return f"if(lt(on,{pts[0][0]}),{pts[0][1]:.4f},{expr})"
+
+
+def _zoompan(motion: str, N: int, W: int, H: int, path: list[dict] | None = None) -> str:
     c_x, c_y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
     z, x, y = "1", c_x, c_y
-    if motion == "zoom_in":
+    if motion == "path":
+        # camera keyframes on a still photo: {"t": s, "x": 0-1, "y": 0-1 (view centre), "zoom": >=1}
+        z = _path_expr(path, "zoom", 1.0)
+        x = f"clip(({_path_expr(path, 'x', 0.5)})*iw-iw/zoom/2,0,iw-iw/zoom)"
+        y = f"clip(({_path_expr(path, 'y', 0.5)})*ih-ih/zoom/2,0,ih-ih/zoom)"
+    elif motion == "zoom_in":
         z = f"1+0.06*on/{N}"
     elif motion == "zoom_out":
         z = f"1.06-0.06*on/{N}"
@@ -122,33 +140,6 @@ def _zoompan(motion: str, N: int, W: int, H: int) -> str:
     return f"zoompan=z='{z}':x='{x}':y='{y}':d={N}:s={W}x{H}:fps={FPS}"
 
 
-def cutout(original: str | Path, plate: str | Path, out_png: Path, threshold: int = 34) -> Path:
-    """Foreground cut-out from the difference between a photo and the same photo without the
-    subject (a 'clean plate', made free with flow_edit_image: 'remove the X, keep the background')."""
-    from PIL import Image, ImageChops, ImageFilter
-    a = Image.open(original).convert("RGB")
-    b = Image.open(plate).convert("RGB").resize(a.size)
-    diff = ImageChops.difference(a.filter(ImageFilter.GaussianBlur(2)), b.filter(ImageFilter.GaussianBlur(2)))
-    from PIL import ImageDraw
-    m = diff.convert("L").point(lambda v: 255 if v > threshold else 0)
-    m = m.filter(ImageFilter.MedianFilter(7))
-    k = max(9, (min(a.size) // 60) | 1)  # close gaps between parts of the subject
-    m = m.filter(ImageFilter.MaxFilter(k)).filter(ImageFilter.MinFilter(k))
-    # fill holes: everything not reachable from the borders through background is subject
-    inv = m.point(lambda v: 0 if v else 255)
-    w, h = inv.size
-    for seed in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1), (w // 2, 0), (w // 2, h - 1), (0, h // 2), (w - 1, h // 2)]:
-        if inv.getpixel(seed) == 255:
-            ImageDraw.floodfill(inv, seed, 128)
-    m = inv.point(lambda v: 0 if v == 128 else 255)
-    m = m.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(2))
-    fg = a.copy()
-    fg.putalpha(m)
-    fg.save(out_png)
-    return out_png
-
-
-# ---------------------------------------------------------------- scenes
 def _scene_duration(sc: dict) -> float:
     speed = float(sc.get("speed", 1) or 1)
     if _is_image(sc["file"]):
@@ -179,24 +170,17 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
     gr = ("," + GRADES[grade]) if GRADES[grade] else ""
     audio_label = None
 
-    if _is_image(src) and motion == "parallax":
-        plate = sc.get("background")
-        if not plate:
-            raise PostError(f"Cena {i + 1}: parallax precisa de 'background' (a mesma foto sem o "
-                            "objeto, feita com flow_edit_image). Sem isso, use zoom_in.")
-        fg = cutout(src, plate, work / f"fg_{i:02d}.png")
-        args += ["-loop", "1", "-framerate", str(FPS), "-t", f"{D:.3f}", "-i", str(plate),
-                 "-loop", "1", "-framerate", str(FPS), "-t", f"{D:.3f}", "-i", str(fg)]
-        cw, ch = int(W * 1.1) // 2 * 2, int(H * 1.1) // 2 * 2
-        chains.append(f"[0:v]scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch},"
-                      f"scale=w='trunc({cw}*(1+0.04*n/{N})/2)*2':h=-2:eval=frame,crop={W}:{H}[bg]")
-        chains.append(f"[1:v]format=rgba,scale={cw}:{ch}:force_original_aspect_ratio=increase,crop={cw}:{ch},"
-                      f"scale=w='trunc({cw}*(1+0.14*n/{N})/2)*2':h=-2:eval=frame,crop={W}:{H}[fg]")
-        chains.append(f"[bg][fg]overlay=0:0:format=auto,fps={FPS}{gr},format=yuv420p,setsar=1[v]")
-    elif _is_image(src):
+    if _is_image(src):
         args += ["-i", str(src)]
         chains.append(_fit("0:v", W * 2, H * 2, fit, "f"))
-        chains.append(f"[f]{_zoompan(motion, N, W, H)}{gr},format=yuv420p,setsar=1[v]")
+        keys = sc.get("path") or []
+        if motion == "path":
+            if len(keys) < 2 or any("t" not in k for k in keys):
+                raise PostError(f"Cena {i + 1}: motion path precisa de 'path' com 2+ pontos "
+                                "{t, x, y, zoom} (x/y = centro da vista, 0-1).")
+            if any(float(k.get("zoom", 1)) < 1 for k in keys):
+                raise PostError(f"Cena {i + 1}: zoom do path precisa ser >= 1 (menos que 1 mostraria fora da foto).")
+        chains.append(f"[f]{_zoompan(motion, N, W, H, keys)}{gr},format=yuv420p,setsar=1[v]")
     else:
         info = probe(src)
         # read a little past the end: interpolation drops the last frames, trim restores the exact length
@@ -218,7 +202,7 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
                           f"aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{D:.3f}[a]")
             audio_label = "[a]"
     if not audio_label:
-        n_in = 2 if motion == "parallax" else 1
+        n_in = 1
         args += ["-f", "lavfi", "-t", f"{D:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
         audio_label = f"{n_in}:a"
     args += ["-filter_complex", ";".join(chains), "-map", "[v]", "-map", audio_label,
@@ -433,6 +417,17 @@ def compose(spec: dict) -> dict:
         # audio: clip sound + music (ducked under it) + whooshes
         mixes = [f"[0:a]volume={float(spec.get('clip_volume', 1))}[ca]"]
         parts = ["[ca]"]
+        voice = spec.get("voice")  # voice-over (e.g. gemini_tts): music ducks under it
+        if voice and voice.get("file"):
+            vf = Path(voice["file"])
+            if not vf.exists():
+                raise PostError(f"Voz não encontrada: {vf}")
+            ms = int(float(voice.get("start", 0)) * 1000)
+            args += ["-i", str(vf.resolve())]
+            mixes.append(f"[{idx}:a]aresample=48000,aformat=channel_layouts=stereo,"
+                         f"volume={float(voice.get('volume', 1.6))},adelay={ms}|{ms},apad,atrim=0:{L:.3f},asplit[vo][vsc]")
+            parts.append("[vo]")
+            idx += 1
         music = spec.get("music")
         if music and music.get("file"):
             args += ["-stream_loop", "-1", "-i", str(Path(music["file"]).resolve())]
@@ -442,8 +437,11 @@ def compose(spec: dict) -> dict:
                          f"volume={float(music.get('volume', 0.5))},afade=t=in:d={mfi},"
                          f"afade=t=out:st={max(0, L - mfo):.3f}:d={mfo}[m0]")
             if music.get("duck", True):
-                mixes[0] = f"[0:a]volume={float(spec.get('clip_volume', 1))},asplit[ca][sc]"
-                mixes.append("[m0][sc]sidechaincompress=threshold=0.04:ratio=6:attack=30:release=500[m1]")
+                if voice and voice.get("file"):
+                    mixes.append("[m0][vsc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400[m1]")
+                else:
+                    mixes[0] = f"[0:a]volume={float(spec.get('clip_volume', 1))},asplit[ca][sc]"
+                    mixes.append("[m0][sc]sidechaincompress=threshold=0.04:ratio=6:attack=30:release=500[m1]")
                 parts.append("[m1]")
             else:
                 parts.append("[m0]")
@@ -455,6 +453,8 @@ def compose(spec: dict) -> dict:
                              f"afade=t=in:d=0.35:curve=exp,afade=t=out:st=0.35:d=0.35,"
                              f"aformat=sample_rates=48000:channel_layouts=stereo,adelay={ms}|{ms}[w{k}]")
                 parts.append(f"[w{k}]")
+        if voice and voice.get("file") and not (music and music.get("file") and music.get("duck", True)):
+            mixes.append("[vsc]anullsink")
         if len(parts) > 1:
             mixes.append(f"{''.join(parts)}amix=inputs={len(parts)}:normalize=0:duration=first,"
                          f"loudnorm=I=-14:TP=-1.5:LRA=11[aout]")

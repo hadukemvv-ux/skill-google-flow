@@ -57,7 +57,6 @@ ANIMS = {
 }
 SIZES = {"s": 0.75, "m": 1.0, "l": 1.3, "xl": 1.7}
 POSITIONS = {"bottom": 2, "center": 5, "top": 8, "lower_third": 1}
-LEGACY = {"pop": "pop", "bold": "fade", "box": "fade", "title": "spread", "karaoke": "words"}
 
 
 def _ass_color(hex_color: str, default: str) -> str:
@@ -107,6 +106,8 @@ def _item_text(c: dict, anim: str, prim: str, accent: str, dur_ms: int, W: int, 
         text = text.upper()
     words = _tokens(text)
     an, x, y = _anchor(pos, W, H)
+    if c.get("_at"):  # label beside an arrow: (alignment, x, y) computed in write_ass
+        an, x, y = c["_at"]
     x, y = x + dx, y + dy
     fam, bold, italic = font
     base = f"\\an{an}\\fn{fam}\\b{1 if bold else 0}\\i{1 if italic else 0}\\fs{size}\\c{prim}{extra}"
@@ -201,12 +202,9 @@ def _layers(fx: str, size: int, prim: str, accent: str, hexes: tuple[str, str], 
 def write_ass(captions: dict, W: int, H: int, path: Path) -> None:
     """captions = {"font", "anim", "position", "size", "color", "accent", "box", "uppercase",
     "items": [{"text", "start", "end", + any of the same keys per item}]}"""
-    legacy = captions.get("style")
-    if legacy and legacy not in LEGACY:
-        raise ValueError(f"Estilo de legenda inválido '{legacy}'. Opções: {', '.join(LEGACY)}.")
     vertical = H > W
     base_size = H * (0.065 if vertical else 0.06)
-    box = bool(captions.get("box", legacy == "box"))
+    box = bool(captions.get("box", False))
     outline = 0 if box else max(3, int(base_size / 11))
     head = f"""[Script Info]
 ScriptType: v4.00+
@@ -225,7 +223,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     lines = []
     for n, c in enumerate(captions.get("items", []), 1):
         get = lambda k, d=None: c.get(k, captions.get(k, d))  # noqa: E731
-        anim = get("anim") or LEGACY.get(legacy or "", "rise")
+        anim = get("anim") or "rise"
         if anim not in ANIMS:
             raise ValueError(f"Legenda {n}: animação '{anim}' inválida. Opções: {', '.join(ANIMS)}.")
         fname = get("font", DEFAULT_FONT)
@@ -236,7 +234,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         raw = str(c["text"])
         em = WIDTH.get(fname, 0.55)
         fit1 = int(W * 0.88 / (max(1, len(raw.replace("*", ""))) * em))
-        if "\n" not in raw and " " in raw.strip() and fit1 < size * 0.95 and get("wrap", True):
+        if "\n" not in raw and " " in raw.strip() and fit1 < size * 0.95 and get("wrap", True) and not get("arrow"):
             words = raw.split(" ")
             best = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))))
             raw = " ".join(words[:best]) + "\n" + " ".join(words[best:])
@@ -258,6 +256,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             raise ValueError(f"Legenda {n}: effect '{fx}' inválido. Opções: {', '.join(EFFECTS)}.")
         dur = int((en - st) * 1000)
         hexes = (get("color") or "#FFFFFF", get("accent") or "#FFC83D")
+        side = get("arrow")
+        if side:
+            # label hugging one edge of the frame + a blinking arrow pointing inward at the layer.
+            # y = height of the layer on screen (0-1); side = which edge the label sits on
+            if side not in ("left", "right") or get("y") is None:
+                raise ValueError(f"Legenda {n}: seta precisa de y (0-1, altura da camada na tela) e arrow=left|right.")
+            ty = float(get("y")) * H
+            tw = len(raw.replace("*", "")) * size * em
+            L, th = int(W * 0.13), max(5, int(size * 0.13))
+            mid, h = th * 2.5, th * 3
+            pts = [(0, mid - th), (L - h, mid - th), (L - h, 0), (L, mid), (L - h, 2 * mid), (L - h, mid + th), (0, mid + th)]
+            if side == "left":
+                lx, ax = int(W * 0.04), int(W * 0.04 + tw + 14)
+                c = {**c, "_at": (4, lx, int(ty))}
+            else:
+                lx, ax = int(W * 0.96), int(W * 0.96 - tw - 14 - L)
+                pts = [(L - px, py) for px, py in pts]
+                c = {**c, "_at": (6, lx, int(ty))}
+            draw = "m " + " l ".join(f"{px:.0f} {py:.0f}" for px, py in pts)
+            blink = "".join(f"\\t({j * 500},{j * 500 + 250},\\alpha&H90&)\\t({j * 500 + 250},{j * 500 + 500},\\alpha&H00&)"
+                            for j in range(int((en - st) * 2)))
+            lines.append(f"Dialogue: {n * 20 + 9},{_time(st)},{_time(en)},Main,,0,0,0,,"
+                         f"{{\\an4\\pos({ax},{ty:.0f})\\bord{max(2, th // 2)}\\3c&H000000&\\shad0\\1c{accent}"
+                         f"\\fad(150,150){blink}\\p1}}{draw}")
         for k, (dx, dy, pc, ac, extra) in enumerate(_layers(fx, size, prim, accent, hexes, pos, W, H,
                                                                str(c["text"]).count("\n") + 1)):
             text = _item_text(c, anim, pc, ac, dur, W, H, size, font, pos, upper, dx, dy, extra)

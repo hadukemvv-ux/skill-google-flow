@@ -55,8 +55,9 @@ def _voice(name: str) -> str:
     return v
 
 
-def _extra_words(wav: Path, text: str) -> list[str] | None:
+def _extra_words(wav: Path, text: str, timing: list | None = None) -> list[str] | None:
     """Words heard in the audio that are not in the text (a tag or direction read aloud).
+    Fills `timing` with [start_s, word] for timing captions and scenes.
     Uses local faster-whisper if installed; None when it is not."""
     try:
         import numpy as np
@@ -65,7 +66,11 @@ def _extra_words(wav: Path, text: str) -> list[str] | None:
         return None
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
                          capture_output=True).stdout
-    segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(np.frombuffer(raw, dtype=np.float32))
+    segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(
+        np.frombuffer(raw, dtype=np.float32), word_timestamps=True)
+    segs = list(segs)
+    if timing is not None:
+        timing += [[round(w.start, 2), w.word.strip()] for x in segs for w in (x.words or [])]
     norm = lambda t: re.findall(r"[a-zà-ú]{4,}", t.lower())  # noqa: E731
     want = set(norm(re.sub(r"\[[^\]]*\]", " ", text)))
     return [w for w in norm(" ".join(x.text for x in segs)) if w not in want]
@@ -91,7 +96,10 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
                        "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": speech}}).encode()
     for attempt in range(3):
         out = _speak_once(body, model, text, name, speakers, voice)
-        extra = _extra_words(Path(out["files"][0]), text)
+        words: list = []
+        extra = _extra_words(Path(out["files"][0]), text, words)
+        if words:
+            out["words"] = words
         out["check"] = "sem verificação (instale faster-whisper)" if extra is None else (
             "ok" if len(extra) < 2 else f"leu palavras a mais: {' '.join(extra[:6])}")
         if extra is None or len(extra) < 2:
@@ -110,13 +118,20 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
         req = urllib.request.Request(API.format(model=m), data=body, method="POST",
                                      headers={"Content-Type": "application/json", "x-goog-api-key": key})
         try:
-            with urllib.request.urlopen(req, timeout=180) as r:
-                data = json.loads(r.read())
+            for wait in (0, 6, 15):  # 503 = model busy right now: wait and try again
+                time.sleep(wait)
+                try:
+                    with urllib.request.urlopen(req, timeout=180) as r:
+                        data = json.loads(r.read())
+                    break
+                except urllib.error.HTTPError as e:
+                    if e.code != 503 or wait == 15:
+                        raise
             break
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="ignore")
             last = f"{m}: HTTP {e.code} {re.sub(r'\\s+', ' ', msg)[:300]}"
-            if e.code in (404, 400) and not model:
+            if e.code in (404, 400, 429) and not model:
                 continue  # model not available on this key: try the next one
             raise TTSError("A API do Gemini recusou: " + last)
     else:

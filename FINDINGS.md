@@ -13,27 +13,20 @@ Nada aqui é API oficial: são endpoints internos que podem mudar sem aviso.
 |---|---|---|---|
 | Gerar imagem (Nano Banana 3) | Sim, testado 3x | `ogiZ0b` | **0 créditos** |
 | Editar imagem por texto | Sim, testado | `ogiZ0b` (com imagem de origem) | **0 créditos** |
-| Imagem → vídeo (Animar) | Sim, testado (Veo 3.1 Lite) | `eb1hJf` + polling `jwpduf` | **10 créditos** |
-| Texto → vídeo | Visto na UI, não disparado | provavelmente `eb1hJf` | Omni 1.2 Flash 720p 8 s = 24; Veo 3.1 Lite = 10 |
+| Imagem → vídeo (Animar, Frames, Ingredientes) | Sim, testado | `eb1hJf` + polling `jwpduf` | Omni 1.2 Flash 720p 8 s = **24**; Veo 3.1 Lite = 10 |
+| Texto → vídeo | Visto na UI, não disparado | provavelmente `eb1hJf` | igual |
 | Saldo de créditos | Sim | `nzlxg` | — |
 | Música | Fora do Flow: botão leva a `flowmusic.app` (Lyria 3.5), não mapeado | — | — |
 | Voz / narração | Sim, testado: 15 vozes no modo Ingredientes (ver "Mapa de funções extras") | `eb1hJf` | 24 créditos (Omni) |
 | Prolongar / editar vídeo | Sim, testado | versão nova no histórico do item | 3 cr/s; edição 24 |
+| Dividir clipe (editor de cenas) | Sim, grátis; editar um trecho custa 3 cr/s | — | **dividir vídeo com Prolongar refaz e cobra o prolongamento** |
 | Ferramentas (SVG, camadas, mockup, resize, stringout...) | Listadas, não testadas | — | — |
 
-## Custo de vídeo: Flow vs Gemini (medido)
+## Cota do Gemini
 
-O mesmo vídeo (imagem → vídeo, 8 s, Veo) custa cotas muito diferentes nos dois produtos:
-
-- **Flow (Veo 3.1 Lite):** 10 créditos (saldo caiu de 684 → 674). Omni 1.2 Flash 720p = 24.
-- **Gemini (`--video` da skill nano-banana):** **360 créditos** da cota diária (caiu de 2349 → 1989, de 2400).
-
-São cotas separadas, sem transferência entre produtos.
-
-> **Atualização (09/12, app do Gemini):** a página `gemini.google.com/usage` mostra a cota em
-> **janelas de uso** (atual de ~5 h e semanal, em %). Um vídeo pelo "Criar vídeo" do app gastou
-> ~16% da janela de 5 h e ~1% da semanal. Como a janela repõe a cada ~5 h, o MCP gasta o Gemini
-> primeiro e guarda os créditos do Flow (que repõem uma vez no ciclo).
+A página `gemini.google.com/usage` mostra a cota em janelas de uso (atual de ~5 h e semanal,
+em %). Um vídeo pelo "Criar vídeo" gasta ~16% da janela de 5 h e ~1% da semanal. Como a janela
+repõe a cada ~5 h, o MCP gasta o Gemini primeiro.
 
 ## O bloqueio principal: reCAPTCHA Enterprise
 
@@ -42,12 +35,10 @@ Toda chamada de **geração** (`ogiZ0b` e `eb1hJf`) leva um token reCAPTCHA Ente
 As chamadas de leitura (`nzlxg`, `as29s`, `jwpduf`, `ngNC2`) **não** levam.
 
 Consequência:
-- **Chamadas HTTP soltas (como a skill do Gemini faz) não funcionam para gerar.** Não há como
-  obter esse token fora de uma página real do Flow, e contornar reCAPTCHA está fora de questão.
-- **Leitura dá para fazer headless** com cookies (saldo, status de vídeo, listar mídia) — a confirmar fora do navegador.
-- **Geração precisa de um navegador real e logado**, com a página do Flow fazendo o próprio
-  reCAPTCHA. Caminho adotado (funciona, inclusive com o Edge invisível): automação de navegador (Playwright com perfil persistente
-  do usuário), dirigindo a interface ou chamando as funções da página de dentro dela.
+- **Chamadas HTTP soltas não funcionam para gerar**: o token só existe dentro de uma página real
+  do Flow, e contornar reCAPTCHA está fora de questão.
+- **Caminho adotado:** Playwright com o Edge invisível e perfil persistente do usuário, dirigindo
+  a página real, que faz o próprio reCAPTCHA.
 
 ## Protocolo
 
@@ -128,11 +119,11 @@ Imagem foi grátis nas 4 gerações; se há limite diário de imagens, não o at
 
 ## Música e voz
 
-- O Flow **não tem** ferramenta de música nem de voz.
-- O áudio vem do modelo de vídeo (Veo 3.x gera som junto). Pedimos "a soft ukulele melody"
-  no prompt; **não verificamos** se o arquivo final tem áudio.
-- Música dedicada fica em outro produto do Google (Lyria / MusicFX em labs.google) — **não investigado**.
-  Seria outro módulo, com sua própria investigação.
+- O áudio dos vídeos vem do modelo (Omni e Veo geram som junto).
+- Voz no Flow: 15 vozes no modo Ingredientes. Voz com emoção fora do Flow: Gemini TTS pela API
+  (`gemini_tts`), etiquetas como `[whispers]` e `[excited]`; texto de estilo solto ou numa
+  etiqueta no começo é lido em voz alta, o formato "DIRECTOR'S NOTES / TRANSCRIPT" não.
+- Música: o botão Flow Music leva a `flowmusic.app` (Lyria 3.5, créditos diários), não mapeado.
 
 ## Ferramentas do Flow (aba Ferramentas → Modelos)
 
@@ -172,10 +163,3 @@ Abas do seletor: Tudo, Estilo, Imagens, Vídeos, **Vozes**, **Personagens**, **A
 - Galeria de modelos prontos: Estilo, GIFs, Celebração, Criadores.
 - Tela de abertura cita avatar ("Apareça em qualquer cena") e refinar o vídeo conversando.
 - Sem controle de duração (o teste saiu com 10 s). Sem quadro final.
-
-## Próximos passos sugeridos
-
-1. Confirmar leitura headless (`nzlxg`, `jwpduf`) só com cookies do Firefox.
-2. Protótipo com Playwright + perfil persistente: gerar imagem, editar, animar, baixar.
-3. Verificar áudio no vídeo gerado.
-4. Investigar Lyria/MusicFX para música, e então decidir a arquitetura do MCP unificado.
