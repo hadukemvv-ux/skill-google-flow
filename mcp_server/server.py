@@ -503,6 +503,9 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
         "file": path (mp4 or image),
         "start": s, "duration": s,                    # trim (images default 3 s)
         "speed": 1.0,                                 # 0.5 slow-motion .. 2 fast
+        "interpolate": false,                         # with speed < 1: invent smooth in-between
+            # frames (motion-compensated). The cheap way to make a clip longer: one good 5 s
+            # assembly at speed 0.5 + interpolate = 10 s, no credits. Slower to render.
         "keep_audio": true, "volume": 1.0,            # the clip's own Veo sound
         "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down,
             # subtle (6-8%). Real motion must come from Veo clips: use still images only as
@@ -514,8 +517,15 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
             slideup | slidedown | smoothleft | smoothup | wipeleft | wipeup | circleopen |
             circleclose | zoomin | radial | pixelize | hblur | distance,   # to the NEXT scene
         "transition_s": 0.5 } ],
-      "captions": {"style": pop | bold | box | karaoke | title, "position": bottom | center | top,
-                   "uppercase": bool, "items": [{"text": "...", "start": s, "end": s}]},
+      "captions": {                                   # defaults; every item may override any key
+        "font": moderna | impacto | pesada | limpa | elegante | classica | manuscrita | assinatura,
+        "anim": rise | pop | drop | stamp | fade | type | words | blur | spread,
+        "position": bottom | center | top | lower_third,   "size": s | m | l | xl,
+        "color": "#FFFFFF", "accent": "#FFC83D",   "box": bool,   "uppercase": bool,
+        "items": [{"text": "Queijo *derretendo*", "start": s, "end": s, "anim": "drop"}]},
+            # *word* = accent colour; "\\n" = second line. Long text shrinks to stay on one line.
+            # Pick the animation by meaning: drop when something lands, stamp for price/offer,
+            # words for a short phrase, spread/blur for the brand at the end, rise as default.
       "music": {"file": path, "volume": 0.5, "duck": true, "start": s, "fade_in": 1, "fade_out": 2},
       "clip_volume": 1.0,
       "look": {"grade": ..., "vignette": bool, "grain": bool, "letterbox": bool,
@@ -525,9 +535,13 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
                "width": 0.18, "opacity": 0.95} }
 
     Editing taste: one subject/story per video (never mix unrelated clips), mostly cuts or
-    short fades (0.2-0.4 s); flashy transitions at most once; captions short (2-4 words).
-    Times in captions are on the FINAL timeline: call with plan_only=true first to get each
-    scene's start/end after transitions, then time the captions. Show the result to the user
+    short fades (0.2-0.4 s); flashy transitions at most once; captions short (1-3 words).
+    Never stitch two different generations of the same action (the second one restarts it:
+    "the burger is built, then chicken falls again"); to make it longer, slow it down
+    (speed 0.5 + interpolate) or end on a still/turning product.
+    Each caption enters ON the moment it names: call video_beats on the clip to get the
+    impacts (layer lands, cut, splash), multiply by 1/speed, then time the captions. Times are
+    on the FINAL timeline: plan_only=true gives each scene's start/end after transitions. Show the result to the user
     and offer review_open for notes."""
     try:
         if plan_only:
@@ -536,6 +550,21 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     except (post.PostError, KeyError, ValueError) as e:
         return _err(str(e))
     return _with_previews(r)
+
+
+@mcp.tool()
+async def video_beats(file: str, start: float = 0, end: float | None = None) -> list:
+    """Where things happen in a video clip (free, local): impact moments (something lands, a cut,
+    a splash) and still stretches (dead time), from frame-to-frame motion, plus a contact sheet
+    with timestamps. Use it before timing captions or cuts, and to check a clip frame by frame
+    for glitches (an object that appears from nowhere, a restart) before delivering it."""
+    try:
+        r = await asyncio.to_thread(post.beats, file, start, end)
+        sheet = await asyncio.to_thread(post.contact_sheet, file, start, end, 0.5)
+    except post.PostError as e:
+        return _err(str(e))
+    r.pop("energy_0.1s", None)
+    return [json.dumps(r, ensure_ascii=False, indent=1), Image(data=sheet.read_bytes(), format="jpeg")]
 
 
 @mcp.tool()

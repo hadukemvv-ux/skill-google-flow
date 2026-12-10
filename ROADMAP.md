@@ -154,6 +154,12 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
       O refinador recusa. O movimento fica no produto (flutuar, girar, montar)
 - [x] Texto no vídeo por legenda (`video_compose`) e música; voz só quando pedida. O comando de
       vídeo sem `voiceover` pede "sem fala"
+- [x] Não emendar duas gerações da mesma ação (o Prolongar recomeçou a montagem: caiu frango
+      com o hambúrguer pronto). Alongar com câmera lenta interpolada (`interpolate`, grátis)
+- [x] Legendas com sentido: 8 fontes, 9 animações escolhidas pelo significado, destaque em
+      cor, entrada no momento da ação (`video_beats` acha os impactos)
+- [x] Conferir quadro a quadro antes de entregar (`video_beats` devolve a folha de quadros)
+- [ ] Final com o produto girando, como opção de alongar sem câmera lenta
 
 ## Limitações conhecidas
 

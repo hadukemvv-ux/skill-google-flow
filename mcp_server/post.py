@@ -29,6 +29,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import captions
+
 OUT = Path.home() / "Downloads" / "google-flow"
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 FPS = 30
@@ -49,7 +51,6 @@ GRADES = {
     "film": "curves=preset=vintage,eq=saturation=0.92",
     "bw": "hue=s=0,eq=contrast=1.15",
 }
-CAPTION_STYLES = ("bold", "box", "pop", "karaoke", "title")
 
 
 class PostError(Exception):
@@ -198,7 +199,8 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
         chains.append(f"[f]{_zoompan(motion, N, W, H)}{gr},format=yuv420p,setsar=1[v]")
     else:
         info = probe(src)
-        args += ["-ss", f"{float(sc.get('start', 0)):.3f}", "-t", f"{D * speed:.3f}", "-i", str(src)]
+        # read a little past the end: interpolation drops the last frames, trim restores the exact length
+        args += ["-ss", f"{float(sc.get('start', 0)):.3f}", "-t", f"{D * speed + 0.5:.3f}", "-i", str(src)]
         chains.append(_fit("0:v", W, H, fit, "f"))
         mv = ""
         if motion in ("zoom_in", "zoom_out"):
@@ -206,7 +208,11 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
             mv = f",scale=w='trunc({W}*(1+{a}/{N})/2)*2':h=-2:eval=frame,crop={W}:{H}"
         elif motion != "none":
             raise PostError(f"Cena {i + 1}: em vídeo use motion none, zoom_in ou zoom_out.")
-        chains.append(f"[f]setpts=(PTS-STARTPTS)/{speed}{mv},fps={FPS}{gr},format=yuv420p,setsar=1[v]")
+        # interpolate: motion-compensated in-between frames, so slow motion stays smooth and sharp
+        rate = (f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+                if sc.get("interpolate") else f"fps={FPS}")
+        chains.append(f"[f]setpts=(PTS-STARTPTS)/{speed}{mv},{rate}{gr},tpad=stop_mode=clone:stop_duration=1,trim=duration={D:.3f},setpts=PTS-STARTPTS,"
+                      f"format=yuv420p,setsar=1[v]")
         if info["audio"] and sc.get("keep_audio", True):
             chains.append(f"[0:a]asetpts=PTS-STARTPTS,{_atempo(speed)},volume={float(sc.get('volume', 1))},"
                           f"aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:{D:.3f}[a]")
@@ -242,7 +248,7 @@ def plan(spec: dict) -> dict:
     for i, (sc, d) in enumerate(zip(scenes, durs)):
         tl.append({"scene": i + 1, "file": Path(sc["file"]).name, "start": round(t, 2), "end": round(t + d, 2)})
         if i < len(scenes) - 1:
-            t += d - _transition_s(sc, d, durs[i + 1])
+            t += d - _transition_s(sc, d, durs[i + 1]) - 1.0 / FPS
     total = t + durs[-1] if len(scenes) > 1 else durs[0]
     return {"timeline": tl, "duration": round(total, 2)}
 
@@ -271,12 +277,12 @@ def _join(scenes: list[dict], files: list[Path], durs: list[float], work: Path) 
         d = _transition_s(scenes[i - 1], durs[i - 1], durs[i])
         kind = scenes[i - 1].get("transition", "fade")
         kind = "fade" if kind == "cut" else kind
-        off = acc - d
+        off = acc - d - 1.0 / FPS  # xfade drops the next clip if it ends exactly on the last frame
         cuts.append(off + d / 2)
         vg.append(f"{pv}[{i}:v]xfade=transition={kind}:duration={d:.3f}:offset={off:.3f}[v{i}]")
         ag.append(f"{pa}[{i}:a]acrossfade=d={d:.3f}:c1=tri:c2=tri[a{i}]")
         pv, pa = f"[v{i}]", f"[a{i}]"
-        acc += durs[i] - d
+        acc += durs[i] - d - 1.0 / FPS
     n = len(files) - 1
     args += ["-filter_complex", ";".join(vg + ag), "-map", f"[v{n}]", "-map", f"[a{n}]",
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-c:a", "aac", "-b:a", "192k", str(out)]
@@ -284,62 +290,67 @@ def _join(scenes: list[dict], files: list[Path], durs: list[float], work: Path) 
     return out, cuts
 
 
-# ---------------------------------------------------------------- captions
-def _ass_time(t: float) -> str:
-    t = max(0.0, t)
-    h, rem = divmod(t, 3600)
-    m, s = divmod(rem, 60)
-    return f"{int(h)}:{int(m):02d}:{s:05.2f}"
+# ---------------------------------------------------------------- analysis
+def beats(file: str, start: float = 0.0, end: float | None = None) -> dict:
+    """Where things HAPPEN in a clip, to time captions and cuts: motion energy every 0.1 s,
+    impact moments (peaks: something lands, a cut, a splash) and still stretches (dead time to
+    trim or slow down). Plus a contact sheet with timestamps."""
+    src = Path(file)
+    if not src.exists():
+        raise PostError(f"Arquivo não encontrado: {src}")
+    info = probe(src)
+    end = min(end or info["duration"], info["duration"])
+    w, h = 64, 112
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t",
+                        f"{end - start:.3f}", "-i", str(src), "-vf", f"fps=20,scale={w}:{h},format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True)
+    if p.returncode:
+        raise PostError("ffmpeg: " + p.stderr.decode(errors="ignore")[-500:])
+    raw, n = p.stdout, w * h
+    frames = [raw[i:i + n] for i in range(0, len(raw) - n + 1, n)]
+    diff = [0.0] + [sum(abs(a - b) for a, b in zip(frames[i], frames[i - 1])) / n for i in range(1, len(frames))]
+    # 0.1 s buckets
+    energy = [round(max(diff[i:i + 2]), 2) for i in range(0, len(diff), 2)]
+    top = max(energy) or 1.0
+    norm = [e / top for e in energy]
+    peaks = []
+    for i in range(1, len(norm) - 1):
+        if norm[i] >= 0.45 and norm[i] >= norm[i - 1] and norm[i] > norm[i + 1]:
+            if not peaks or i - peaks[-1] >= 4:
+                peaks.append(i)
+    stills, run = [], None
+    for i, v in enumerate(norm + [1.0]):
+        if v < 0.15 and run is None:
+            run = i
+        elif v >= 0.15 and run is not None:
+            if i - run >= 6:
+                stills.append([round(start + run / 10, 1), round(start + i / 10, 1)])
+            run = None
+    return {"file": str(src), "duration": round(end - start, 2),
+            "impacts_s": [round(start + i / 10, 1) for i in peaks],
+            "still_ranges_s": stills,
+            "energy_0.1s": [round(v, 2) for v in norm],
+            "how_to_use": "captions enter ON an impact (the thing they name); trim or slow still ranges"}
 
 
-def _ass(captions: dict, W: int, H: int, path: Path):
-    style = captions.get("style", "pop")
-    if style not in CAPTION_STYLES:
-        raise PostError(f"Estilo de legenda inválido '{style}'. Opções: {', '.join(CAPTION_STYLES)}.")
-    pos = captions.get("position", "bottom")
-    align = {"bottom": 2, "center": 5, "top": 8}.get(pos, 2)
-    vertical = H > W
-    size = int(captions.get("size") or (H * (0.05 if vertical else 0.06)))
-    if style == "title":
-        size = int(size * 1.6)
-    margin_v = int(H * (0.2 if vertical and align == 2 else 0.07))
-    font = captions.get("font", "Segoe UI")
-    prim = "&H00FFFFFF"
-    second = "&H0033CCFF"  # karaoke highlight (BGR): warm yellow
-    border_style, outline, shadow, back = (3, 14, 0, "&H90000000") if style == "box" else (1, max(4, size // 12), 2, "&H80000000")
-    head = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: {W}
-PlayResY: {H}
-WrapStyle: 0
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Main,{font},{size},{prim if style != 'karaoke' else second},{prim if style == 'karaoke' else second},&H00000000,{back},-1,0,0,0,100,100,1,0,{border_style},{outline},{shadow},{align},{int(W * 0.08)},{int(W * 0.08)},{margin_v},1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    lines = []
-    for c in captions.get("items", []):
-        text = str(c["text"]).replace("{", "(").replace("}", ")").replace("\n", "\\N")
-        if captions.get("uppercase", style in ("pop", "title")):
-            text = text.upper()
-        st, en = float(c["start"]), float(c["end"])
-        if style == "pop":
-            text = r"{\fad(60,120)\fscx80\fscy80\t(0,140,\fscx108\fscy108)\t(140,240,\fscx100\fscy100)}" + text
-        elif style == "title":
-            text = r"{\fad(250,300)\t(0,1800,\fscx106\fscy106)}" + text
-        elif style == "karaoke":
-            words = text.split(" ")
-            total_cs = max(1, int((en - st) * 100 * 0.9))
-            chars = sum(len(w) for w in words) or 1
-            text = " ".join(f"{{\\kf{max(8, int(total_cs * len(w) / chars))}}}{w}" for w in words)
-        else:
-            text = r"{\fad(120,120)}" + text
-        lines.append(f"Dialogue: 0,{_ass_time(st)},{_ass_time(en)},Main,,0,0,0,,{text}")
-    path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
+def contact_sheet(file: str, start: float = 0.0, end: float | None = None, every: float = 0.5) -> Path:
+    """One image with frames every `every` seconds and their timestamps."""
+    src = Path(file)
+    info = probe(src)
+    end = min(end or info["duration"], info["duration"])
+    n = max(1, int((end - start) / every))
+    cols = min(n, 8)
+    rows = (n + cols - 1) // cols
+    work = Path(tempfile.mkdtemp(prefix="flowsheet_"))
+    font = Path("C:/Windows/Fonts/arialbd.ttf")
+    if font.exists():
+        shutil.copy(font, work / "f.ttf")
+    label = (",drawtext=fontfile=f.ttf:text='%{pts\\:flt\\:" + f"{start:.2f}" + "}':x=6:y=6:fontsize=22:"
+             "fontcolor=yellow:box=1:boxcolor=black@0.7") if font.exists() else ""
+    out = work / "sheet.jpg"
+    _ff(["-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(src.resolve()), "-vf",
+         f"fps=1/{every},scale=220:-1{label},tile={cols}x{rows}", "-frames:v", "1", str(out)], cwd=work)
+    return out
 
 
 # ---------------------------------------------------------------- final
@@ -372,7 +383,10 @@ def compose(spec: dict) -> dict:
         if look.get("letterbox"):
             vf.append(f"drawbox=x=0:y=0:w=iw:h=ih*0.1:color=black:t=fill,drawbox=x=0:y=ih*0.9:w=iw:h=ih*0.1:color=black:t=fill")
         if spec.get("captions", {}).get("items"):
-            _ass(spec["captions"], W, H, work / "captions.ass")
+            try:
+                captions.write_ass(spec["captions"], W, H, work / "captions.ass")
+            except ValueError as e:
+                raise PostError(str(e))
             vf.append("ass=captions.ass")
         fi, fo = float(look.get("fade_in", 0.3)), float(look.get("fade_out", 0.6))
         if fi:

@@ -57,7 +57,15 @@ Se as ferramentas `flow_*`, `google_*` e `gemini_*` existirem, use-as em vez de 
    `spec.voiceover`) só quando o usuário pedir.
 12. **Montagem (`video_compose`) só lapida movimento real.** Zoom ou recorte em foto parada
    parece barato: use foto só como batida curta ou cartela final. Um assunto por vídeo, cortes
-   ou fades curtos, transição chamativa no máximo uma vez, legendas de 2 a 4 palavras.
+   ou fades curtos, transição chamativa no máximo uma vez, legendas de 1 a 3 palavras.
+13. **Confira quadro a quadro antes de entregar** (`video_beats` mostra a folha de quadros).
+   Nunca emende duas gerações da mesma ação: a segunda recomeça (o hambúrguer fica pronto e
+   cai frango de novo). Para alongar, câmera lenta (`speed` 0.5 + `interpolate`, grátis) ou
+   termine com o produto parado ou girando.
+14. **Legenda entra no momento que ela nomeia.** Pegue os impactos com `video_beats`
+   (divida pela `speed`) e escolha fonte e animação pelo sentido: `drop` quando algo pousa,
+   `stamp` para preço e oferta, `words` para frase curta, `spread`/`blur` para a marca no
+   final. `*palavra*` ganha a cor de destaque.
 
 ## Sem o MCP: dirigindo o site
 

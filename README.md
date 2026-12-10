@@ -32,7 +32,7 @@ primeiro a cota do Gemini (que repõe a cada ~5 h), depois os créditos do Flow.
 
 ## O que tem aqui
 
-- [mcp_server/](mcp_server/) — **o servidor MCP** (21 ferramentas). Roda com um Edge invisível
+- [mcp_server/](mcp_server/) — **o servidor MCP** (22 ferramentas). Roda com um Edge invisível
   num perfil próprio. Instalação e lista de ferramentas no [README do servidor](mcp_server/README.md).
 - [skills/google-flow/SKILL.md](skills/google-flow/SKILL.md) — a skill: as regras de uso para o
   agente (referências, comandos refinados, custos) e como dirigir o site sem o MCP.
