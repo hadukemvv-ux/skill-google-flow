@@ -28,6 +28,7 @@ from flow_driver import Flow, FlowError, item_for_file, open_login_window  # noq
 from gemini_driver import Gemini  # noqa: E402
 import prompt_refiner as refiner  # noqa: E402
 import post  # noqa: E402
+import tts  # noqa: E402
 import review  # noqa: E402
 
 INSTRUCTIONS = """Google Flow + Gemini studio driven with the user's own Google login (one
@@ -577,6 +578,22 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     except (post.PostError, KeyError, ValueError) as e:
         return _err(str(e))
     return _with_previews(r)
+
+
+@mcp.tool()
+async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None) -> dict:
+    """Expressive voice-over with Gemini TTS (Gemini API key, free tier). Steer the delivery with
+    audio tags inside the text, before the words they change: [whispers] [shouting] [excited]
+    [scared] [angry] [sad] [laughs] [sighs] [surprised] [slow] [fast] [softly] (200+ exist), and
+    optionally a style note ("warm late-night radio host, Brazilian Portuguese").
+    Dialogue: speakers={"Ana": "Kore", "Beto": "Puck"} with text 'Ana: ...\nBeto: ...'.
+    Returns a WAV in Downloads/google-flow; put it in video_compose as "music" or mix it.
+    Voices: Kore, Puck, Charon, Aoede, Fenrir, Leda, Orus, Zephyr and 22 more (error lists all).
+    Text in videos is still captions by default: use a voice only when the user asks."""
+    try:
+        return await asyncio.to_thread(tts.speak, text, voice, style, speakers)
+    except tts.TTSError as e:
+        return {"error": str(e)}
 
 
 @mcp.tool()

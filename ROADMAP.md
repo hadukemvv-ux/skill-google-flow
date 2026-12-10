@@ -167,6 +167,10 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
       3 créditos/s. Experimental: falta um teste real até o fim (download e emenda)
 - [x] Descoberta cara: dividir vídeo com Prolongar faz o Flow refazer o prolongamento e cobrar
       (48 créditos nos testes). A ferramenta recusa esses vídeos
+- [ ] `gemini_tts`: voz com entonação (Gemini 3.x Flash TTS, etiquetas de emoção). Código pronto;
+      falta o teste real com a chave do usuário
+- [ ] Ler um perfil do Instagram para estudo: o caminho automático foi bloqueado; alternativas
+      são a exportação oficial de dados do Instagram ou a Graph API com a conta da loja
 - [x] ~~Revisão do vídeo pelo Gemini~~: descartada, o Gemini pede aceite manual a cada envio de vídeo
 
 ## Limitações conhecidas
