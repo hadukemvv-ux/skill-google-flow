@@ -621,16 +621,20 @@ def show_media(file: str) -> list:
 
 
 @mcp.tool()
-def review_open(file: str) -> dict:
-    """Open a review window (Edge) on an image or video so the USER can click/circle spots and
-    write what to change at each one (and a note for the whole image). For videos each mark
-    also records the second it refers to. Tell the user to press "Enviar para o Claude" and
-    say "pronto"; then call review_result with the returned review_id."""
+def review_open(file: str, where: str = "claude") -> dict:
+    """Open a review page on an image or video so the USER can click/circle spots and write
+    what to change at each one (and a note for the whole image). For videos each mark also
+    records the second it refers to (pause on the moment, then click).
+    where="claude" (default): returns `url` (local, 127.0.0.1): open it in the Claude app's
+    browser pane next to the chat (built-in browser: preview_start with that url). If there is
+    no browser pane, use where="edge" (separate window). Tell the user to press "Enviar para o
+    Claude" and say "pronto"; then call review_result with the returned review_id."""
     try:
-        r = review.open_review(file, item_for_file(file))
+        r = review.open_review(file, item_for_file(file), where=where)
     except (FileNotFoundError, ValueError) as e:
         return {"error": str(e)}
-    r.pop("url", None)
+    if where == "edge":
+        r.pop("url", None)
     return r
 
 

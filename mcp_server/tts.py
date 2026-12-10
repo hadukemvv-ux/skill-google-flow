@@ -55,13 +55,32 @@ def _voice(name: str) -> str:
     return v
 
 
+def _extra_words(wav: Path, text: str) -> list[str] | None:
+    """Words heard in the audio that are not in the text (a tag or direction read aloud).
+    Uses local faster-whisper if installed; None when it is not."""
+    try:
+        import numpy as np
+        from faster_whisper import WhisperModel
+    except ImportError:
+        return None
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+                         capture_output=True).stdout
+    segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(np.frombuffer(raw, dtype=np.float32))
+    norm = lambda t: re.findall(r"[a-zà-ú]{4,}", t.lower())  # noqa: E731
+    want = set(norm(re.sub(r"\[[^\]]*\]", " ", text)))
+    return [w for w in norm(" ".join(x.text for x in segs)) if w not in want]
+
+
 def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None,
           model: str | None = None, name: str = "voz") -> dict:
     """text: what is said, with audio tags. style: how to say it (free text).
     speakers: {"Ana": "Kore", "Beto": "Puck"} for a dialogue written as 'Ana: ...\\nBeto: ...'."""
     if not text.strip():
         raise TTSError("Texto vazio.")
-    prompt = f"{style.strip()}:\n{text}" if style.strip() else text
+    # Directions in plain text or in a leading [tag] were read aloud in tests; the format from
+    # Google's TTS prompting guide (director's notes, then the transcript) keeps them silent
+    prompt = (f"### DIRECTOR'S NOTES\nStyle: {style.strip()}\n\n#### TRANSCRIPT\n{text}"
+              if style.strip() else text)
     if speakers:
         speech = {"multiSpeakerVoiceConfig": {"speakerVoiceConfigs": [
             {"speaker": who, "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": _voice(v)}}}
@@ -70,6 +89,22 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
         speech = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": _voice(voice)}}}
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": speech}}).encode()
+    for attempt in range(3):
+        out = _speak_once(body, model, text, name, speakers, voice)
+        extra = _extra_words(Path(out["files"][0]), text)
+        out["check"] = "sem verificação (instale faster-whisper)" if extra is None else (
+            "ok" if len(extra) < 2 else f"leu palavras a mais: {' '.join(extra[:6])}")
+        if extra is None or len(extra) < 2:
+            out["attempts"] = attempt + 1
+            return out
+        Path(out["files"][0]).unlink(missing_ok=True)
+    out["attempts"] = 3
+    out["files"] = []
+    raise TTSError("Em 3 tentativas o modelo falou palavras que não estão no texto ("
+                   + out["check"] + "). Simplifique o estilo ou tire etiquetas.")
+
+
+def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, voice) -> dict:
     key, last = _key(), ""
     for m in ([model] if model else MODELS):
         req = urllib.request.Request(API.format(model=m), data=body, method="POST",

@@ -189,7 +189,9 @@ def _open_window(url: str) -> None:
         webbrowser.open(url)
 
 
-def open_review(file: str, item_id: str | None = None) -> dict:
+def open_review(file: str, item_id: str | None = None, where: str = "claude") -> dict:
+    """where="claude": only start the page and return its URL, for the agent to open in the
+    Claude app's own browser pane (next to the chat). where="edge": a separate Edge window."""
     f = Path(file)
     if not f.exists():
         raise FileNotFoundError(file)
@@ -201,7 +203,8 @@ def open_review(file: str, item_id: str | None = None) -> dict:
     rid = time.strftime("%Y%m%d-%H%M%S")
     _reviews[tok] = {"id": rid, "file": str(f), "kind": kind, "item_id": item_id, "result": None}
     url = f"http://127.0.0.1:{_ensure_server()}/?kind={kind}&t={tok}"
-    _open_window(url)
+    if where == "edge":
+        _open_window(url)
     return {"review_id": tok, "kind": kind, "url": url}
 
 
