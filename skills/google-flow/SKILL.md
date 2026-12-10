@@ -65,7 +65,15 @@ Se as ferramentas `flow_*`, `google_*` e `gemini_*` existirem, use-as em vez de 
 14. **Legenda entra no momento que ela nomeia.** Pegue os impactos com `video_beats`
    (divida pela `speed`) e escolha fonte e animação pelo sentido: `drop` quando algo pousa,
    `stamp` para preço e oferta, `words` para frase curta, `spread`/`blur` para a marca no
-   final. `*palavra*` ganha a cor de destaque.
+   final. `*palavra*` ganha a cor de destaque. Fontes do Google Fonts (`python fonts.py` baixa
+   16, licença livre) e efeitos (`effect`: sombra, sombra3d, relevo, neon, contorno, degrade).
+   Frase longa quebra em duas linhas sozinha.
+15. **Marca no fechamento.** Se o usuário mandou a logo, recorte o fundo (PNG transparente) e
+   use `logo` com `start` (entra com quique no fim, não fica de marca d'água o vídeo todo).
+   Feche na foto melhorada do produto se o fim do clipe tiver defeito.
+16. **Consertar só um trecho** (`flow_fix_segment`, experimental): dividir é grátis e editar
+   custa 3 créditos/s. NUNCA em vídeo com Prolongar: dividir refaz o prolongamento e cobra
+   (perdemos 48 créditos descobrindo isso). Sem Flow, corte o trecho ruim no `video_compose`.
 
 ## Sem o MCP: dirigindo o site
 

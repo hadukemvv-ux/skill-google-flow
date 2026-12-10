@@ -20,7 +20,28 @@ FONTS = {
     "manuscrita": ("Ink Free", -1, 0),       # handwritten marker: casual, home-made
     "assinatura": ("Segoe Script", -1, 0),   # script: signature, "feito com carinho"
 }
+try:
+    import fonts as _web
+    for _k, (_fam, _path, _use) in _web.WEB.items():
+        FONTS[_k] = ("Kalam", -1, 0) if _k == "kalam" else (_fam, 0, 0)
+    FONTS_DIR = _web.DIR
+except ImportError:  # pragma: no cover
+    FONTS_DIR = None
 DEFAULT_FONT = "moderna"
+# average letter width in em, to know how big a line can be before it leaves the frame
+WIDTH = {"anton": 0.42, "bebas": 0.4, "impacto": 0.45, "lobster": 0.45, "yellowtail": 0.42,
+         "pacifico": 0.55, "dmserif": 0.48, "abril": 0.5, "classica": 0.55, "elegante": 0.5}
+
+# Text effects, all drawn by libass with stacked layers (no extra software).
+EFFECTS = {
+    "nenhum": "só contorno fino e sombra leve (padrão)",
+    "sombra": "sombra suave e desfocada embaixo; legível em qualquer fundo",
+    "sombra3d": "letra extrudada, bloco sólido na diagonal; fast food, promoção",
+    "relevo": "relevo/emboss: luz em cima, sombra embaixo; marca, premium",
+    "neon": "brilho colorido em volta; noite, bar, letreiro",
+    "contorno": "contorno grosso na cor de destaque; adesivo, divertido",
+    "degrade": "degradê vertical da cor principal para a de destaque; título",
+}
 
 # What each animation is for, so the agent picks by meaning, not at random.
 ANIMS = {
@@ -70,7 +91,7 @@ def _anchor(pos: str, W: int, H: int) -> tuple[int, int, int]:
     """(\\an alignment, x, y) for a position on a W x H frame."""
     vertical = H > W
     if pos == "top":
-        return 8, W // 2, int(H * (0.05 if vertical else 0.06))
+        return 8, W // 2, int(H * (0.03 if vertical else 0.06))
     if pos == "center":
         return 5, W // 2, H // 2
     if pos == "lower_third":
@@ -79,14 +100,16 @@ def _anchor(pos: str, W: int, H: int) -> tuple[int, int, int]:
 
 
 def _item_text(c: dict, anim: str, prim: str, accent: str, dur_ms: int, W: int, H: int,
-               size: int, font: tuple[str, int, int], pos: str, upper: bool) -> str:
+               size: int, font: tuple[str, int, int], pos: str, upper: bool,
+               dx: int = 0, dy: int = 0, extra: str = "") -> str:
     text = str(c["text"]).replace("{", "(").replace("}", ")").replace("\\", "/")
     if upper:
         text = text.upper()
     words = _tokens(text)
     an, x, y = _anchor(pos, W, H)
+    x, y = x + dx, y + dy
     fam, bold, italic = font
-    base = f"\\an{an}\\fn{fam}\\b{1 if bold else 0}\\i{1 if italic else 0}\\fs{size}\\c{prim}"
+    base = f"\\an{an}\\fn{fam}\\b{1 if bold else 0}\\i{1 if italic else 0}\\fs{size}\\c{prim}{extra}"
     out_ms = min(220, dur_ms // 4)
     if anim == "rise":
         d = int(size * 0.8)
@@ -128,6 +151,53 @@ def _item_text(c: dict, anim: str, prim: str, accent: str, dur_ms: int, W: int, 
     return f"{{{base}\\pos({x},{y})\\fad(160,{out_ms})}}" + _paint(words, prim, accent)
 
 
+def _mix(h1: str, h2: str, f: float) -> str:
+    a = [int(h1.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    b = [int(h2.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    r, g, bl = (round(x + (y - x) * f) for x, y in zip(a, b))
+    return f"&H00{bl:02X}{g:02X}{r:02X}&"
+
+
+def _layers(fx: str, size: int, prim: str, accent: str, hexes: tuple[str, str], pos: str,
+            W: int, H: int, nlines: int) -> list[tuple[int, int, str, str, str]]:
+    """Bottom-to-top layers (dx, dy, fill colour, highlight colour, extra tags) for an effect."""
+    dark = _mix(hexes[1], "#000000", 0.55)
+    black, white = "&H00000000&", "&H00FFFFFF&"
+    thin = f"\\bord{max(2, size // 28)}\\3c{black}\\shad0"
+    if fx == "sombra":
+        o = max(3, size // 16)
+        return [(o, int(o * 1.4), black, black, f"\\bord{o}\\3c{black}\\shad0\\blur{max(4, size // 7)}\\alpha&H50&"),
+                (0, 0, prim, accent, thin)]
+    if fx == "sombra3d":
+        depth = max(5, size // 12)
+        out = [(k, k, dark, dark, "\\bord0\\shad0") for k in range(depth, 0, -1)]
+        return out + [(0, 0, prim, accent, f"\\bord{max(2, size // 30)}\\3c{dark}\\shad0")]
+    if fx == "relevo":
+        o = max(2, size // 30)
+        return [(-o, -o, white, white, "\\bord0\\shad0\\alpha&H70&"),
+                (o * 2, o * 2, black, black, "\\bord0\\shad0\\blur1\\alpha&H40&"),
+                (0, 0, prim, accent, "\\bord0\\shad0")]
+    if fx == "neon":
+        acc = _mix(hexes[1], "#000000", 0)
+        return [(0, 0, acc, acc, f"\\bord{max(6, size // 6)}\\3c{acc}\\shad0\\blur{max(8, size // 4)}\\alpha&H30&"),
+                (0, 0, white, white, f"\\bord{max(2, size // 26)}\\3c{acc}\\shad0\\blur2")]
+    if fx == "contorno":
+        o = max(5, size // 8)
+        return [(0, 0, prim, accent, f"\\bord{o}\\3c{dark}\\shad{max(3, size // 18)}\\4c{black}")]
+    if fx == "degrade":
+        an, x, y = _anchor(pos, W, H)
+        h = int(size * 1.15 * nlines)
+        top = {2: y - h, 1: y - h, 8: y, 5: y - h // 2}[an]
+        bands = 8
+        out = [(0, 0, prim, prim, thin)]  # outline + base under the bands
+        for i in range(bands):
+            col = _mix(hexes[0], hexes[1], i / (bands - 1))
+            y1, y2 = top + h * i // bands, top + h * (i + 1) // bands + 1
+            out.append((0, 0, col, col, f"\\bord0\\shad0\\clip(0,{y1},{W},{y2})"))
+        return out
+    return [(0, 0, prim, accent, "")]
+
+
 def write_ass(captions: dict, W: int, H: int, path: Path) -> None:
     """captions = {"font", "anim", "position", "size", "color", "accent", "box", "uppercase",
     "items": [{"text", "start", "end", + any of the same keys per item}]}"""
@@ -135,7 +205,7 @@ def write_ass(captions: dict, W: int, H: int, path: Path) -> None:
     if legacy and legacy not in LEGACY:
         raise ValueError(f"Estilo de legenda inválido '{legacy}'. Opções: {', '.join(LEGACY)}.")
     vertical = H > W
-    base_size = H * (0.055 if vertical else 0.06)
+    base_size = H * (0.065 if vertical else 0.06)
     box = bool(captions.get("box", legacy == "box"))
     outline = 0 if box else max(3, int(base_size / 11))
     head = f"""[Script Info]
@@ -162,9 +232,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         font = FONTS.get(fname) or (fname, -1, 0)
         sz = get("size", "m")
         size = int(base_size * (SIZES.get(sz, 1.0) if isinstance(sz, str) else float(sz)))
-        # keep it on one line: shrink long text instead of letting it wrap mid-animation
-        longest = max((len(x) for x in str(c["text"]).replace("*", "").split("\n")), default=1)
-        size = min(size, int(W * 0.86 / (max(1, longest) * 0.62)))
+        # long phrase: break into two balanced lines so the letters can stay big
+        raw = str(c["text"])
+        em = WIDTH.get(fname, 0.55)
+        fit1 = int(W * 0.88 / (max(1, len(raw.replace("*", ""))) * em))
+        if "\n" not in raw and " " in raw.strip() and fit1 < size * 0.95 and get("wrap", True):
+            words = raw.split(" ")
+            best = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))))
+            raw = " ".join(words[:best]) + "\n" + " ".join(words[best:])
+            c = {**c, "text": raw}
+        # never let it wrap on its own mid-animation: shrink to fit the longest line
+        longest = max((len(x) for x in raw.replace("*", "").split("\n")), default=1)
+        size = min(size, int(W * 0.88 / (max(1, longest) * em)))
         pos = get("position", "bottom")
         if pos not in POSITIONS:
             raise ValueError(f"Legenda {n}: position '{pos}' inválida. Opções: {', '.join(POSITIONS)}.")
@@ -174,6 +253,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if en <= st:
             raise ValueError(f"Legenda {n}: end precisa ser maior que start.")
         upper = bool(get("uppercase", fname in ("impacto", "pesada", "moderna", "limpa")))
-        text = _item_text(c, anim, prim, accent, int((en - st) * 1000), W, H, size, font, pos, upper)
-        lines.append(f"Dialogue: {n},{_time(st)},{_time(en)},Main,,0,0,0,,{text}")
+        fx = get("effect", "nenhum")
+        if fx not in EFFECTS:
+            raise ValueError(f"Legenda {n}: effect '{fx}' inválido. Opções: {', '.join(EFFECTS)}.")
+        dur = int((en - st) * 1000)
+        hexes = (get("color") or "#FFFFFF", get("accent") or "#FFC83D")
+        for k, (dx, dy, pc, ac, extra) in enumerate(_layers(fx, size, prim, accent, hexes, pos, W, H,
+                                                               str(c["text"]).count("\n") + 1)):
+            text = _item_text(c, anim, pc, ac, dur, W, H, size, font, pos, upper, dx, dy, extra)
+            lines.append(f"Dialogue: {n * 20 + k},{_time(st)},{_time(en)},Main,,0,0,0,,{text}")
     path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8")

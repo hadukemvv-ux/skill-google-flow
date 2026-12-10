@@ -112,6 +112,42 @@ def _splice(original: str, at: float, clip: str) -> str:
     return out
 
 
+def _splice3(original: str, start: float, end: float, piece: str) -> str:
+    """original[0:start] + piece + original[end:], one MP4. The piece is stretched or trimmed to
+    exactly end-start so the rest of the timeline (captions, music) stays in sync."""
+    import shutil
+    if not shutil.which("ffmpeg"):
+        raise FlowError("ffmpeg não encontrado; o trecho novo foi salvo, mas não consegui emendar.")
+    out = str(Path(piece).with_name(Path(piece).stem.replace("_trecho_consertado", "") + "_video_consertado.mp4"))
+    probe = lambda f, what: subprocess.run(  # noqa: E731
+        ["ffprobe", "-v", "error", "-show_entries", what, "-of", "csv=p=0", f],
+        capture_output=True, text=True, timeout=60).stdout.strip()
+    w, h = (int(x) for x in probe(original, "stream=width,height").split("\n")[0].split(",")[:2])
+    total = float(probe(original, "format=duration"))
+    plen = float(probe(piece, "format=duration")) or (end - start)
+    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24"
+    seg = end - start
+    parts, labels, n = [], [], 0
+    if start > 0.04:
+        parts.append(f"[0:v]trim=0:{start:.3f},setpts=PTS-STARTPTS,{fit}[v{n}];"
+                     f"[0:a]atrim=0:{start:.3f},asetpts=PTS-STARTPTS,aresample=48000[a{n}]")
+        labels.append(f"[v{n}][a{n}]"); n += 1
+    parts.append(f"[1:v]setpts=PTS*{seg / plen:.5f},{fit},trim=0:{seg:.3f},setpts=PTS-STARTPTS[v{n}];"
+                 f"[0:a]atrim={start:.3f}:{end:.3f},asetpts=PTS-STARTPTS,aresample=48000[a{n}]")
+    labels.append(f"[v{n}][a{n}]"); n += 1
+    if end < total - 0.04:
+        parts.append(f"[0:v]trim={end:.3f},setpts=PTS-STARTPTS,{fit}[v{n}];"
+                     f"[0:a]atrim={end:.3f},asetpts=PTS-STARTPTS,aresample=48000[a{n}]")
+        labels.append(f"[v{n}][a{n}]"); n += 1
+    graph = ";".join(parts) + ";" + "".join(labels) + f"concat=n={n}:v=1:a=1[v][a]"
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", original, "-i", piece, "-filter_complex", graph,
+                        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-c:a", "aac", out],
+                       capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise FlowError("ffmpeg falhou ao emendar: " + r.stderr[-300:])
+    return out
+
+
 def _item_from_body(body: str, exclude: tuple[str, ...] = ()) -> str | None:
     """Item id of a generated image in an ogiZ0b response ([[["<mediaId>",null,"<itemId>",...)."""
     ids = [b for _, b in re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body) if b not in exclude]
@@ -1007,6 +1043,145 @@ class Flow:
             target += t - now
         return round(now, 2)
 
+    # ------------------------------------------------------------ fix one stretch of a video
+    async def _ruler(self) -> tuple[float, float, float]:
+        """(x of second 0, pixels per second, y) of the timeline ruler."""
+        ruler = await self.page.evaluate("""() => [...document.querySelectorAll('*')]
+            .filter(e => e.children.length == 0 && /^\\d\\d$/.test(e.textContent.trim()))
+            .map(e => { const r = e.getBoundingClientRect(); return [parseInt(e.textContent), r.x, r.y, r.width] })
+            .filter(a => a[2] > window.innerHeight * 0.45)""")
+        if len(ruler) < 2:
+            raise FlowError("Não achei a régua de tempo do vídeo.")
+        (s0, x0, y0, w0), (s1, x1, _, _) = ruler[0], ruler[1]
+        px = (x1 - x0) / (s1 - s0)
+        return x0 + w0 + 2 - px * s0, px, y0
+
+    async def _scene_time(self) -> float:
+        """Playhead of the scene editor, from its 'MM:SS:FF' label (no <video> element there)."""
+        labels = await self.page.evaluate("""() => [...document.querySelectorAll('*')]
+            .filter(e => e.children.length == 0 && /^\\d\\d:\\d\\d:\\d\\d$/.test(e.textContent.trim()))
+            .map(e => e.textContent.trim())""")
+        if not labels:
+            return -1.0
+        mm, ss, ff = (int(x) for x in labels[0].split(":"))
+        return mm * 60 + ss + ff / 24
+
+    async def _split_at(self, t: float) -> None:
+        page = self.page
+        now, target = -1.0, t
+        for _ in range(8):
+            try:
+                zero, px, y = await self._ruler()
+            except FlowError:
+                await page.wait_for_timeout(1500)
+                continue
+            await page.mouse.click(zero + px * target, y + 4)
+            await page.wait_for_timeout(1000)
+            now = await self._scene_time()
+            if abs(now - t) <= 0.12:
+                break
+            if now >= 0:
+                target += t - now
+        if abs(now - t) > 0.12:
+            raise FlowError(f"Não consegui pôr a agulha do Flow em {t:.1f}s (ficou em {now:.2f}s).")
+        edge = page.get_by_role("button", name=re.compile(r"extremidade do clipe|edge of the clip", re.I))
+        if await edge.count():
+            return  # there is already a cut exactly here
+        split = page.get_by_role("button", name=re.compile(r"dividir clipe|split clip", re.I))
+        try:
+            await split.wait_for(timeout=45000)  # "wait for the current split" label first
+        except Exception:
+            await page.screenshot(path=str(HOME / "last_split_debug.png"))
+            labels = await page.evaluate("() => [...document.querySelectorAll('button')].map(b => b.getAttribute('aria-label') || '').filter(l => /divid|split|cursor|aguarde|wait/i.test(l))")
+            raise FlowError(f"O botão de dividir não ficou disponível em {t:.1f}s ({'; '.join(labels)}).")
+        await split.click()
+        for _ in range(60):
+            await page.wait_for_timeout(2000)
+            if await page.get_by_text(re.compile(r"a prolongar|extending", re.I)).count():
+                raise FlowError("Ao dividir, o Flow começou a refazer um prolongamento (gasta créditos). "
+                                "Parei aqui; confira a cena no Flow.")
+            if not await page.get_by_text(re.compile(r"a dividir o clipe|splitting", re.I)).count():
+                break
+        else:
+            raise FlowError("O Flow não terminou de dividir o clipe.")
+        await page.wait_for_url(re.compile(r"/scene/"), timeout=30000)
+        # the editor keeps saving the new scene for a few seconds; reloading now duplicates clips
+        await page.wait_for_timeout(12000)
+
+    async def fix_segment(self, item_id: str, start: float, end: float, instruction: str,
+                          original_file: str | None = None, max_credits: int = 30,
+                          dry_run: bool = False, timeout_s: int = 480) -> dict:
+        """Fix only seconds start..end of a finished video: split the clip there (free), edit just
+        that piece by text (3 credits per second instead of 24 for the whole video) and splice it
+        back between the untouched parts."""
+        if end - start < 1:
+            raise FlowError("O trecho precisa ter pelo menos 1 s.")
+        if end - start > 15:
+            raise FlowError("O Flow só edita trechos de até 15 s.")
+        page = self.page
+        await self._open_video_item(item_id)
+        # Splitting a video that has a Prolongar attached makes Flow redo the extension on its
+        # own ("A prolongar…") and charge 3 credits/s for it: measured 48 credits lost in tests.
+        if await page.get_by_role("button", name=re.compile(r"refazer prolongamento|redo extension", re.I)).count():
+            raise FlowError("Esse vídeo tem um Prolongar ligado: dividir faz o Flow refazer o prolongamento e "
+                            "cobrar por ele. Conserte só vídeos sem Prolongar, ou corte o trecho no "
+                            "video_compose (grátis).")
+        duration = await page.evaluate("() => document.querySelector('video').duration")
+        end = min(end, duration)
+        if start > 0.3:
+            await self._split_at(start)
+        if end < duration - 0.3:
+            await self._split_at(end)
+        scene = re.search(r"/scene/([0-9a-f-]{36})", page.url)
+        zero, px, y = await self._ruler()
+        await page.mouse.click(zero + px * (start + end) / 2, y + 75)
+        await page.wait_for_timeout(1500)
+        box = page.get_by_role("textbox", name=RX_EDIT_VIDEO)
+        await box.wait_for(timeout=15000)
+        await box.click()
+        await page.keyboard.press("Control+A")
+        await page.keyboard.press("Delete")
+        await page.keyboard.type(instruction)
+        await page.locator("button[type=submit]").last.hover()
+        await page.wait_for_timeout(1500)
+        cost = await self._cost_shown()
+        if cost < 0:
+            await box.fill("")
+            raise FlowError("Não consegui ler o custo; abortei para não gastar créditos às cegas.")
+        if cost > max_credits:
+            await box.fill("")
+            raise FlowError(f"Consertar esse trecho custaria {cost} créditos, acima do teto de {max_credits}.")
+        out = {"credits_cost": cost, "segment": [round(start, 2), round(end, 2)],
+               "scene_id": scene.group(1) if scene else None, "item_id": item_id}
+        if dry_run:
+            await box.fill("")
+            return {"dry_run": True, **out}
+        await page.locator("button[type=submit]").last.click()
+        await page.wait_for_timeout(8000)
+        deadline = time.monotonic() + timeout_s
+        busy = re.compile(r"a gerar|a editar|generating|editing|\b\d{1,2}\s*%", re.I)
+        while time.monotonic() < deadline:
+            await page.wait_for_timeout(8000)
+            txt = await page.evaluate("() => document.body.innerText")
+            if not busy.search(txt):
+                break
+        else:
+            raise FlowError(f"O conserto não ficou pronto em {timeout_s}s; confira a cena no Flow.")
+        await page.wait_for_timeout(3000)
+        zero, px, y = await self._ruler()
+        await page.mouse.click(zero + px * (start + end) / 2, y + 75, button="right")
+        await page.wait_for_timeout(1000)
+        OUT.mkdir(parents=True, exist_ok=True)
+        fixed = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_trecho_consertado.mp4"
+        async with page.expect_download(timeout=120000) as info:
+            await page.get_by_role("menuitem", name=re.compile(r"transferir|download", re.I)).first.click()
+        await (await info.value).save_as(fixed)
+        original = original_file or (await self.download_video(item_id, "original"))[0]
+        files = [_splice3(original, start, end, str(fixed)), str(fixed)]
+        _remember(files, item_id)
+        return {**out, "files": files,
+                "note": "files[0] = vídeo inteiro com o trecho trocado; files[1] = só o trecho novo"}
+
     async def save_frame(self, video_item_id: str, t: float) -> dict:
         """Save the frame at second t of a Flow video as a new image item ("Guardar frame")."""
         page = self.page
@@ -1121,6 +1296,10 @@ async def _cli() -> None:
             voice = None if sys.argv[4] == "-" else sys.argv[4]
             print(json.dumps(await f.ingredients_video(" ".join(sys.argv[5:]), refs, voice, aspect=sys.argv[2],
                                                        dry_run=cmd == "ingr-dry"), ensure_ascii=False))
+        elif cmd in ("fix", "fix-dry"):  # fix <item> <start> <end> <instruction>
+            print(json.dumps(await f.fix_segment(sys.argv[2], float(sys.argv[3]), float(sys.argv[4]),
+                                                 " ".join(sys.argv[5:]), dry_run=cmd == "fix-dry"),
+                             ensure_ascii=False))
         elif cmd == "images":  # images [aspect] "p1" "p2" ...
             args = sys.argv[2:]
             aspect = args.pop(0) if args and re.fullmatch(r"\d+:\d+", args[0]) else "16:9"

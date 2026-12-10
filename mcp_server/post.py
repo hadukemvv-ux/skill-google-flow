@@ -387,7 +387,12 @@ def compose(spec: dict) -> dict:
                 captions.write_ass(spec["captions"], W, H, work / "captions.ass")
             except ValueError as e:
                 raise PostError(str(e))
-            vf.append("ass=captions.ass")
+            fdir = getattr(captions, "FONTS_DIR", None)
+            if fdir and Path(fdir).exists():  # web fonts (fonts.py) without installing them in Windows
+                shutil.copytree(fdir, work / "fonts", dirs_exist_ok=True)
+                vf.append("ass=captions.ass:fontsdir=fonts")
+            else:
+                vf.append("ass=captions.ass")
         fi, fo = float(look.get("fade_in", 0.3)), float(look.get("fade_out", 0.6))
         if fi:
             vf.append(f"fade=t=in:d={fi}")
@@ -397,13 +402,32 @@ def compose(spec: dict) -> dict:
         vlabel = "[vb]"
         logo = spec.get("logo")
         if logo and logo.get("file"):
-            args += ["-i", str(logo["file"])]
+            # "start"/"end" make it a timed end card (pop or fade in) instead of a fixed watermark
+            st = logo.get("start")
+            args += (["-loop", "1", "-framerate", str(FPS), "-t", f"{L:.3f}"] if st is not None else []) \
+                + ["-i", str(logo["file"])]
             lw = int(W * float(logo.get("width", 0.18))) // 2 * 2
             m = int(W * 0.05)
+            pos = logo.get("position", "top_right")
             xy = {"top_right": f"W-w-{m}:{m}", "top_left": f"{m}:{m}", "bottom_right": f"W-w-{m}:H-h-{m}",
-                  "bottom_left": f"{m}:H-h-{m}", "center": "(W-w)/2:(H-h)/2"}.get(logo.get("position", "top_right"))
-            graph.append(f"[{idx}:v]scale={lw}:-1,format=rgba,colorchannelmixer=aa={float(logo.get('opacity', 0.95))}[lg]")
-            graph.append(f"[vb][lg]overlay={xy}[vl]")
+                  "bottom_left": f"{m}:H-h-{m}", "center": "(W-w)/2:(H-h)/2", "top": f"(W-w)/2:{m}",
+                  "bottom": f"(W-w)/2:H-h-{int(H * 0.08)}"}.get(pos)
+            if xy is None:
+                raise PostError(f"logo.position inválida '{pos}'.")
+            op = float(logo.get("opacity", 0.95))
+            if st is None:
+                graph.append(f"[{idx}:v]scale={lw}:-1,format=rgba,colorchannelmixer=aa={op}[lg]")
+                graph.append(f"[vb][lg]overlay={xy}[vl]")
+            else:
+                st, en = float(st), float(logo.get("end", L))
+                size = (f"scale=w='trunc({lw}*min(1,0.55+0.45*max(0,t-{st:.3f})/0.3"
+                        f"+0.06*sin(min(1,max(0,t-{st:.3f}-0.3)/0.25)*PI))/2)*2':h=-2:eval=frame"
+                        if logo.get("anim", "pop") == "pop" else f"scale={lw}:-2")
+                fo = float(look.get("fade_out", 0.6))
+                graph.append(f"[{idx}:v]format=rgba,{size},colorchannelmixer=aa={op},"
+                             f"fade=t=in:st={st:.3f}:d=0.3:alpha=1,"
+                             f"fade=t=out:st={max(st + 0.3, min(en, L) - max(fo, 0.2)):.3f}:d={max(fo, 0.2):.3f}:alpha=1[lg]")
+                graph.append(f"[vb][lg]overlay={xy}:enable='between(t,{st:.3f},{en:.3f})':shortest=1[vl]")
             vlabel, idx = "[vl]", idx + 1
 
         # audio: clip sound + music (ducked under it) + whooshes

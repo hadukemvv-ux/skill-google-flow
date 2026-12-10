@@ -160,6 +160,14 @@ o usuário faz o login uma vez no perfil do MCP; depois mapeamos a geração.
       cor, entrada no momento da ação (`video_beats` acha os impactos)
 - [x] Conferir quadro a quadro antes de entregar (`video_beats` devolve a folha de quadros)
 - [ ] Final com o produto girando, como opção de alongar sem câmera lenta
+- [x] Fontes do Google Fonts (16, licença livre, `fonts.py`) e efeitos de texto (sombra, 3D,
+      relevo, neon, contorno, degradê); frase longa quebra em duas linhas
+- [x] Logo como cartela final animada (`logo.start`)
+- [x] Consertar só um trecho no Flow (`flow_fix_segment`): dividir é grátis, editar custa
+      3 créditos/s. Experimental: falta um teste real até o fim (download e emenda)
+- [x] Descoberta cara: dividir vídeo com Prolongar faz o Flow refazer o prolongamento e cobrar
+      (48 créditos nos testes). A ferramenta recusa esses vídeos
+- [x] ~~Revisão do vídeo pelo Gemini~~: descartada, o Gemini pede aceite manual a cada envio de vídeo
 
 ## Limitações conhecidas
 

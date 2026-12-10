@@ -271,6 +271,27 @@ async def flow_edit_video(item_id: str, instruction: str = "", spec: dict | None
 
 
 @mcp.tool()
+async def flow_fix_segment(item_id: str, start: float, end: float, instruction: str = "",
+                           spec: dict | None = None, original_file: str | None = None,
+                           max_credits: int = 30, dry_run: bool = True) -> list:
+    """Fix ONLY seconds start..end of a Flow video, not the whole thing: splits the clip there
+    in Flow's scene editor (free), edits just that piece by text (3 credits per second: a 3 s
+    piece = 9, instead of 24 for the whole video) and splices it back between the untouched
+    parts. Use after checking the video frame by frame (video_beats) and finding one bad stretch.
+
+    EXPERIMENTAL: dry_run defaults to true (splits and reads the cost, generates nothing). Never
+    use it on a video that has a Prolongar attached: splitting makes Flow redo the extension and
+    charge for it (it refuses). Confirm the cost with the user before dry_run=false."""
+    final, err = _refine(instruction, spec, "edit")
+    if err:
+        return err
+    final = f"{final} {VIDEO_EDIT_LOCK}"
+    r = await _run(Flow, "fix_segment", item_id, start, end, final, original_file=original_file,
+                   max_credits=max_credits, dry_run=dry_run)
+    return _done(r, final)
+
+
+@mcp.tool()
 async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = None,
                             seconds: int = 4, max_credits: int = 30, dry_run: bool = False) -> list:
     """Make a Flow video LONGER with real continuity (Flow's "Prolongar"): the model continues
@@ -518,8 +539,13 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
             circleclose | zoomin | radial | pixelize | hblur | distance,   # to the NEXT scene
         "transition_s": 0.5 } ],
       "captions": {                                   # defaults; every item may override any key
-        "font": moderna | impacto | pesada | limpa | elegante | classica | manuscrita | assinatura,
+        "font": Windows: moderna | impacto | pesada | limpa | elegante | classica | manuscrita |
+            assinatura;  Google Fonts (python fonts.py baixa): anton | bebas | poppins |
+            poppins_bold | archivo | bangers | luckiest | alfa | abril | dmserif | righteous |
+            lobster | pacifico | yellowtail | marker | kalam,
+        "effect": nenhum | sombra | sombra3d | relevo | neon | contorno | degrade,
         "anim": rise | pop | drop | stamp | fade | type | words | blur | spread,
+        "wrap": true,                                 # long phrase -> two balanced lines
         "position": bottom | center | top | lower_third,   "size": s | m | l | xl,
         "color": "#FFFFFF", "accent": "#FFC83D",   "box": bool,   "uppercase": bool,
         "items": [{"text": "Queijo *derretendo*", "start": s, "end": s, "anim": "drop"}]},
@@ -531,8 +557,9 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
       "look": {"grade": ..., "vignette": bool, "grain": bool, "letterbox": bool,
                "fade_in": 0.3, "fade_out": 0.6},
       "whoosh": bool,                                 # sound effect on each transition
-      "logo": {"file": png, "position": top_right | top_left | bottom_right | bottom_left | center,
-               "width": 0.18, "opacity": 0.95} }
+      "logo": {"file": png, "position": top_right | top_left | bottom_right | bottom_left | center |
+               top | bottom, "width": 0.18, "opacity": 0.95,
+               "start": s, "end": s, "anim": pop | fade} }   # start = timed end card, else watermark
 
     Editing taste: one subject/story per video (never mix unrelated clips), mostly cuts or
     short fades (0.2-0.4 s); flashy transitions at most once; captions short (1-3 words).
