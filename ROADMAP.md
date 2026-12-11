@@ -24,10 +24,14 @@ Imagem e edição de imagem (grátis, com referências, em paralelo); vídeo por
 Ingredientes, Gemini e auto entre as duas cotas; Prolongar; edição de vídeo por texto; cotas;
 revisão com marcações no painel do Claude; montagem local (`video_compose`: cenas, câmera por
 pontos em foto, legendas com 24 fontes, 7 efeitos, 9 animações e setas, voz, música com
-ducking, logo animada); voz com emoção (`gemini_tts`, conferida por transcrição).
+ducking, logo animada); voz com emoção (`gemini_tts`, conferida por transcrição); revisão
+do vídeo com som pelo Gemini via API (`video_watch`).
 
 ## Em aberto
 
+- [ ] Vídeo Frames do comercial em camadas (10/12): o pão caiu uma vez só, mas surgiram um
+      segundo cream cheese e uma segunda farofa, e as camadas pousaram quase juntas. Testar
+      uma camada por geração ou um comando com tempos por camada
 - [ ] `flow_apply_video_notes` e `flow_fix_segment`: implementados, falta um teste real até o
       fim. Nunca dividir vídeo com Prolongar (o Flow refaz e cobra: 48 créditos perdidos)
 - [ ] Música própria: mapear o Google Flow Music (`flowmusic.app`, Lyria 3.5, créditos diários)
@@ -41,7 +45,8 @@ ducking, logo animada); voz com emoção (`gemini_tts`, conferida por transcriç
 
 ## Descartado
 
-- Revisão de vídeo pelo Gemini: pede aceite manual a cada envio.
+- Revisão de vídeo pelo app do Gemini: pede aceite manual a cada envio (pela API, com a chave
+  do usuário, funciona: `video_watch`).
 - Profundidade 2.5D (parallax): recorte com bordas duras.
 - Ler o Instagram pelo navegador: bloqueado; só pela API oficial.
 

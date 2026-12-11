@@ -15,8 +15,12 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
 
 ## Regras
 
-1. **Entenda o pedido** e pergunte o que faltar: formato (16:9 ou 9:16), estilo, o que não
-   pode mudar. Não invente detalhes importantes (nome do produto, ingredientes, preço).
+1. **Pergunte antes de chutar.** Comercial, produto e tudo que depende de informação exata:
+   antes de gerar qualquer coisa, pergunte numa mensagem só o que você não sabe com certeza:
+   nome do produto, ingredientes ou componentes de verdade (o que é cada coisa que aparece na
+   foto), preço ou oferta, texto da marca, formato (16:9 ou 9:16) e o que não pode mudar.
+   Nunca deduza ingrediente pela foto: no hambúrguer, "queijo" era cream cheese e "batata
+   palha" era farofa de bacon. Só use nomes genéricos se o usuário disser que é teste.
 2. **Foto do usuário = referência.** Passe o caminho em `references` e diga em `spec.keep` o
    que fica idêntico (logo, bandeira, embalagem, cores). Anexo do chat: use o caminho de origem
    ("Image: source: ..."). Nunca gere "parecido" sem a foto.
@@ -39,11 +43,19 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
 8. **Confira quadro a quadro** (`video_beats`) antes de entregar. Defeitos comuns: camada que
    sobe de novo, ingrediente que surge do nada, segundo pão caindo. Corte o trecho ruim no
    `video_compose` e feche na foto final. Nunca emende duas gerações da mesma ação.
+   **Assista também com som** (`video_watch`): o Gemini vê o vídeo inteiro em movimento e
+   ouve o áudio. Pega o que a folha de quadros não mostra: fantasma em transição, corte seco,
+   narração picotada, voz fora de sincronia, música alta. Use em cada vídeo gerado, em cada
+   `video_compose` final e em cada voz do `gemini_tts` (palavras a mais, como um suspiro que
+   virou "Ai"). Os tempos dele são aproximados (~0,5 s; no áudio puro podem errar mais): para
+   posição de seta e tempo exato use `video_beats`, e para o tempo das palavras o `words` do TTS.
+   O vídeo sobe para a API do Gemini com a chave do usuário e é apagado depois.
 9. **Mais longo:** câmera lenta grátis (`speed` 0.5–0.6 + `interpolate`) ou `flow_extend_video`
    (Prolongar, 3 créditos/s). **Nunca divida no editor do Flow um vídeo com Prolongar**: o Flow
    refaz o prolongamento e cobra. `flow_fix_segment` (trecho, 3 créditos/s) é experimental.
 10. **Texto no vídeo = legenda + música.** Voz só se o usuário pedir: `gemini_tts` (etiquetas de
-    emoção como `[excited]`, `[whispers]`, `[sighs]`, `[laughs]`; estilo em `style`), depois
+    emoção como `[excited]`, `[surprised]`, `[softly]`, `[whispers]`, `[laughs]`; `[sighs]` vira
+    um "Ai" falado), `style` curto de 3 a 5 palavras (longo é lido em voz alta), depois
     `video_compose` com `voice` (a música abaixa sozinha sob a voz).
 11. **Legenda entra no momento que ela nomeia** (tempos do `video_beats` divididos pela
     `speed`). Uma fonte de impacto + uma de marca. Animação pelo sentido: `drop` quando algo
@@ -109,7 +121,8 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
    camadas com espaço entre si, ingredientes reais do produto).
 2. `flow_frames_video`: início = camadas, fim = foto final; camadas caem de baixo para cima,
    câmera travada. Confira e anote onde cortar.
-3. `video_compose`:
+3. `video_compose` (a `duration` de cada cena é o tempo de SAÍDA; com `speed` ela usa
+   `duration × speed` do original, e o `plan_only` mostra esse trecho em `source`):
    - cena 1, a imagem das camadas com `motion: "path"` (câmera para em cada camada e sobe:
      pontos `{t, y, zoom}`) e legendas com seta (`arrow: left|right`, `y` da camada na tela)
      nomeando cada ingrediente;

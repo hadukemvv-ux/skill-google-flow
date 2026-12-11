@@ -82,6 +82,9 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
     speakers: {"Ana": "Kore", "Beto": "Puck"} for a dialogue written as 'Ana: ...\\nBeto: ...'."""
     if not text.strip():
         raise TTSError("Texto vazio.")
+    if len(style.split()) > 6:
+        raise TTSError("Estilo longo demais: o modelo lê em voz alta. Use 3 a 5 palavras, "
+                       "ex.: 'playful Brazilian radio announcer'.")
     # Directions in plain text or in a leading [tag] were read aloud in tests; the format from
     # Google's TTS prompting guide (director's notes, then the transcript) keeps them silent
     prompt = (f"### DIRECTOR'S NOTES\nStyle: {style.strip()}\n\n#### TRANSCRIPT\n{text}"

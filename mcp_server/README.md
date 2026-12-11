@@ -21,8 +21,8 @@ palavras.
 2. Registre: `claude mcp add --scope user google-flow -- python $HOME\.google-flow-mcp\mcp_server\server.py`
 3. Numa sessão nova, peça *"faça login no Flow"*: logue no Google no Edge que abrir e feche a janela.
    Para o Muse, peça *"faça login no Muse"*: entre com a conta Meta no muse.ai e feche a janela.
-4. Voz (opcional): crie uma chave grátis em aistudio.google.com/apikey e salve numa linha em
-   `~/.google-flow-mcp/gemini_api_key`.
+4. Voz e `video_watch` (opcional): crie uma chave grátis em aistudio.google.com/apikey e salve
+   numa linha em `~/.google-flow-mcp/gemini_api_key`.
 
 Variáveis: `GOOGLE_FLOW_MCP_SHOW=1` mostra a janela (depurar), `GOOGLE_FLOW_MCP_OUT` muda a pasta
 de saída.
@@ -50,7 +50,8 @@ de saída.
 | `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC), Flow (motion) ou Gemini (imagem). `dry_run` mostra a escolha e os campos |
 | `muse_login` · `muse_quota` | Login na conta Meta (uma vez) · uso do plano grátis e dos tokens adicionais do Muse |
 | `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; vídeo com roteiro de venda em 10 s (gancho 0–2, problema 2–5, solução 5–8, fecho 8–10) sem fala, música nem texto, também em texto livre ("sem roteiro" desliga); `drive_folder` salva também no Google Drive |
-| `video_beats` · `show_media` | Momentos de impacto + folha de quadros (para conferir e cronometrar) · mostrar mídia no chat |
+| `video_watch` | O Gemini assiste ao vídeo em movimento e ouve o áudio (sua chave da API): pega fantasma em transição, ingrediente duplicado, narração picotada, voz fora de sincronia. Também confere uma voz do `gemini_tts`. Tempos aproximados (~0,5 s) |
+| `video_beats` · `show_media` | Momentos de impacto + folha de quadros com intervalo à escolha (0,1–2 s), para conferir e cronometrar · mostrar mídia no chat |
 
 ## Como funciona
 

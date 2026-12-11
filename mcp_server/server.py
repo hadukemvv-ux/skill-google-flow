@@ -33,10 +33,13 @@ import router  # noqa: E402
 import prompt_refiner as refiner  # noqa: E402
 import post  # noqa: E402
 import tts  # noqa: E402
+import watch  # noqa: E402
 import review  # noqa: E402
 
 INSTRUCTIONS = """Google Flow + Gemini studio driven with the user's own Google login (one
-subscription, two quotas). Workflow: understand what the user wants -> write a precise command
+subscription, two quotas). Workflow: understand what the user wants (for ads and products, first ask in ONE message for
+what you do not know for sure: product name, real ingredients, price, brand text; never guess
+them from a photo unless the user says it is a test) -> write a precise command
 (spec or detailed prompt; vague ones are refused) -> generate -> show the preview -> offer
 review_open so the user can circle and comment -> apply (flow_edit_image, flow_edit_video,
 flow_apply_video_notes).
@@ -559,7 +562,8 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
       "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",   "fps": 30 | 60 (24/25/50),
       "scenes": [ {                                   # in order
         "file": path (mp4 or image),
-        "start": s, "duration": s,                    # trim (images default 3 s)
+        "start": s, "duration": s,                    # duration = OUTPUT seconds (images default 3 s);
+            # with speed the source used is start .. start + duration*speed (plan_only shows it)
         "speed": 1.0,                                 # 0.5 slow-motion .. 2 fast
         "interpolate": false,                         # with speed < 1: invent smooth in-between
             # frames (motion-compensated). The cheap way to make a clip longer: one good 5 s
@@ -767,7 +771,8 @@ async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: 
     """Voice-over with emotion (Gemini TTS, the user's free Gemini API key). Steer the delivery
     with audio tags inside the text, before the words they change: [excited] [whispers]
     [shouting] [scared] [angry] [sad] [sighs] [laughs] [surprised] [slow] [fast] [softly]
-    (200+ exist); `style` = overall direction ("playful Brazilian radio announcer").
+    (200+ exist). [sighs] tends to become a spoken "Ai": use [softly]. `style` = a SHORT
+    direction, 3-5 words ("playful Brazilian radio announcer"): long styles get read aloud.
     Dialogue: speakers={"Ana": "Kore", "Beto": "Puck"} with text 'Ana: ...\nBeto: ...'.
     Each take is transcribed and redone (up to 3x) if the model speaks extra words; the result
     has `words` = [[start_s, word], ...] to time scenes and captions. Returns a WAV: pass it
@@ -781,18 +786,37 @@ async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: 
 
 
 @mcp.tool()
-async def video_beats(file: str, start: float = 0, end: float | None = None) -> list:
+async def video_beats(file: str, start: float = 0, end: float | None = None, every: float = 0.5) -> list:
     """Where things happen in a video clip (free, local): impact moments (something lands, a cut,
     a splash) and still stretches (dead time), from frame-to-frame motion, plus a contact sheet
     with timestamps. Use it before timing captions or cuts, and to check a clip frame by frame
-    for glitches (an object that appears from nowhere, a restart) before delivering it."""
+    for glitches (an object that appears from nowhere, a restart) before delivering it.
+    every: seconds between frames on the sheet (0.1-2; use 0.1-0.2 on a short window to find
+    the exact frame where a layer lands)."""
     try:
         r = await asyncio.to_thread(post.beats, file, start, end)
-        sheet = await asyncio.to_thread(post.contact_sheet, file, start, end, 0.5)
+        sheet = await asyncio.to_thread(post.contact_sheet, file, start, end, max(0.1, min(float(every), 2)))
     except post.PostError as e:
         return _err(str(e))
     r.pop("energy_0.1s", None)
     return [json.dumps(r, ensure_ascii=False, indent=1), Image(data=sheet.read_bytes(), format="jpeg")]
+
+
+@mcp.tool()
+async def video_watch(file: str, question: str = "", fps: float = 4) -> dict:
+    """Have Gemini WATCH a whole video and HEAR its audio (the user's free Gemini API key; the
+    file is uploaded to the Gemini Files API, analysed and deleted). Sees motion between frames
+    (something falling twice, ghost images in a transition, a jump cut) and hears the voice and
+    music (odd pauses, extra words, voice out of sync, music too loud). Returns timeline,
+    speech, problems (t, issue, severity, fix) and an honest verdict; `question` adds a
+    specific check. Also takes a voice take (.wav/.mp3/.m4a) to check delivery and extra words.
+    Use it on every generated clip, every finished video_compose result and each TTS take,
+    together with video_beats (exact frame timings and arrow positions): timestamps here are
+    approximate (~0.5 s; more on audio alone). fps: frames per second it samples (default 4)."""
+    try:
+        return await asyncio.to_thread(watch.watch, file, question, fps)
+    except watch.WatchError as e:
+        return {"error": str(e)}
 
 
 @mcp.tool()
