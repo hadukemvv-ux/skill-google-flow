@@ -32,6 +32,7 @@ RX_MORE = re.compile(r"mais op[cç][oõ]es|more options", re.I)
 RX_SAVE = re.compile(r"^\s*(salvar|save|baixar|download)\s*$", re.I)
 RX_PLAY = re.compile(r"reproduzir v[ií]deo|play video", re.I)
 RX_SETTINGS = re.compile(r"^\s*(configura[cç][oõ]es|settings)\s*$", re.I)
+RX_SETTINGS_ITEM = re.compile(r"^\s*(configura[c\u00e7][o\u00f5]es|settings)\b", re.I)  # menu item, may end in its shortcut
 RX_GENERAL = re.compile(r"^\s*(geral|general)\s*$", re.I)
 # Muse stops on an approval card for connector actions (e.g. writing to Google Drive).
 RX_APPROVAL = re.compile(r"^\s*(sempre permitir|always allow)\s*$", re.I)
@@ -95,14 +96,21 @@ def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str) ->
 
 
 def _parse_quota(txt: str) -> dict:
-    """'Plano gratuito 2% usado Redefine em 18 de dez. ... Tokens adicionais 0% usados Restam 31 bi tokens'"""
+    """'Plano gratuito O limite semanal é redefinido em 18 de dez 2% usado Tokens adicionais Nunca
+    expira 0% usados (restam 31 bi tokens)'. The reset date may come before or after the %."""
     out: dict = {}
-    m = re.search(r"(plano gratuito|free plan)\D{0,40}?(\d+)\s*%\s*(usad|used)", txt, re.I)
-    if m:
-        out["free_plan_used_pct"] = int(m.group(2))
-        r = re.search(r"(redefine|reinicia|renova|resets?)\s*(em|on|at)?\s*([^.\n]{3,30})", txt[m.end():m.end() + 120], re.I)
-        if r:
-            out["free_plan_resets"] = r.group(3).strip()
+    s = re.search(r"plano gratuito|free plan", txt, re.I)
+    if s:
+        # the free-plan block runs until the extra-tokens block (or ~200 chars)
+        e = re.search(r"tokens adicionais|additional tokens|extra tokens", txt[s.end():], re.I)
+        block = txt[s.end():s.end() + (e.start() if e else 200)]
+        m = re.search(r"(\d+)\s*%\s*(usad|used)", block, re.I)
+        if m:
+            out["free_plan_used_pct"] = int(m.group(1))
+            r = re.search(r"(?:redefin\w*|reinicia\w*|renova\w*|resets?)\s*(?:em|on|at)?\s*"
+                          r"(.{3,30}?)\s*(?=\d+\s*%|[.\n]|$)", block, re.I)
+            if r:
+                out["free_plan_resets"] = r.group(1).strip(" .,")
     m = re.search(r"(tokens adicionais|additional tokens|extra tokens)\D{0,40}?(\d+)\s*%\s*(usad|used)", txt, re.I)
     if m:
         out["extra_tokens_used_pct"] = int(m.group(2))
@@ -259,7 +267,12 @@ class Muse(Flow):
         page = self.page
         await self._home()
         await page.get_by_role("button", name=RX_SETTINGS).or_(page.get_by_role("link", name=RX_SETTINGS)).first.click()
-        await page.wait_for_timeout(1500)
+        await page.wait_for_timeout(1200)
+        # that button only opens a small menu (shortcuts, apps, report, Settings): open its Settings item
+        item = page.get_by_role("menuitem", name=RX_SETTINGS_ITEM)
+        if await item.count():
+            await item.first.click()
+            await page.wait_for_timeout(1500)
         gen = page.get_by_role("tab", name=RX_GENERAL).or_(page.get_by_role("button", name=RX_GENERAL))
         if await gen.count():
             await gen.first.click()
