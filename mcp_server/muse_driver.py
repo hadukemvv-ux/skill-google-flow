@@ -55,10 +55,10 @@ UGC_FIELDS = {
     "manter": "o que não pode mudar das referências: logo, embalagem, cor",
     "evitar": "o que não pode aparecer: texto na tela, marca d'água, dedos extras, outra marca",
     "gancho": "roteiro 0-2 s: a imagem que faz parar de rolar (padrão: abre já no problema, em close e em movimento)",
-    "problema": "roteiro: a dor do dia a dia, mostrada sem palavras (padrão: procurar, derrubar, bagunça, gesto de impaciência)",
-    "solucao": "roteiro: o produto resolvendo em uma ação clara e satisfatória (padrão: usa `acao`, com antes e depois no mesmo quadro)",
-    "fecho": "roteiro: o fim que dá vontade de comprar (padrão: resultado arrumado, produto inteiro em foco, gesto de satisfação)",
-    "roteiro": "'livre' desliga o roteiro de venda padrão (o vídeo segue só `acao`)",
+    "problema": "roteiro 2-5 s: a dor do dia a dia, mostrada sem palavras (padrão: 3 s inteiros de procurar, derrubar, bagunça, impaciência)",
+    "solucao": "roteiro 5-8 s: o produto resolvendo (padrão: usa `acao`; entra no lugar da bagunça, câmera parada no mesmo enquadramento)",
+    "fecho": "roteiro 8-10 s: o fim que dá vontade de comprar (padrão: resultado arrumado, produto inteiro em foco, gesto de satisfação)",
+    "roteiro": "'livre' desliga o roteiro de venda padrão (o vídeo segue só `acao`); em texto livre, escreva 'sem roteiro' ou 'roteiro: livre'",
 }
 UGC_REQUIRED = ("produto", "pessoa", "cena", "acao")
 SCRIPT_FIELDS = ("gancho", "problema", "solucao", "fecho")
@@ -66,35 +66,55 @@ MIN_WORDS = 20
 
 # Default sales script for affiliate UGC (Shopee/TikTok) when the request brings none. It is told
 # only through images and ambient sound, so it works with no speech and no text on screen.
+# Tuned on the 2026-12-10 test (video 20261210-234232): the problem lasted ~1 s, the before/after
+# came as a camera move, no sound was perceived and labels came misspelled.
 DEFAULT_SCRIPT = {
     "gancho": ("já começa em movimento, em close, no momento do problema: algo cai, escorrega ou some "
                "na bagunça, ou uma mão entra rápido no quadro. Nada de abertura parada, logo ou "
                "apresentação"),
-    "problema": ("a dor do dia a dia, sem palavras: procurar e não achar, empurrar coisas, derrubar, "
-                 "suspiro ou gesto de impaciência; a bagunça bem visível"),
-    "solucao": ("o produto ({produto}) entra e resolve na hora: {acao}. A mudança tem que ser óbvia "
-                "e satisfatória, com o antes e o depois no mesmo enquadramento"),
+    "problema": ("dura 3 segundos inteiros (não corte antes): a dor do dia a dia bem visível e sem "
+                 "palavras, a mão procura e não acha, empurra coisas, derruba algo, gesto de "
+                 "impaciência; a bagunça ocupa o quadro"),
+    "solucao": ("o produto{produto} entra NO MESMO LUGAR da bagunça e resolve na hora{acao}. Câmera "
+                "parada no mesmo enquadramento do problema: nada de corte, zoom, giro ou mudança de "
+                "ângulo; o antes e o depois acontecem no mesmo quadro, só o que está na prateleira muda"),
     "fecho": ("o resultado arrumado em destaque, o produto inteiro e nítido no centro, um gesto de "
               "satisfação (mão alisa, ajeita ou dá dois toquinhos) e o último quadro parado e limpo, "
               "como se desse vontade de ter um igual"),
 }
-SCRIPT_TIMES = {"gancho": "0-2 s", "problema": "2-4 s", "solucao": "4-8 s", "fecho": "8-10 s"}
+# Muse makes at most 10 s per generation; the problem gets the most time (2026-12-10 request).
+SCRIPT_TIMES = {"gancho": "0-2 s", "problema": "2-5 s", "solucao": "5-8 s", "fecho": "8-10 s"}
 SCRIPT_LABELS = {"gancho": "Gancho", "problema": "Problema", "solucao": "Solução", "fecho": "Fecho"}
+SOUND_RULE = ("Som ambiente claro e audível do começo ao fim, alto o bastante para se ouvir no celular: "
+              "os sons reais do que está sendo mexido (potes batendo, acrílico girando, gaveta ou "
+              "porta abrindo). Sem fala e sem música.")
+SOUND_RULE_SPEECH = "Som ambiente claro e audível por baixo da fala (os sons reais do que está sendo mexido)."
+LABEL_RULE = ("Rótulos, etiquetas e embalagens que aparecerem: em português do Brasil, escritos "
+              "corretamente, sem letras inventadas (é escrita do próprio objeto, não legenda na tela).")
+NO_SPEECH_RULE = ("Sem fala, sem narração e sem texto ou legenda na tela: a história é contada pelas "
+                  "imagens, pelos gestos e pelo som ambiente.")
+RX_SCRIPT_OFF = re.compile(r"\b(sem roteiro|roteiro\s*[:=]?\s*(livre|nenhum|off))\b", re.I)
+RX_HAS_SCRIPT = re.compile(r"\b(gancho|roteiro|hook)\b", re.I)
+RX_HAS_SPEECH = re.compile(r"[\"“”]|\bfala\s*:", re.I)
+_OFF = ("livre", "nenhum", "off", "nao", "não")
 
 
-def _script_lines(spec: dict, kind: str) -> list[str]:
+def _script_lines(spec: dict, kind: str, speech: bool) -> list[str]:
     """Sales script for a video: the spec's own gancho/problema/solucao/fecho, the rest from the
-    default script. spec.roteiro = 'livre' turns it off; images get none (a single moment)."""
-    if kind != "video" or str(spec.get("roteiro", "")).strip().lower() in ("livre", "nenhum", "off", "nao", "não"):
+    default script (spec may be empty: free-text requests). Images get none (a single moment)."""
+    if kind != "video":
         return []
-    produto, acao = str(spec.get("produto", "")).strip(), str(spec.get("acao", "")).strip().rstrip(".")
-    lines = ["Roteiro de venda (contado só por imagem e som ambiente, funciona sem fala e sem texto na tela):"]
+    produto = str(spec.get("produto", "")).strip()
+    acao = str(spec.get("acao", "")).strip().rstrip(".")
+    fill = {"produto": f" ({produto})" if produto else "", "acao": f": {acao}" if acao else ""}
+    lines = ["Roteiro de venda (contado só por imagem e som ambiente, funciona sem fala e sem texto na "
+             "tela; respeite os tempos de cada parte):"]
     for key in SCRIPT_FIELDS:
-        val = str(spec.get(key, "")).strip() or DEFAULT_SCRIPT[key].format(produto=produto, acao=acao)
+        val = str(spec.get(key, "")).strip() or DEFAULT_SCRIPT[key].format(**fill)
         lines.append(f"- {SCRIPT_LABELS[key]} ({SCRIPT_TIMES[key]}): {val}")
-    if not str(spec.get("fala", "")).strip():
-        lines.append("Sem fala, sem narração e sem texto ou legenda na tela: a história é contada pelas "
-                     "imagens, pelos gestos e pelo som ambiente.")
+    lines.append(SOUND_RULE_SPEECH if speech else SOUND_RULE)
+    if not speech:
+        lines.append(NO_SPEECH_RULE)
     return lines
 
 
@@ -121,7 +141,9 @@ def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str,
                 val = "celular na mão, vertical, leve tremido natural"
             if val:
                 lines.append(f"{label}: {val}")
-        lines += _script_lines(spec, kind)
+        if str(spec.get("roteiro", "")).strip().lower() not in _OFF:
+            lines += _script_lines(spec, kind, speech=bool(str(spec.get("fala", "")).strip()))
+        lines.append(LABEL_RULE)
         if kind == "video":
             lines.append("Com som. Só gere o vídeo, sem perguntas, e não publique nem compartilhe nada.")
         else:
@@ -135,6 +157,10 @@ def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str,
             f"ou escreva pelo menos {MIN_WORDS} palavras com produto, pessoa, cena e ação.")
     if aspect not in text:
         text += f"\nFormato {aspect}{' vertical' if aspect == '9:16' else ''}."
+    # free text gets the default sales script too, unless it brings its own or turns it off
+    if not RX_SCRIPT_OFF.search(text) and not RX_HAS_SCRIPT.search(text):
+        text += "\n" + "\n".join(_script_lines({}, kind, speech=bool(RX_HAS_SPEECH.search(text))))
+    text += "\n" + LABEL_RULE
     return text + "\nNão publique nem compartilhe nada."
 
 
@@ -358,7 +384,8 @@ class Muse(Flow):
         if dry_run:
             return {"dry_run": True, "service": "muse", "kind": kind, "request": request,
                     "references": [Path(f).name for f in references or []], "quota_before": before_q,
-                    "note": "conversa nova aberta e referências anexadas; nada foi enviado"}
+                    "note": ("conversa nova aberta e referências anexadas; nada foi enviado" if references
+                             else "conversa nova aberta, sem referências; nada foi enviado")}
         cards = await page.get_by_role("button", name=rx_open).count()
         t0 = time.monotonic()
         await self._send(request)

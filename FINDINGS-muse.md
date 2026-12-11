@@ -57,3 +57,12 @@ Um resultado de ferramenta MCP não vira anexo de arquivo no Claude. O cliente m
 `ImageContent` como imagem; um blob de vídeo (`EmbeddedResource`) é só gravado em disco e chega ao
 agente como caminho. Por isso o servidor devolve um `resource_link` por arquivo e o campo `anexar`,
 e quem anexa é o agente, com a ferramenta de envio do cliente (`SendUserFile`).
+
+## Roteiro de venda: o que o teste de 2026-12-10 mostrou
+
+Vídeo `20261210-234232` (roteiro padrão, sem fala): o problema durou ~1 s, o antes e depois veio
+como movimento de câmera, a análise não percebeu áudio e os rótulos saíram com erros. O pedido
+agora: dá 3 s ao problema (gancho 0–2, problema 2–5, solução 5–8, fecho 8–10; o Muse gera no
+máximo 10 s), exige câmera parada no mesmo enquadramento com o produto entrando no lugar da
+bagunça, pede som ambiente claro e audível (sem fala e sem música) e rótulos em português
+correto. Falta confirmar numa geração real.

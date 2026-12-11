@@ -79,11 +79,15 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
    recusado.
 3. **Foto do produto vai em `references`** e o que não pode mudar em `spec.manter`. Sem foto,
    `manter` vai como "Manter do começo ao fim" (não fala de referências que não existem).
-4. **Roteiro de venda (vídeo):** `gancho` (0–2 s, a imagem que faz parar de rolar),
-   `problema` (a dor do dia a dia), `solucao` (o produto resolvendo) e `fecho` (o fim que dá
-   vontade de comprar). O que faltar vem do roteiro padrão de afiliado Shopee/TikTok, contado só
-   por imagem, gesto e som ambiente: funciona sem fala e sem texto na tela. Sem `fala`, o pedido
-   proíbe narração e legenda. `roteiro: "livre"` desliga (o vídeo segue só `acao`).
+4. **Roteiro de venda (vídeo, com spec ou texto livre):** o Muse gera no máximo 10 s.
+   `gancho` (0–2 s, a imagem que faz parar de rolar), `problema` (2–5 s, a dor bem visível,
+   3 s inteiros), `solucao` (5–8 s, o produto entra no lugar da bagunça com a câmera parada no
+   mesmo enquadramento: nada de zoom ou giro fazendo o antes e depois) e `fecho` (8–10 s, o fim
+   que dá vontade de comprar). O que faltar vem do roteiro padrão de afiliado Shopee/TikTok,
+   contado só por imagem, gesto e som ambiente claro e audível (potes, acrílico, gaveta), sem
+   fala, sem música e sem texto na tela. Rótulos dos objetos saem pedidos em português correto.
+   Desligar: `roteiro: "livre"` no spec, ou "sem roteiro" no texto livre; texto livre que já
+   fala em gancho/roteiro fica com o roteiro dele.
 5. **Cota:** `muse_quota`. 1 vídeo de 10 s gasta 2–3% do plano grátis semanal (~35–50 por
    semana). Confirme com o usuário antes de gerar; `dry_run` abre a conversa e anexa sem enviar.
 6. **Cada geração abre uma conversa paralela nova** (não mistura com a conversa principal).
@@ -92,10 +96,12 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
 8. **Mudar só um pedaço:** o Muse não tem seleção. Edite a imagem com `flow_edit_image`
    (círculos + texto) e passe o resultado ao Muse como referência.
 9. O Muse recusa criança gerada e pessoas reais. Nunca peça nada disso.
-10. **Entregar o arquivo:** o resultado traz `anexar.arquivos`. Envie-os ao usuário na hora
-    com a ferramenta de envio de arquivos do cliente (no Claude: `SendUserFile`,
-    `display: "render"`). O MCP sozinho não consegue anexar vídeo: o cliente só mostra imagens
-    vindas do MCP e guarda o resto em disco.
+10. **Entregar o arquivo (obrigatório):** o MCP **não consegue** anexar vídeo na conversa
+    sozinho. O cliente só mostra como imagem o que vem do MCP como imagem; um vídeo vira
+    caminho em disco. Por isso o resultado traz `anexar.arquivos` (e um `resource_link` por
+    arquivo): logo depois de gerar, envie cada um ao usuário com a ferramenta de envio de
+    arquivos do cliente (no Claude: `SendUserFile`, `display: "render"`). Sem esse passo o
+    usuário não vê o vídeo.
 
 ## Receita: produto montando em camadas (comercial curto)
 

@@ -656,10 +656,13 @@ async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect
 
     spec fields (Portuguese; * = required): produto*, pessoa*, cena*, acao*, fala (exact words in
       quotes, pt-BR, ~25 words max), tom, camera, som, manter, evitar. Or a free prompt of 20+ words.
-    Sales script (videos with spec): gancho (0-2 s, the image that stops the scroll), problema,
-      solucao, fecho (the ending that makes people want to buy). Missing ones come from a default
-      affiliate (Shopee/TikTok) script told only with images and ambient sound, so it works with
-      no speech and no text on screen; spec.roteiro="livre" turns it off.
+    Sales script (every video, spec or free text; Muse makes at most 10 s): gancho (0-2 s, the
+      image that stops the scroll), problema (2-5 s), solucao (5-8 s, the product takes the mess's
+      place, camera still, same framing), fecho (8-10 s, the ending that makes people want to
+      buy). Missing ones come from a default affiliate (Shopee/TikTok) script told only with
+      images and clear ambient sound, so it works with no speech, no music and no text on screen.
+      Off: spec.roteiro="livre", or "sem roteiro" in a free prompt (a free prompt that already
+      mentions gancho/roteiro keeps its own). Labels on objects are asked in correct pt-BR.
     references: the product photo(s); describe in spec.manter what must stay identical.
     drive_folder: also ask Muse to save the video in the user's Google Drive (needs the Google
       Drive connector ON inside Muse; the first time Muse asks for approval on muse.ai, and
@@ -705,8 +708,7 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
     produto, pessoa, cena, acao...; Flow/Gemini: the English spec of refine_prompt). Call with
     dry_run=True first: it returns the choice, the reason and the fields that tool needs.
     fallback: if Muse refuses or its plan is out, the video goes to the Gemini allowance.
-    Muse videos with spec get the sales script (gancho, problema, solucao, fecho; see
-    muse_generate_video). Video spends quota: confirm with the user before a real call.
+    Muse videos get the sales script (gancho, problema, solucao, fecho; see muse_generate_video). Video spends quota: confirm with the user before a real call.
     Afterwards send every path in `anexar` to the user with your client's file-sending tool."""
     try:
         choice = router.route(pedido, ferramenta)
