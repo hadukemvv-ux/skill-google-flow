@@ -54,14 +54,55 @@ UGC_FIELDS = {
     "som": "som ambiente, sem música, ou música baixa",
     "manter": "o que não pode mudar das referências: logo, embalagem, cor",
     "evitar": "o que não pode aparecer: texto na tela, marca d'água, dedos extras, outra marca",
+    "gancho": "roteiro 0-2 s: a imagem que faz parar de rolar (padrão: abre já no problema, em close e em movimento)",
+    "problema": "roteiro: a dor do dia a dia, mostrada sem palavras (padrão: procurar, derrubar, bagunça, gesto de impaciência)",
+    "solucao": "roteiro: o produto resolvendo em uma ação clara e satisfatória (padrão: usa `acao`, com antes e depois no mesmo quadro)",
+    "fecho": "roteiro: o fim que dá vontade de comprar (padrão: resultado arrumado, produto inteiro em foco, gesto de satisfação)",
+    "roteiro": "'livre' desliga o roteiro de venda padrão (o vídeo segue só `acao`)",
 }
 UGC_REQUIRED = ("produto", "pessoa", "cena", "acao")
+SCRIPT_FIELDS = ("gancho", "problema", "solucao", "fecho")
 MIN_WORDS = 20
 
+# Default sales script for affiliate UGC (Shopee/TikTok) when the request brings none. It is told
+# only through images and ambient sound, so it works with no speech and no text on screen.
+DEFAULT_SCRIPT = {
+    "gancho": ("já começa em movimento, em close, no momento do problema: algo cai, escorrega ou some "
+               "na bagunça, ou uma mão entra rápido no quadro. Nada de abertura parada, logo ou "
+               "apresentação"),
+    "problema": ("a dor do dia a dia, sem palavras: procurar e não achar, empurrar coisas, derrubar, "
+                 "suspiro ou gesto de impaciência; a bagunça bem visível"),
+    "solucao": ("o produto ({produto}) entra e resolve na hora: {acao}. A mudança tem que ser óbvia "
+                "e satisfatória, com o antes e o depois no mesmo enquadramento"),
+    "fecho": ("o resultado arrumado em destaque, o produto inteiro e nítido no centro, um gesto de "
+              "satisfação (mão alisa, ajeita ou dá dois toquinhos) e o último quadro parado e limpo, "
+              "como se desse vontade de ter um igual"),
+}
+SCRIPT_TIMES = {"gancho": "0-2 s", "problema": "2-4 s", "solucao": "4-8 s", "fecho": "8-10 s"}
+SCRIPT_LABELS = {"gancho": "Gancho", "problema": "Problema", "solucao": "Solução", "fecho": "Fecho"}
 
-def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str) -> str:
-    """Muse is talked to in Portuguese, like a person would. With spec, assemble the request;
-    with free text, refuse it if it is too vague to judge the result."""
+
+def _script_lines(spec: dict, kind: str) -> list[str]:
+    """Sales script for a video: the spec's own gancho/problema/solucao/fecho, the rest from the
+    default script. spec.roteiro = 'livre' turns it off; images get none (a single moment)."""
+    if kind != "video" or str(spec.get("roteiro", "")).strip().lower() in ("livre", "nenhum", "off", "nao", "não"):
+        return []
+    produto, acao = str(spec.get("produto", "")).strip(), str(spec.get("acao", "")).strip().rstrip(".")
+    lines = ["Roteiro de venda (contado só por imagem e som ambiente, funciona sem fala e sem texto na tela):"]
+    for key in SCRIPT_FIELDS:
+        val = str(spec.get(key, "")).strip() or DEFAULT_SCRIPT[key].format(produto=produto, acao=acao)
+        lines.append(f"- {SCRIPT_LABELS[key]} ({SCRIPT_TIMES[key]}): {val}")
+    if not str(spec.get("fala", "")).strip():
+        lines.append("Sem fala, sem narração e sem texto ou legenda na tela: a história é contada pelas "
+                     "imagens, pelos gestos e pelo som ambiente.")
+    return lines
+
+
+def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str,
+               has_references: bool = False) -> str:
+    """Muse is talked to in Portuguese, like a person would. With spec, assemble the request
+    (videos get the sales script); with free text, refuse it if it is too vague to judge the
+    result. Without references, `manter` is not phrased as "same as the references"."""
     kind_pt = "vídeo" if kind == "video" else "imagem"
     if spec:
         missing = [f for f in UGC_REQUIRED if not str(spec.get(f, "")).strip()]
@@ -70,15 +111,17 @@ def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str) ->
                 f"{f} ({UGC_FIELDS[f]})" for f in missing))
         lines = [f"Crie 1 {kind_pt} {'vertical ' if aspect == '9:16' else ''}{aspect}, estilo UGC realista "
                  f"(parece gravado no celular por uma pessoa comum, não comercial)."]
+        keep_label = "Manter igual às referências" if has_references else "Manter do começo ao fim"
         for key, label in (("produto", "Produto"), ("pessoa", "Pessoa"), ("cena", "Cena"), ("acao", "Ação"),
                            ("fala", "Fala (palavras exatas, português do Brasil)"), ("tom", "Tom"),
-                           ("camera", "Câmera"), ("som", "Som"), ("manter", "Manter igual às referências"),
+                           ("camera", "Câmera"), ("som", "Som"), ("manter", keep_label),
                            ("evitar", "Evitar")):
             val = str(spec.get(key, "")).strip()
             if key == "camera" and not val:
                 val = "celular na mão, vertical, leve tremido natural"
             if val:
                 lines.append(f"{label}: {val}")
+        lines += _script_lines(spec, kind)
         if kind == "video":
             lines.append("Com som. Só gere o vídeo, sem perguntas, e não publique nem compartilhe nada.")
         else:

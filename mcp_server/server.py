@@ -16,6 +16,8 @@ import json
 import sys
 from pathlib import Path
 
+from mcp.types import ResourceLink
+
 try:  # mcp >= 2
     from mcp.server.mcpserver import MCPServer
     from mcp.server.mcpserver.utilities.types import Image
@@ -54,7 +56,9 @@ Muse (muse.ai, Meta's agent, same Edge profile, Meta login once with muse_login)
 affiliates (a person with the product, "phone video"), spends the user's free Muse plan, not
 Google. muse_generate_video / muse_generate_image; muse_quota.
 One door for bots: criar_midia reads the request and picks Muse (UGC), Flow (ad motion) or
-Gemini (brand image); a tool named in the request wins."""
+Gemini (brand image); a tool named in the request wins.
+Delivery: results list the saved files in `anexar`; send them to the user with the client's
+file-sending tool (e.g. SendUserFile) right away. An MCP result cannot attach a video itself."""
 
 mcp = MCPServer("google-flow", instructions=INSTRUCTIONS)
 _lock = asyncio.Lock()  # one browser per server process; a file lock covers other sessions
@@ -79,12 +83,36 @@ def _done(r, final: str) -> list:
     return _with_previews(r)
 
 
+_MIME = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".png": "image/png",
+         ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".wav": "audio/wav",
+         ".mp3": "audio/mpeg"}
+ATTACH_HOWTO = ("Envie estes arquivos ao usuário agora, com a ferramenta de envio de arquivos do seu "
+                "cliente (no Claude Code e no app Claude: SendUserFile, display='render'). Um MCP não "
+                "consegue anexar vídeo na conversa: o cliente só exibe imagens vindas do MCP, e um "
+                "vídeo chega como link ou caminho em disco.")
+
+
+def _file_link(f: str) -> ResourceLink:
+    """A resource_link to the saved file: the MCP way to hand the file itself to the client."""
+    path = Path(f)
+    return ResourceLink(type="resource_link", name=path.name, uri=path.resolve().as_uri(),
+                        mime_type=_MIME.get(path.suffix.lower(), "application/octet-stream"),
+                        size=path.stat().st_size)
+
+
 def _with_previews(result: dict) -> list:
-    """Return the JSON result plus a preview image of every file, so it shows in the chat."""
-    out: list = [json.dumps(result, ensure_ascii=False, indent=1)]
+    """Return the JSON result, a link to every saved file and a preview image of each, so it
+    shows in the chat. `anexar` tells the agent to send the files with the client's own tool,
+    because an MCP result cannot become a file attachment (see ATTACH_HOWTO)."""
     files = list(result.get("files", []))
     for r in result.get("results", []):
         files += r.get("files", [])
+    saved = [f for f in files if Path(f).is_file()]
+    links = [_file_link(f) for f in saved]
+    if saved:
+        result["anexar"] = {"arquivos": [str(Path(f).resolve()) for f in saved], "como": ATTACH_HOWTO}
+    out: list = [json.dumps(result, ensure_ascii=False, indent=1)]
+    out += links
     for f in files[:8]:
         data = review.preview(f)
         if data:
@@ -593,9 +621,10 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     return _with_previews(r)
 
 
-def _ugc(prompt: str, spec: dict | None, kind: str, aspect: str) -> tuple[str | None, list | None]:
+def _ugc(prompt: str, spec: dict | None, kind: str, aspect: str,
+         references: list[str] | None = None) -> tuple[str | None, list | None]:
     try:
-        return ugc_prompt(prompt, spec, kind, aspect), None
+        return ugc_prompt(prompt, spec, kind, aspect, has_references=bool(references)), None
     except FlowError as e:
         return None, _err(str(e))
 
@@ -627,13 +656,19 @@ async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect
 
     spec fields (Portuguese; * = required): produto*, pessoa*, cena*, acao*, fala (exact words in
       quotes, pt-BR, ~25 words max), tom, camera, som, manter, evitar. Or a free prompt of 20+ words.
+    Sales script (videos with spec): gancho (0-2 s, the image that stops the scroll), problema,
+      solucao, fecho (the ending that makes people want to buy). Missing ones come from a default
+      affiliate (Shopee/TikTok) script told only with images and ambient sound, so it works with
+      no speech and no text on screen; spec.roteiro="livre" turns it off.
     references: the product photo(s); describe in spec.manter what must stay identical.
     drive_folder: also ask Muse to save the video in the user's Google Drive (needs the Google
       Drive connector ON inside Muse; the first time Muse asks for approval on muse.ai, and
       "Sempre permitir" frees the next ones).
     Muse refuses some requests (children, real people). Confirm with the user before spending;
-    dry_run opens the conversation and attaches the references without sending."""
-    final, err = _ugc(prompt, spec, "video", aspect)
+    dry_run opens the conversation and attaches the references without sending.
+    The result lists the saved files in `anexar`: send them to the user with your client's
+    file-sending tool (an MCP result cannot attach a video to the chat)."""
+    final, err = _ugc(prompt, spec, "video", aspect, references)
     if err:
         return err
     r = await _run(Muse, "generate_video", final, references=references, drive_folder=drive_folder,
@@ -648,7 +683,7 @@ async def muse_generate_image(prompt: str = "", spec: dict | None = None, aspect
     """One realistic UGC-style image made by Muse, same rules and spec fields as
     muse_generate_video. Muse has no area selection: to change only part of an image, edit it
     with flow_edit_image (circles + text) and pass the result to Muse as a reference."""
-    final, err = _ugc(prompt, spec, "image", aspect)
+    final, err = _ugc(prompt, spec, "image", aspect, references)
     if err:
         return err
     r = await _run(Muse, "generate_image", final, references=references, drive_folder=drive_folder,
@@ -670,7 +705,9 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
     produto, pessoa, cena, acao...; Flow/Gemini: the English spec of refine_prompt). Call with
     dry_run=True first: it returns the choice, the reason and the fields that tool needs.
     fallback: if Muse refuses or its plan is out, the video goes to the Gemini allowance.
-    Video spends quota: confirm with the user before a real call."""
+    Muse videos with spec get the sales script (gancho, problema, solucao, fecho; see
+    muse_generate_video). Video spends quota: confirm with the user before a real call.
+    Afterwards send every path in `anexar` to the user with your client's file-sending tool."""
     try:
         choice = router.route(pedido, ferramenta)
     except ValueError as e:
@@ -681,7 +718,7 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
                 else {"fields": refiner.fields(kind), "required": list(refiner.required(kind))})
         return [json.dumps({**choice, "needs": need}, ensure_ascii=False, indent=1)]
     if tool == "muse":
-        final, err = _ugc(prompt, spec, kind, formato)
+        final, err = _ugc(prompt, spec, kind, formato, references)
         if err:
             return err
         r = await _run(Muse, "generate_video" if kind == "video" else "generate_image", final,

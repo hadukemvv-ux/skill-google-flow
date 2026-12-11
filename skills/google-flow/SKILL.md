@@ -77,15 +77,25 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
    `cena`, `acao` (obrigatórios), `fala` (palavras exatas entre aspas, até ~25), `tom`,
    `camera` (padrão: celular na mão, vertical), `som`, `manter`, `evitar`. Pedido curto é
    recusado.
-3. **Foto do produto vai em `references`** e o que não pode mudar em `spec.manter`.
-4. **Cota:** `muse_quota`. 1 vídeo de 10 s gasta ~2% do plano grátis semanal (~50 por
+3. **Foto do produto vai em `references`** e o que não pode mudar em `spec.manter`. Sem foto,
+   `manter` vai como "Manter do começo ao fim" (não fala de referências que não existem).
+4. **Roteiro de venda (vídeo):** `gancho` (0–2 s, a imagem que faz parar de rolar),
+   `problema` (a dor do dia a dia), `solucao` (o produto resolvendo) e `fecho` (o fim que dá
+   vontade de comprar). O que faltar vem do roteiro padrão de afiliado Shopee/TikTok, contado só
+   por imagem, gesto e som ambiente: funciona sem fala e sem texto na tela. Sem `fala`, o pedido
+   proíbe narração e legenda. `roteiro: "livre"` desliga (o vídeo segue só `acao`).
+5. **Cota:** `muse_quota`. 1 vídeo de 10 s gasta 2–3% do plano grátis semanal (~35–50 por
    semana). Confirme com o usuário antes de gerar; `dry_run` abre a conversa e anexa sem enviar.
-5. **Cada geração abre uma conversa paralela nova** (não mistura com a conversa principal).
-6. **Para levar o vídeo ao Drive** use `drive_folder` (precisa do conector Google Drive ligado
+6. **Cada geração abre uma conversa paralela nova** (não mistura com a conversa principal).
+7. **Para levar o vídeo ao Drive** use `drive_folder` (precisa do conector Google Drive ligado
    dentro do Muse; na primeira vez o Muse pede aprovação no muse.ai).
-7. **Mudar só um pedaço:** o Muse não tem seleção. Edite a imagem com `flow_edit_image`
+8. **Mudar só um pedaço:** o Muse não tem seleção. Edite a imagem com `flow_edit_image`
    (círculos + texto) e passe o resultado ao Muse como referência.
-8. O Muse recusa criança gerada e pessoas reais. Nunca peça nada disso.
+9. O Muse recusa criança gerada e pessoas reais. Nunca peça nada disso.
+10. **Entregar o arquivo:** o resultado traz `anexar.arquivos`. Envie-os ao usuário na hora
+    com a ferramenta de envio de arquivos do cliente (no Claude: `SendUserFile`,
+    `display: "render"`). O MCP sozinho não consegue anexar vídeo: o cliente só mostra imagens
+    vindas do MCP e guarda o resto em disco.
 
 ## Receita: produto montando em camadas (comercial curto)
 

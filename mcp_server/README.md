@@ -49,7 +49,7 @@ de saída.
 | `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta interpolada, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, −14 LUFS |
 | `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC), Flow (motion) ou Gemini (imagem). `dry_run` mostra a escolha e os campos |
 | `muse_login` · `muse_quota` | Login na conta Meta (uma vez) · uso do plano grátis e dos tokens adicionais do Muse |
-| `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; `drive_folder` salva também no Google Drive |
+| `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; vídeo com roteiro de venda (gancho, problema, solução, fecho) sem fala nem texto; `drive_folder` salva também no Google Drive |
 | `video_beats` · `show_media` | Momentos de impacto + folha de quadros (para conferir e cronometrar) · mostrar mídia no chat |
 
 ## Como funciona
@@ -58,6 +58,9 @@ de saída.
 - Cada geração passa pelo reCAPTCHA da própria página do Flow; nada aqui o contorna.
 - No Muse, o MCP escreve o pedido na conversa como uma pessoa e baixa pelo botão Salvar. Ele
   nunca responde sozinho a um cartão de aprovação do Muse.
+- Todo resultado com arquivo traz `anexar` (caminhos) e um `resource_link` por arquivo. O MCP
+  não consegue pôr um vídeo como anexo na conversa: o agente envia os arquivos com a ferramenta
+  do próprio cliente (no Claude, `SendUserFile`).
 - Várias sessões do Claude esperam a vez para usar o perfil (trava entre processos).
 - Vídeo editado ou prolongado continua com o mesmo `item_id` (versão nova no histórico).
 - A página de revisão roda só em `127.0.0.1`, com endereço aleatório.

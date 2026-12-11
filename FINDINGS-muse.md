@@ -11,7 +11,7 @@ oficial: são telas e chamadas internas que a Meta pode mudar a qualquer momento
 | Como se gera | Pedindo ao agente numa conversa. Não há botão de modelo, duração ou formato |
 | Vídeo | 8 a 10 s, com som, 9:16 quando pedido; ~2 min do envio ao pronto |
 | Cota | Configurações → Geral → Utilização: "Plano gratuito X% usado, redefine em …" e "Tokens adicionais X% usados (restam N tokens)" |
-| Gasto medido | 1 vídeo UGC de 10 s = ~2% do plano grátis semanal (~50 vídeos/semana). O grátis é gasto antes dos tokens adicionais |
+| Gasto medido | 1 vídeo UGC de 10 s = 2–3% do plano grátis semanal (~35–50 vídeos/semana; 2026-12-10: 7% → 10% num vídeo de 51 s de geração). O grátis é gasto antes dos tokens adicionais |
 | Verificação anti-robô | Nenhuma vista ao navegar nem ao gerar (sem reCAPTCHA) |
 | Recusas | O agente recusa alguns pedidos (ex.: criança gerada, pessoas reais) |
 | Edição de um pedaço | Não existe máscara, pincel nem seleção: tudo é pedido por texto e ele refaz a mídia inteira |
@@ -50,3 +50,10 @@ mp4 público, por isso o módulo baixa pelo botão `Salvar`, como uma pessoa.
 
 Depois de ligar um conector, o agente pode sugerir tarefas sozinho (vimos uma tarefa aberta sem pedido,
 que só preparou opções). Vale olhar a aba Atividade de vez em quando.
+
+## Entrega do arquivo na conversa (2026-12-10)
+
+Um resultado de ferramenta MCP não vira anexo de arquivo no Claude. O cliente mostra
+`ImageContent` como imagem; um blob de vídeo (`EmbeddedResource`) é só gravado em disco e chega ao
+agente como caminho. Por isso o servidor devolve um `resource_link` por arquivo e o campo `anexar`,
+e quem anexa é o agente, com a ferramenta de envio do cliente (`SendUserFile`).
