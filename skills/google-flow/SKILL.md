@@ -14,8 +14,12 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
 
 ## Regras
 
-1. **Entenda o pedido** e pergunte o que faltar: formato (16:9 ou 9:16), estilo, o que não
-   pode mudar. Não invente detalhes importantes (nome do produto, ingredientes, preço).
+1. **Pergunte antes de chutar.** Comercial, produto e tudo que depende de informação exata:
+   antes de gerar qualquer coisa, pergunte numa mensagem só o que você não sabe com certeza:
+   nome do produto, ingredientes ou componentes de verdade (o que é cada coisa que aparece na
+   foto), preço ou oferta, texto da marca, formato (16:9 ou 9:16) e o que não pode mudar.
+   Nunca deduza ingrediente pela foto: no hambúrguer, "queijo" era cream cheese e "batata
+   palha" era farofa de bacon. Só use nomes genéricos se o usuário disser que é teste.
 2. **Foto do usuário = referência.** Passe o caminho em `references` e diga em `spec.keep` o
    que fica idêntico (logo, bandeira, embalagem, cores). Anexo do chat: use o caminho de origem
    ("Image: source: ..."). Nunca gere "parecido" sem a foto.

@@ -33,7 +33,9 @@ import watch  # noqa: E402
 import review  # noqa: E402
 
 INSTRUCTIONS = """Google Flow + Gemini studio driven with the user's own Google login (one
-subscription, two quotas). Workflow: understand what the user wants -> write a precise command
+subscription, two quotas). Workflow: understand what the user wants (for ads and products, first ask in ONE message for
+what you do not know for sure: product name, real ingredients, price, brand text; never guess
+them from a photo unless the user says it is a test) -> write a precise command
 (spec or detailed prompt; vague ones are refused) -> generate -> show the preview -> offer
 review_open so the user can circle and comment -> apply (flow_edit_image, flow_edit_video,
 flow_apply_video_notes).
