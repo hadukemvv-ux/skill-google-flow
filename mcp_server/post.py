@@ -57,11 +57,70 @@ class PostError(Exception):
 
 
 # ---------------------------------------------------------------- helpers
+# Video is ALWAYS encoded on the NVIDIA GPU (NVENC). There is no CPU (libx264) fallback on
+# purpose: a CPU encode with interpolation froze the user's laptop. If NVENC fails, stop.
+THREADS = 4  # cap every ffmpeg on 4 threads (decode, filters and encode)
+VENC = ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0",
+        "-profile:v", "high", "-pix_fmt", "yuv420p"]
+_NVENC_OK: bool | None = None
+
+
+def _threads(args: list[str]) -> list[str]:
+    """-threads 4 before every input and before the output, plus the filter thread caps."""
+    out = ["-filter_threads", str(THREADS), "-filter_complex_threads", str(THREADS)]
+    for a in args[:-1]:
+        if a == "-i":
+            out += ["-threads", str(THREADS)]
+        out.append(a)
+    return out + ["-threads", str(THREADS), args[-1]]
+
+
 def _ff(args: list[str], cwd: Path | None = None):
-    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args],
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *_threads(args)],
                        cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode:
-        raise PostError("ffmpeg: " + p.stderr.strip()[-1500:])
+        err = p.stderr.strip()[-1500:]
+        if "h264_nvenc" in args and any(k in err.lower() for k in ("nvenc", "cuda", "openencodesession",
+                                                                    "no capable devices", "nvcuda")):
+            raise PostError("O encode na GPU (h264_nvenc) falhou e eu NÃO caí para a CPU. Confira o "
+                            "driver da NVIDIA e se outro programa ocupa o encoder da RTX. ffmpeg: " + err)
+        raise PostError("ffmpeg: " + err)
+
+
+def _check_nvenc():
+    """Fail before any work if the GPU encoder is not usable (once per process)."""
+    global _NVENC_OK
+    if _NVENC_OK:
+        return
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
+                        "color=c=black:s=256x256:r=30:d=0.2", *VENC, "-threads", str(THREADS), "-f", "null", "-"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        raise PostError("A GPU NVIDIA (h264_nvenc) não está disponível, então não montei nada: a montagem "
+                        "não roda na CPU. Confira o driver e se a RTX está ligada (modo de economia de "
+                        "energia pode desligá-la). ffmpeg: " + p.stderr.strip()[-600:])
+    _NVENC_OK = True
+
+
+# interpolation (minterpolate) only exists on the CPU: seconds of render per output second
+# with 4 threads at 1080x1920 60 fps, measured on the user's laptop (see ROADMAP)
+INTERP_S_PER_S = {60: 35, 50: 30, 30: 18, 25: 15, 24: 14}  # 60 fps: 2 s took ~67 s (11/12)
+
+
+def interpolation_notice(spec: dict) -> dict | None:
+    """When a scene asks for interpolate: true, how long it will take (it is CPU only)."""
+    secs = 0.0
+    for sc in spec.get("scenes") or []:
+        if sc.get("interpolate") and not _is_image(sc["file"]):
+            secs += _scene_duration(sc)
+    if not secs:
+        return None
+    fps = int(spec.get("fps", 60))
+    est = secs * INTERP_S_PER_S.get(fps, fps)
+    return {"interpolated_s": round(secs, 1), "estimate_min": round(est / 60, 1),
+            "message": (f"A interpolação (minterpolate) roda SÓ na CPU: a GPU não faz essa parte. São "
+                        f"{secs:.1f} s de vídeo interpolado, cerca de {max(1, round(est / 60))} min (usa ~1 núcleo) "
+                        f"(o encode continua na GPU). Avise o usuário e só siga com interpolate_ok: true.")}
 
 
 def probe(path: str | Path) -> dict:
@@ -194,12 +253,9 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
             mv = f",scale=w='trunc({W}*(1+{a}/{N})/2)*2':h=-2:eval=frame,crop={W}:{H}"
         elif motion != "none":
             raise PostError(f"Cena {i + 1}: em vídeo use motion none, zoom_in ou zoom_out.")
-        # interpolate: motion-compensated in-between frames, so slow motion stays smooth and sharp
-        # by default it is on whenever the source rate does not divide the output rate evenly
-        # (24 fps clip in a 60 fps video) or the clip is slowed down; "interpolate": false turns it off
-        src_fps = (info.get("fps") or 0) / speed
-        uneven = src_fps > 0 and abs(FPS / src_fps - round(FPS / src_fps)) > 0.01
-        interp = sc.get("interpolate", uneven or speed < 1)
+        # default: plain fps filter (repeats frames, cheap). interpolate: true = motion-compensated
+        # in-between frames, CPU only and slow: only when the user asks for it (see interpolation_notice)
+        interp = bool(sc.get("interpolate", False))
         rate = (f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
                 if interp else f"fps={FPS}")
         chains.append(f"[f]setpts=(PTS-STARTPTS)/{speed}{mv},{rate}{gr},tpad=stop_mode=clone:stop_duration=1,trim=duration={D:.3f},setpts=PTS-STARTPTS,"
@@ -213,7 +269,7 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
         args += ["-f", "lavfi", "-t", f"{D:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
         audio_label = f"{n_in}:a"
     args += ["-filter_complex", ";".join(chains), "-map", "[v]", "-map", audio_label,
-             "-t", f"{D:.3f}", "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+             "-t", f"{D:.3f}", "-r", str(FPS), *VENC,
              "-c:a", "aac", "-b:a", "192k", str(out)]
     _ff(args)
     return out
@@ -286,7 +342,11 @@ def plan(spec: dict) -> dict:
         if i < len(scenes) - 1:
             t += d - _transition_s(sc, d, durs[i + 1]) - 1.0 / FPS
     total = t + durs[-1] if len(scenes) > 1 else durs[0]
-    return {"timeline": tl, "duration": round(total, 2)}
+    out = {"timeline": tl, "duration": round(total, 2)}
+    notice = interpolation_notice(spec)
+    if notice:
+        out["interpolacao"] = notice
+    return out
 
 
 def _transition_s(sc: dict, d_a: float, d_b: float) -> float:
@@ -321,7 +381,7 @@ def _join(scenes: list[dict], files: list[Path], durs: list[float], work: Path) 
         acc += durs[i] - d - 1.0 / FPS
     n = len(files) - 1
     args += ["-filter_complex", ";".join(vg + ag), "-map", f"[v{n}]", "-map", f"[a{n}]",
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-c:a", "aac", "-b:a", "192k", str(out)]
+             *VENC, "-c:a", "aac", "-b:a", "192k", str(out)]
     _ff(args)
     return out, cuts
 
@@ -337,9 +397,10 @@ def beats(file: str, start: float = 0.0, end: float | None = None) -> dict:
     info = probe(src)
     end = min(end or info["duration"], info["duration"])
     w, h = 64, 112
-    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{start:.3f}", "-t",
-                        f"{end - start:.3f}", "-i", str(src), "-vf", f"fps=20,scale={w}:{h},format=gray",
-                        "-f", "rawvideo", "-"], capture_output=True)
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-filter_threads", str(THREADS),
+                        "-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-threads", str(THREADS),
+                        "-i", str(src), "-vf", f"fps=20,scale={w}:{h},format=gray",
+                        "-threads", str(THREADS), "-f", "rawvideo", "-"], capture_output=True)
     if p.returncode:
         raise PostError("ffmpeg: " + p.stderr.decode(errors="ignore")[-500:])
     raw, n = p.stdout, w * h
@@ -393,6 +454,11 @@ def contact_sheet(file: str, start: float = 0.0, end: float | None = None, every
 def compose(spec: dict) -> dict:
     t0 = time.time()
     _set_fps(spec)
+    notice = interpolation_notice(spec)
+    if notice and not spec.get("interpolate_ok"):
+        # never start a CPU-heavy interpolation without the user knowing what it costs
+        return {"files": [], "precisa_confirmar": True, "interpolacao": notice}
+    _check_nvenc()
     aspect = spec.get("aspect", "9:16")
     if aspect not in SIZES:
         raise PostError(f"aspect inválido '{aspect}'. Opções: {', '.join(SIZES)}.")
@@ -518,14 +584,17 @@ def compose(spec: dict) -> dict:
             mixes.append(f"{''.join(parts)}amix=inputs={len(parts)}:normalize=0:duration=first,"
                          f"loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
         else:
-            mixes.append("[ca]loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
+            # clip_volume 0 and nothing else = pure silence: loudnorm turns it into NaN and the
+            # AAC encoder fails, so silence stays silence
+            silent = float(spec.get("clip_volume", 1)) == 0
+            mixes.append("[ca]anull[aout]" if silent else "[ca]loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
         graph += mixes
 
         OUT.mkdir(parents=True, exist_ok=True)
         name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in spec.get("name", "montagem"))[:40]
         final = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}_{aspect.replace(':', 'x')}.mp4"
         args += ["-filter_complex", ";".join(graph), "-map", vlabel, "-map", "[aout]", "-t", f"{L:.3f}",
-                 "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
+                 *VENC,
                  "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final)]
         _ff(args, cwd=work)
         return {"files": [str(final)], "duration": round(L, 2), "size": f"{W}x{H}",

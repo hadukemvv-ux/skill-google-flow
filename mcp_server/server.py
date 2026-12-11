@@ -676,16 +676,18 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     Downloads/google-flow, normalised to -14 LUFS (social media standard).
 
     spec = {
-      "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",   "fps": 60 (default) | 24/25/30/50,
+      "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",   "fps": 60 (default) | 24/25/30/50,   # video is encoded on the NVIDIA GPU
+            # (h264_nvenc p7 hq) only, ffmpeg capped at 4 threads; if NVENC fails it stops, no CPU
       "scenes": [ {                                   # in order
         "file": path (mp4 or image),
         "start": s, "duration": s,                    # duration = OUTPUT seconds (images default 3 s);
             # with speed the source used is start .. start + duration*speed (plan_only shows it)
         "speed": 1.0,                                 # 0.5 slow-motion .. 2 fast
-        "interpolate": auto,                          # invents smooth in-between frames
-            # (motion-compensated). Automatic: on when the clip is slowed down or its rate does
-            # not fit the output (24 fps Flow clip in 60 fps), so nothing judders. Speed 0.5 turns
-            # one good 5 s assembly into 10 s, no credits. false = off (faster render).
+        "interpolate": false,                         # OFF by default (plain fps=60, repeats
+            # frames). true = motion-compensated in-between frames, ONLY when the user asks: it
+            # runs on the CPU only (~35 s of render per second of video, ~1 core). Without
+            # "interpolate_ok": true at the top level, video_compose renders nothing and returns
+            # "interpolacao" with the estimate: tell the user and ask before repeating with it.
         "keep_audio": true, "volume": 1.0,            # the clip's own Veo sound
         "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down | path,
             # subtle (6-8%). Real motion comes from the video clips; still images as short
@@ -730,7 +732,7 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     short fades (0.2-0.4 s); flashy transitions at most once; captions short (1-3 words).
     Never stitch two different generations of the same action (the second one restarts it:
     "the burger is built, then chicken falls again"); to make it longer, slow it down
-    (speed 0.5 + interpolate) or end on a still/turning product.
+    (speed 0.5) or end on a still/turning product.
     Each caption enters ON the moment it names: call video_beats on the clip to get the
     impacts (layer lands, cut, splash), multiply by 1/speed, then time the captions. Times are
     on the FINAL timeline: plan_only=true gives each scene's start/end after transitions. Show the result to the user

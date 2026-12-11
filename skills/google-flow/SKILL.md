@@ -70,8 +70,12 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
     emoção como `[excited]`, `[surprised]`, `[softly]`, `[whispers]`, `[laughs]`; `[sighs]` vira
     um "Ai" falado), `style` curto de 3 a 5 palavras (longo é lido em voz alta), depois
     `video_compose` com `voice` (a música abaixa sozinha sob a voz).
-    A montagem sai em **60 fps** e interpola sozinha os clipes de 24 fps e a câmera lenta
-    (sem tranco); leva ~4 min. `interpolate: false` ou `fps: 24` só para rascunho rápido.
+    A montagem sai em **60 fps**, codificada **só na GPU NVIDIA** (`h264_nvenc`), com o ffmpeg
+    limitado a 4 threads; se o NVENC falhar ela para e avisa, nunca cai para a CPU. Leva
+    ~15 s. **Interpolação fica desligada**: só use `interpolate: true` se o usuário pedir. Ela
+    roda só na CPU (~35 s por segundo de vídeo); o `plan_only` e a primeira tentativa devolvem
+    `interpolacao` com a estimativa: avise o usuário e só repita com `interpolate_ok: true`
+    depois do ok dele.
 11. **Legenda entra no momento que ela nomeia** (tempos do `video_beats` divididos pela
     `speed`), **sempre com o vídeo rodando** por baixo, nunca sobre foto parada. Uma fonte de
     impacto + uma de marca. Animação pelo sentido: `drop` quando algo pousa, `stamp` para preço,

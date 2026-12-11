@@ -62,7 +62,7 @@ def _extra_words(wav: Path, text: str, timing: list | None = None) -> list[str] 
         from faster_whisper import WhisperModel
     except ImportError:
         return None
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(wav), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-i", str(wav), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
                          capture_output=True).stdout
     segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(
         np.frombuffer(raw, dtype=np.float32), word_timestamps=True)
@@ -146,7 +146,7 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
     OUT.mkdir(parents=True, exist_ok=True)
     slug = re.sub(r"[^a-z0-9]+", "_", re.sub(r"\[[^\]]*\]", "", text.lower()))[:30].strip("_") or name
     wav = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_tts_{slug}.wav"
-    p = subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
+    p = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
                         "-i", "-", str(wav)], input=pcm, capture_output=True)
     if p.returncode:
         raise TTSError("ffmpeg: " + p.stderr.decode(errors="ignore")[-300:])

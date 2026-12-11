@@ -52,7 +52,7 @@ def _video_frames(path: Path, times: list[float]) -> list[Image.Image]:
     with tempfile.TemporaryDirectory() as tmp:
         for i, t in enumerate(times):
             out = Path(tmp) / f"f{i}.jpg"
-            subprocess.run([ffmpeg, "-v", "error", "-ss", f"{t:.2f}", "-i", str(path), "-frames:v", "1",
+            subprocess.run([ffmpeg, "-v", "error", "-threads", "4", "-ss", f"{t:.2f}", "-i", str(path), "-frames:v", "1",
                             "-vf", "scale=480:-2", str(out)], check=False, timeout=60)
             if out.exists():
                 frames.append(Image.open(out).copy())

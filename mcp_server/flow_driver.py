@@ -81,6 +81,12 @@ def _remember(files: list[str], item_id: str | None) -> list[str]:
     return files
 
 
+# splices are encoded on the NVIDIA GPU only (no libx264 on the CPU), ffmpeg capped at 4 threads
+_GPU_VENC = ["-c:v", "h264_nvenc", "-preset", "p7", "-tune", "hq", "-rc", "vbr", "-cq", "18", "-b:v", "0",
+             "-pix_fmt", "yuv420p"]
+_FF_THREADS = ["-filter_threads", "4", "-filter_complex_threads", "4"]
+
+
 def _splice(original: str, at: float, clip: str) -> str:
     """original[0:at] + clip, re-encoded to one MP4 (H.264 + AAC)."""
     import shutil
@@ -103,11 +109,12 @@ def _splice(original: str, at: float, clip: str) -> str:
              f"[0:a]atrim=0:{at},asetpts=PTS-STARTPTS,aresample=48000[a0];"
              f"[1:v]{fit}[v1];[1:a]aresample=48000[a1];"
              f"[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]")
-    r = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", original, "-i", clip, "-filter_complex", graph,
-                        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-c:a", "aac", out],
+    r = subprocess.run([ffmpeg, "-v", "error", "-y", *_FF_THREADS, "-threads", "4", "-i", original, "-threads", "4", "-i", clip, "-filter_complex", graph,
+                        "-map", "[v]", "-map", "[a]", *_GPU_VENC, "-threads", "4", "-c:a", "aac", out],
                        capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
-        raise FlowError("ffmpeg falhou ao emendar: " + r.stderr[-300:])
+        raise FlowError("ffmpeg falhou ao emendar (encode só na GPU, h264_nvenc; não caí para a CPU): "
+                        + r.stderr[-300:])
     return out
 
 
@@ -139,11 +146,12 @@ def _splice3(original: str, start: float, end: float, piece: str) -> str:
                      f"[0:a]atrim={end:.3f},asetpts=PTS-STARTPTS,aresample=48000[a{n}]")
         labels.append(f"[v{n}][a{n}]"); n += 1
     graph = ";".join(parts) + ";" + "".join(labels) + f"concat=n={n}:v=1:a=1[v][a]"
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", original, "-i", piece, "-filter_complex", graph,
-                        "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-c:a", "aac", out],
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", *_FF_THREADS, "-threads", "4", "-i", original, "-threads", "4", "-i", piece, "-filter_complex", graph,
+                        "-map", "[v]", "-map", "[a]", *_GPU_VENC, "-threads", "4", "-c:a", "aac", out],
                        capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
-        raise FlowError("ffmpeg falhou ao emendar: " + r.stderr[-300:])
+        raise FlowError("ffmpeg falhou ao emendar (encode só na GPU, h264_nvenc; não caí para a CPU): "
+                        + r.stderr[-300:])
     return out
 
 

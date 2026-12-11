@@ -15,9 +15,11 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
   na imagem (grátis); o vídeo (Frames) só inventa o movimento entre elas.
 - **Com foto, câmera parada** (estática ou zoom); o produto é que se mexe.
 - **Texto no vídeo = legenda + música.** Voz só quando pedida, pelo `gemini_tts`.
-- **Nunca emendar duas gerações da mesma ação.** Alongar com câmera lenta interpolada.
-- **Montagem em 60 fps**, com interpolação automática: os clipes vêm em 24 fps e 24 → 30
-  repetia 1 quadro em 4 (tranco). Comparado em 11/12: 60 liso, sem deformar o queijo.
+- **Nunca emendar duas gerações da mesma ação.** Alongar com câmera lenta.
+- **Montagem em 60 fps, codificada só na GPU** (`h264_nvenc` p7 hq, ffmpeg com 4 threads, sem
+  cair para a CPU): libx264 + interpolação automática na CPU derrubava o notebook. Interpolação
+  só quando o usuário pede, com aviso do tempo (roda só na CPU, ~35 s por segundo de vídeo).
+  Medido em 11/12: montagem de 7,5 s em ~12 s, ffmpeg no máximo 3,6 núcleos, NVENC até 100%.
 - **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.
 - **Conferir antes de entregar**: quadros (`video_beats` + recorte ampliado) e som
   (`video_watch`, que é alerta e não veredito).
