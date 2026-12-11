@@ -114,6 +114,21 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
     arquivo): logo depois de gerar, envie cada um ao usuário com a ferramenta de envio de
     arquivos do cliente (no Claude: `SendUserFile`, `display: "render"`). Sem esse passo o
     usuário não vê o vídeo.
+11. **Papéis das referências:** cada item de `references` pode ser
+    `{"arquivo": caminho, "papel": "produto" | "cenario" | "pessoa" | "estilo", "nota": "..."}`.
+    O pedido lista as imagens na ordem em que foram anexadas e diz para que serve cada uma
+    (ex.: folha do produto de frente, de lado e de cima; o armário bagunçado).
+12. **Emendar clipes no mesmo cenário (`imagem_inicial` + `spec.partes`):**
+    1. Gere grátis no Flow a folha do produto e o cenário em cada estado, com a mesma luz.
+    2. Clipe 1: `imagem_inicial` = cenário bagunçado, `partes: ["gancho","problema"]`
+       (as partes se espalham pelos 10 s e o clipe termina aberto, com o último quadro nítido).
+    3. `video_frame(clipe1, "fim")` salva o último quadro.
+    4. Clipe 2: `imagem_inicial` = esse quadro, `partes: ["solucao","fecho"]` (continua, sem
+       gancho novo).
+    5. Cada vídeo com `imagem_inicial` volta com `emenda` (SSIM do primeiro quadro contra a
+       imagem, veredito, cortes e a folha A | B | diferença). Rode também `video_seam(clipe1,
+       clipe2)` e **olhe a folha**: o número não diz o que mudou. Mesmo com `imagem_inicial`, o Muse
+       pode não começar no quadro dado; só a emenda medida diz se ele começou.
 
 ## Receita: produto montando em camadas (comercial curto)
 

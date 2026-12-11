@@ -28,7 +28,8 @@ except ImportError:  # mcp 1.x
 sys.path.insert(0, str(Path(__file__).parent))
 from flow_driver import Flow, FlowError, item_for_file, open_login_window  # noqa: E402
 from gemini_driver import Gemini  # noqa: E402
-from muse_driver import MUSE, UGC_FIELDS, UGC_REQUIRED, Muse, ugc_prompt  # noqa: E402
+from muse_driver import MUSE, UGC_FIELDS, UGC_REQUIRED, Muse, attachment_plan, ugc_prompt  # noqa: E402
+import frames  # noqa: E402
 import router  # noqa: E402
 import prompt_refiner as refiner  # noqa: E402
 import post  # noqa: E402
@@ -60,6 +61,10 @@ affiliates (a person with the product, "phone video"), spends the user's free Mu
 Google. muse_generate_video / muse_generate_image; muse_quota.
 One door for bots: criar_midia reads the request and picks Muse (UGC), Flow (ad motion) or
 Gemini (brand image); a tool named in the request wins.
+Chaining Muse clips (same set and product): make the references free in Flow (product sheet,
+the set in each state), pass them with roles ({"arquivo", "papel"}), start clip 1 on the set
+image (imagem_inicial) with spec.partes ["gancho","problema"], take video_frame(clip1, "fim")
+as imagem_inicial of clip 2 with ["solucao","fecho"], then video_seam on every joint.
 Delivery: results list the saved files in `anexar`; send them to the user with the client's
 file-sending tool (e.g. SendUserFile) right away. An MCP result cannot attach a video itself."""
 
@@ -625,12 +630,46 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     return _with_previews(r)
 
 
-def _ugc(prompt: str, spec: dict | None, kind: str, aspect: str,
-         references: list[str] | None = None) -> tuple[str | None, list | None]:
+def _ugc(prompt: str, spec: dict | None, kind: str, aspect: str, references: list | None = None,
+         imagem_inicial: str | None = None) -> tuple[str | None, list[str], list | None]:
+    """The Muse request, the files to attach in order (first frame first), or an error."""
     try:
-        return ugc_prompt(prompt, spec, kind, aspect, has_references=bool(references)), None
+        if imagem_inicial and not Path(imagem_inicial).is_file():
+            raise FlowError(f"imagem_inicial não encontrada: {imagem_inicial}")
+        files, lines = attachment_plan(references, imagem_inicial)
+        final = ugc_prompt(prompt, spec, kind, aspect, has_references=bool(files), attachments=lines,
+                           first_frame=bool(imagem_inicial))
+        return final, files, None
     except FlowError as e:
-        return None, _err(str(e))
+        return None, [], _err(str(e))
+
+
+def _ref_files(references: list | None, imagem_inicial: str | None = None) -> list[str] | None:
+    """Plain paths for Flow/Gemini (they take no roles); the first frame goes first."""
+    try:
+        files, _ = attachment_plan(references, imagem_inicial)
+    except FlowError:
+        files = [str(r.get("arquivo") or r.get("file") or r.get("path")) if isinstance(r, dict) else str(r)
+                 for r in references or []]
+        files = ([imagem_inicial] if imagem_inicial else []) + files
+    return files or None
+
+
+def _check_seam(r, imagem_inicial: str | None):
+    """After a video that had to start on imagem_inicial: compare its first frame with it."""
+    if not imagem_inicial or not isinstance(r, dict) or "error" in r or r.get("dry_run"):
+        return r
+    video = next((f for f in r.get("files", []) if frames.is_video(f)), None)
+    if not video:
+        return r
+    try:
+        seam = frames.seam(imagem_inicial, video)
+    except frames.FramesError as e:
+        r["emenda"] = {"error": str(e)}
+        return r
+    r["emenda"] = {k: v for k, v in seam.items() if k != "files"}
+    r["files"] = list(r.get("files", [])) + seam["files"]
+    return r
 
 
 @mcp.tool()
@@ -651,8 +690,8 @@ async def muse_quota() -> dict:
 
 @mcp.tool()
 async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
-                              references: list[str] | None = None, drive_folder: str | None = None,
-                              dry_run: bool = False) -> list:
+                              references: list[str | dict] | None = None, imagem_inicial: str | None = None,
+                              drive_folder: str | None = None, dry_run: bool = False) -> list:
     """One realistic UGC video (~8-10 s, with sound) made by Muse (Meta's agent at muse.ai),
     in a NEW parallel conversation, downloaded to Downloads/google-flow. Spends the user's free
     Muse plan (~2% per video), not Google credits. Best for affiliate videos: a person showing,
@@ -667,7 +706,16 @@ async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect
       images and clear ambient sound, so it works with no speech, no music and no text on screen.
       Off: spec.roteiro="livre", or "sem roteiro" in a free prompt (a free prompt that already
       mentions gancho/roteiro keeps its own). Labels on objects are asked in correct pt-BR.
-    references: the product photo(s); describe in spec.manter what must stay identical.
+    references: paths, or {"arquivo": path, "papel": produto|cenario|pessoa|estilo, "nota": "..."}
+      so the request names what each image is for (e.g. a product sheet with front/side/top, the
+      set in its messy state). Describe in spec.manter what must stay identical.
+    imagem_inicial: an image that must be the video's FIRST FRAME (attached first and named as
+      such; the camera stays on its framing). To chain clips: video_frame(clip1, "fim") ->
+      imagem_inicial of clip 2. Afterwards the first frame is compared with it (`emenda`: SSIM,
+      verdict, cuts and a sheet A | B | difference); still look at the sheet yourself.
+    spec.partes: only some parts of the script, spread over the 10 s, to chain clips: clip 1
+      ["gancho", "problema"] (ends open, last frame sharp), clip 2 ["solucao", "fecho"]
+      (continues, no new hook).
     drive_folder: also ask Muse to save the video in the user's Google Drive (needs the Google
       Drive connector ON inside Muse; the first time Muse asks for approval on muse.ai, and
       "Sempre permitir" frees the next ones).
@@ -675,33 +723,34 @@ async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect
     dry_run opens the conversation and attaches the references without sending.
     The result lists the saved files in `anexar`: send them to the user with your client's
     file-sending tool (an MCP result cannot attach a video to the chat)."""
-    final, err = _ugc(prompt, spec, "video", aspect, references)
+    final, files, err = _ugc(prompt, spec, "video", aspect, references, imagem_inicial)
     if err:
         return err
-    r = await _run(Muse, "generate_video", final, references=references, drive_folder=drive_folder,
+    r = await _run(Muse, "generate_video", final, references=files, drive_folder=drive_folder,
                    dry_run=dry_run)
-    return _done(r, final)
+    return _done(_check_seam(r, imagem_inicial), final)
 
 
 @mcp.tool()
 async def muse_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
-                              references: list[str] | None = None, drive_folder: str | None = None,
+                              references: list[str | dict] | None = None, drive_folder: str | None = None,
                               dry_run: bool = False) -> list:
     """One realistic UGC-style image made by Muse, same rules and spec fields as
     muse_generate_video. Muse has no area selection: to change only part of an image, edit it
     with flow_edit_image (circles + text) and pass the result to Muse as a reference."""
-    final, err = _ugc(prompt, spec, "image", aspect, references)
+    final, files, err = _ugc(prompt, spec, "image", aspect, references)
     if err:
         return err
-    r = await _run(Muse, "generate_image", final, references=references, drive_folder=drive_folder,
+    r = await _run(Muse, "generate_image", final, references=files, drive_folder=drive_folder,
                    dry_run=dry_run)
     return _done(r, final)
 
 
 @mcp.tool()
 async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
-                      references: list[str] | None = None, formato: str = "9:16",
-                      ferramenta: str = "auto", fallback: bool = True, dry_run: bool = False) -> list:
+                      references: list[str | dict] | None = None, formato: str = "9:16",
+                      ferramenta: str = "auto", fallback: bool = True, dry_run: bool = False,
+                      imagem_inicial: str | None = None) -> list:
     """ONE door for every bot. Reads `pedido` (what the person asked, in their words) and picks:
     - UGC for affiliates (person with the product, phone video, review, Shopee/TikTok) -> Muse
     - motion for an ad (cinematic, logo animation, layers, launch) -> Google Flow (needs a start
@@ -713,6 +762,10 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
     dry_run=True first: it returns the choice, the reason and the fields that tool needs.
     fallback: if Muse refuses or its plan is out, the video goes to the Gemini allowance.
     Muse videos get the sales script (gancho, problema, solucao, fecho; see muse_generate_video). Video spends quota: confirm with the user before a real call.
+    references: paths or {"arquivo", "papel": produto|cenario|pessoa|estilo, "nota"} (Muse names
+    each role in the request; Flow/Gemini get the plain paths). imagem_inicial: the video's
+    first frame (Muse: attached first + checked afterwards in `emenda`; Flow/Gemini: the start
+    image). spec.partes splits the script between chained clips (see muse_generate_video).
     Afterwards send every path in `anexar` to the user with your client's file-sending tool."""
     try:
         choice = router.route(pedido, ferramenta)
@@ -724,18 +777,22 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
                 else {"fields": refiner.fields(kind), "required": list(refiner.required(kind))})
         return [json.dumps({**choice, "needs": need}, ensure_ascii=False, indent=1)]
     if tool == "muse":
-        final, err = _ugc(prompt, spec, kind, formato, references)
+        final, files, err = _ugc(prompt, spec, kind, formato, references,
+                                 imagem_inicial if kind == "video" else None)
         if err:
             return err
         r = await _run(Muse, "generate_video" if kind == "video" else "generate_image", final,
-                       references=references, dry_run=dry_run)
+                       references=files, dry_run=dry_run)
         if fallback and kind == "video" and not dry_run and isinstance(r, dict) and "error" in r:
             first = r["error"]
-            r = await _run(Gemini, "generate_video", final, aspect=formato, references=references)
+            r = await _run(Gemini, "generate_video", final, aspect=formato, references=files or None)
             if isinstance(r, dict):
                 r["fallback_from_muse"] = first
                 choice["why"] += "; o Muse falhou, foi para a cota do Gemini"
+        if kind == "video":
+            r = _check_seam(r, imagem_inicial)
     elif tool == "flow":
+        references = _ref_files(references, imagem_inicial if kind == "video" else None)
         if kind == "image":
             final, err = _refine(prompt, spec, "image")
             if err:
@@ -751,6 +808,7 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
             r = await _run(Flow, "frames_video", final, references[0],
                            references[1] if len(references) > 1 else None, aspect=formato, dry_run=dry_run)
     else:
+        references = _ref_files(references, imagem_inicial if kind == "video" else None)
         final, err = _refine(prompt, spec, kind, anchored=kind == "video" and bool(references))
         if err:
             return err
@@ -800,6 +858,34 @@ async def video_beats(file: str, start: float = 0, end: float | None = None, eve
         return _err(str(e))
     r.pop("energy_0.1s", None)
     return [json.dumps(r, ensure_ascii=False, indent=1), Image(data=sheet.read_bytes(), format="jpeg")]
+
+
+@mcp.tool()
+async def video_frame(file: str, at: str = "fim") -> list:
+    """Save one frame of a video as PNG in Downloads/google-flow (free, local, ffmpeg).
+    at: "fim" (the last frame, default), "inicio" or a number of seconds ("4.5").
+    To chain Muse clips: video_frame(clip1) -> muse_generate_video(imagem_inicial=that PNG)."""
+    try:
+        where = at if at in ("fim", "inicio") else float(at)
+        r = await asyncio.to_thread(frames.frame, file, where)
+    except (frames.FramesError, ValueError) as e:
+        return _err(str(e))
+    return _with_previews(r)
+
+
+@mcp.tool()
+async def video_seam(a: str, b: str) -> list:
+    """Is there a jump where B starts after A? (free, local, ffmpeg). A video on side A counts by
+    its LAST frame, on side B by its FIRST frame; an image counts as it is. Returns the SSIM of
+    the two frames (small and slightly blurred, so grain does not count), a verdict (>=0.75 no
+    jump; 0.35-0.75 same set but something moved; below: a jump), hard cuts inside B, and a sheet
+    A | B | difference (black = same) to look at. Use it on image -> clip 1, clip 1 -> clip 2,
+    and look at the sheet: the number alone does not tell WHAT changed."""
+    try:
+        r = await asyncio.to_thread(frames.seam, a, b)
+    except frames.FramesError as e:
+        return _err(str(e))
+    return _with_previews(r)
 
 
 @mcp.tool()

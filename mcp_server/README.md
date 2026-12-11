@@ -49,8 +49,9 @@ de saída.
 | `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta interpolada, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, −14 LUFS |
 | `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC), Flow (motion) ou Gemini (imagem). `dry_run` mostra a escolha e os campos |
 | `muse_login` · `muse_quota` | Login na conta Meta (uma vez) · uso do plano grátis e dos tokens adicionais do Muse |
-| `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; vídeo com roteiro de venda em 10 s (gancho 0–2, problema 2–5, solução 5–8, fecho 8–10) sem fala, música nem texto, também em texto livre ("sem roteiro" desliga); `drive_folder` salva também no Google Drive |
+| `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; vídeo com roteiro de venda em 10 s (gancho 0–2, problema 2–5, solução 5–8, fecho 8–10) sem fala, música nem texto, também em texto livre ("sem roteiro" desliga); `drive_folder` salva também no Google Drive; `references` com papel (`produto`, `cenario`...), `imagem_inicial` (primeiro quadro, conferido em `emenda`) e `spec.partes` para dividir o roteiro entre clipes emendados |
 | `video_watch` | O Gemini assiste ao vídeo em movimento e ouve o áudio (sua chave da API): pega fantasma em transição, ingrediente duplicado, narração picotada, voz fora de sincronia. Também confere uma voz do `gemini_tts`. Tempos aproximados (~0,5 s) |
+| `video_frame` · `video_seam` | Salva um quadro (o último, por padrão) para começar o próximo clipe · mede a emenda entre A e B (SSIM pequeno e desfocado, cortes dentro de B, folha A \| B \| diferença). Grátis, local |
 | `video_beats` · `show_media` | Momentos de impacto + folha de quadros com intervalo à escolha (0,1–2 s), para conferir e cronometrar · mostrar mídia no chat |
 
 ## Como funciona
