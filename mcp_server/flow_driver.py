@@ -583,10 +583,14 @@ class Flow:
         if not urls:
             raise FlowError("O Flow não devolveu a imagem editada: " + re.sub(r"\s+", " ", body)[:300])
         source = (await self.page.evaluate("() => location.pathname")).rsplit("/", 1)[-1]
-        ids = [b for _, b in re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body) if b != source]
+        st = _load_state()
+        # never hand back an image we already had (the edited one or any earlier item): the
+        # response also lists the parent, which was returned as the "new" item before
+        old = set(re.findall(UUID, await self.page.evaluate("() => location.href"))) | {source, item_id}
+        old |= set(st.get("files", {}).values()) | {st.get("last_item_id")}
+        ids = [b for _, b in re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body) if b not in old]
         if not ids:  # other response shape (e.g. instruction-only edit): first unknown id in the body
-            path_ids = set(re.findall(UUID, await self.page.evaluate("() => location.href")))
-            ids = [u for u in dict.fromkeys(re.findall(UUID, body)) if u not in path_ids and u != source]
+            ids = [u for u in dict.fromkeys(re.findall(UUID, body)) if u not in old]
         new_id = ids[0] if ids else None
         if new_id:
             state = _load_state()
@@ -605,7 +609,16 @@ class Flow:
         else:  # nothing recorded: open the newest tile in the project
             await self.page.locator("[role=group] img").first.click()
         await self.page.wait_for_url(re.compile(r"/edit/"), timeout=30000)
-        await self.page.get_by_text(RX_ANIMATE).first.wait_for(timeout=30000)
+        # the item page is ready when its Edit or Animate button shows (Animate is missing on some
+        # items, which made edits time out at 30 s)
+        ready = self.page.get_by_role("button", name=RX_EDIT_BTN).or_(self.page.get_by_text(RX_ANIMATE))
+        try:
+            await ready.first.wait_for(timeout=45000)
+        except Exception:
+            await self.page.screenshot(path=str(HOME / "last_open_item_debug.png"))
+            raise FlowError(f"A página do item {item_id or '(último)'} não carregou os botões Editar/Animar "
+                            f"em 45 s. Captura em {HOME / 'last_open_item_debug.png'}. Confira se o item "
+                            "existe neste projeto do Flow.")
         return self.page.url
 
     async def _video_cost_panel(self, max_credits: int, aspect: str | None = None,

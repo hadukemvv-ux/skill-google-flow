@@ -100,15 +100,25 @@ _CAM_OUT = re.compile(r"\b(zoom\w* out|pull\w*[ -]?back|dolly\w* out|widen\w*|wi
 _CAM_OUT_OK = re.compile(r"original fram|starting fram|first frame|initial fram|enquadramento original", re.I)
 
 
-def camera_problem(text: str) -> str | None:
-    """Why a camera description would invent unseen background (None = fine)."""
-    t = text or ""
-    m = _CAM_BAD.search(t)
-    if m:
-        return m.group(0)
-    m = _CAM_OUT.search(t)
-    if m and not _CAM_OUT_OK.search(t):
-        return m.group(0)
+_NEG = re.compile(r"\b(no|not|never|without|avoid|don'?t|não|nao|sem|nunca|nada de|evite)\b[^.;,]*$", re.I)
+_CAM_WORD = re.compile(r"\b(camera|câmera|camara|shot|lens|lente|framing|enquadramento|plano)\b", re.I)
+
+
+def camera_problem(text: str, only_camera_sentences: bool = False) -> str | None:
+    """Why a camera description would invent unseen background (None = fine).
+    A move that is negated ("no pan", "never orbits", "sem pan") is fine. With
+    only_camera_sentences, a sentence counts only if it talks about the camera, so "the slice
+    tilts" in a free prompt is not a camera move."""
+    for sentence in re.split(r"(?<=[.;!?\n])", text or ""):
+        if only_camera_sentences and not _CAM_WORD.search(sentence):
+            continue
+        for rx in (_CAM_BAD, _CAM_OUT):
+            for m in rx.finditer(sentence):
+                if _NEG.search(sentence[:m.start()]):
+                    continue
+                if rx is _CAM_OUT and _CAM_OUT_OK.search(sentence):
+                    continue
+                return m.group(0)
     return None
 
 
@@ -131,7 +141,8 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
                 f"Com imagem de referência/quadro, não descreva a aparência ({', '.join(extra)}): a imagem "
                 "manda. Descreva só o que MUDA (motion, physics, camera_move, pace, sound) e, se quiser, keep.")
     if anchored and kind == "video":
-        bad = camera_problem(spec.get("camera_move", "") + " " + spec.get("motion", ""))
+        # only the camera field: "the slice tilts" in motion describes the product, not the camera
+        bad = camera_problem(spec.get("camera_move", "")) or camera_problem(spec.get("motion", ""), True)
         if bad:
             raise ValueError(CAMERA_RULE + repr(bad))
     missing = [f for f in required(kind) if f not in spec]
@@ -222,7 +233,7 @@ def resolve(prompt: str | None, spec: dict | None, kind: str, anchored: bool = F
     if gaps:
         raise ValueError(missing_message(kind, gaps))
     if anchored and kind == "video":
-        bad = camera_problem(prompt)
+        bad = camera_problem(prompt, True)
         if bad:
             raise ValueError(CAMERA_RULE + repr(bad))
     return (ANCHOR + " " + prompt.strip()) if anchored and kind == "video" else prompt.strip()

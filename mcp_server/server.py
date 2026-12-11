@@ -26,7 +26,7 @@ except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
-from flow_driver import Flow, FlowError, item_for_file, open_login_window  # noqa: E402
+from flow_driver import IMAGE_ASPECTS, Flow, FlowError, _remember, item_for_file, open_login_window  # noqa: E402
 from gemini_driver import Gemini  # noqa: E402
 from muse_driver import MUSE, UGC_FIELDS, UGC_REQUIRED, Muse, ugc_prompt  # noqa: E402
 import router  # noqa: E402
@@ -79,11 +79,54 @@ def _refine(prompt: str | None, spec: dict | None, kind: str,
         return None, _err(str(e))
 
 
-def _done(r, final: str) -> list:
+def _to_folder(r, pasta: str | None):
+    """Copy the saved files to the user's folder (pasta) and point the result at the copies.
+    The copies keep their Flow item, so they can be edited or animated later."""
+    if not pasta or not isinstance(r, dict) or "error" in r:
+        return r
+    import shutil
+    dest = Path(pasta).expanduser()
+    dest.mkdir(parents=True, exist_ok=True)
+
+    def move(files: list) -> list:
+        out = []
+        for f in files:
+            src = Path(f)
+            if not src.is_file():
+                out.append(f)
+                continue
+            dst = dest / src.name
+            if dst.resolve() != src.resolve():
+                shutil.copy2(src, dst)
+            item = item_for_file(str(src))
+            if item:
+                _remember([str(dst)], item)
+            out.append(str(dst))
+        return out
+    if "files" in r:
+        r["files"] = move(r["files"])
+    for x in r.get("results", []):
+        if "files" in x:
+            x["files"] = move(x["files"])
+    r["pasta"] = str(dest)
+    return r
+
+
+def _closest_aspect(path: str) -> str:
+    """The Flow image aspect closest to a picture's shape."""
+    from PIL import Image as _Img
+    with _Img.open(path) as im:
+        ratio = im.width / im.height
+    a, b = min(((float(x.split(":")[0]) / float(x.split(":")[1]), x) for x in IMAGE_ASPECTS),
+               key=lambda t: abs(t[0] - ratio))
+    return b
+
+
+def _done(r, final: str, pasta: str | None = None) -> list:
     """Attach the command that was sent and return the result with previews."""
     if isinstance(r, dict) and "error" not in r:
         r["prompt_used"] = final
-    return _with_previews(r)
+    return _with_previews(_to_folder(r, pasta))
 
 
 _MIME = {".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".png": "image/png",
@@ -179,7 +222,7 @@ async def flow_quota() -> dict:
 @mcp.tool()
 async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
                               count: int = 1, resolution: str = "2K",
-                              references: list[str] | None = None) -> list:
+                              references: list[str] | None = None, pasta: str | None = None) -> list:
     """Generate image(s) in Google Flow with Nano Banana 3 (free on the PRO plan), save them to
     Downloads/google-flow and show a preview. Returns files, item_id and the prompt used.
 
@@ -193,6 +236,9 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
       pass the photo when the user gives or mentions one, and state in spec.keep what must stay
       identical (brand, logo, packaging, shape, colours).
     count: 1 to 4 variations. resolution: "1K" or "2K".
+    pasta: folder to save the result in too (the user's project folder), e.g. the kit folder.
+    To pull the camera back (zoom out / show more around the subject) use flow_zoom_out: asking
+      for "zoom out" here returns the same picture.
     Afterwards offer review_open so the user can circle and comment on what to change."""
     if not 1 <= count <= 4:
         return _err("count deve ser de 1 a 4.")
@@ -203,12 +249,12 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
         return err
     r = await _run(Flow, "generate_image", final, aspect=aspect, count=count, resolution=resolution,
                    references=references)
-    return _done(r, final)
+    return _done(r, final, pasta)
 
 
 @mcp.tool()
 async def flow_generate_images(prompts: list[str] | None = None, specs: list[dict] | None = None,
-                               aspect: str = "16:9", resolution: str = "2K") -> list:
+                               aspect: str = "16:9", resolution: str = "2K", pasta: str | None = None) -> list:
     """Generate several DIFFERENT images at once: all are sent back to back and Flow runs them
     in parallel (3 images take about as long as 1). Free on the PRO plan. Use it for
     storyboards, keyframes, site/landing assets or variations. Returns one entry per image, in
@@ -223,13 +269,14 @@ async def flow_generate_images(prompts: list[str] | None = None, specs: list[dic
         if err:
             return _err(f"Imagem {i}: " + json.loads(err[0])["error"])
         finals.append(final)
-    return _with_previews(await _run(Flow, "generate_images", finals, aspect=aspect, resolution=resolution))
+    return _with_previews(_to_folder(await _run(Flow, "generate_images", finals, aspect=aspect,
+                                                resolution=resolution), pasta))
 
 
 @mcp.tool()
 async def flow_edit_image(marks: list[dict] | None = None, instruction: str = "",
                           item_id: str | None = None, file: str | None = None,
-                          references: list[str] | None = None) -> list:
+                          references: list[str] | None = None, pasta: str | None = None) -> list:
     """Edit a Flow image by commenting on points of it (Flow's Editar > Selecionar), all in one
     generation. Free on the PRO plan. Returns the edited file (new item_id) with a preview.
 
@@ -239,7 +286,10 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
       comment into a precise instruction (concrete colour, material, size, style).
     instruction: optional change for the whole image (detailed, at least a full sentence).
     references: the user's own images to copy something from (a logo, a product).
-    item_id / file: which image; a file this MCP downloaded is resolved to its item."""
+    item_id / file: which image; a file this MCP downloaded is resolved to its item. A local file
+      that did not come from Flow works with `instruction` only (no marks): it becomes a new
+      generation with the file as the reference.
+    pasta: folder to save the result in too."""
     marks = marks or []
     for i, m in enumerate(marks, 1):
         if len(str(m.get("comment", "")).split()) < 4:
@@ -249,11 +299,67 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
         if gaps:
             return _err(refiner.missing_message("edit", gaps))
     if file and not item_id:
-        item_id = item_for_file(file)
+        item_id = item_for_file(file) or item_for_file(str(Path(file).resolve()))
         if not item_id:
-            return _err("Esse arquivo não veio do Flow por este MCP; gere a partir dele com references.")
-    return _with_previews(await _run(Flow, "edit_image", marks, instruction, item_id=item_id,
-                                     references=references))
+            if marks or not instruction:
+                return _err("Esse arquivo não veio do Flow por este MCP: marcações só funcionam em imagens "
+                            "do Flow. Mande só `instruction` (a mudança em frase completa) que eu gero a "
+                            "partir da foto.")
+            if not Path(file).is_file():
+                return _err(f"Arquivo não encontrado: {file}")
+            final = ("Edit the attached photo. Change ONLY this: " + instruction.strip() + " Keep everything "
+                     "else identical: same framing, camera angle, product, colours, light and background.")
+            r = await _run(Flow, "generate_image", final, aspect=_closest_aspect(file), count=1,
+                           resolution="2K", references=[file] + list(references or []))
+            return _done(r, final, pasta)
+    return _with_previews(_to_folder(await _run(Flow, "edit_image", marks, instruction, item_id=item_id,
+                                                references=references), pasta))
+
+
+ZOOM_OUT_PROMPT = (
+    "Outpainting. The attached picture is a photo shrunk in the centre of a flat grey border. Fill the "
+    "whole grey border by extending the scene outward naturally: same surface, background, light, "
+    "perspective, colour and grain, so the result is ONE seamless photo where the subject looks smaller "
+    "and complete, with its full outline and space around it. Keep the centre photo identical (same "
+    "product, same ingredients, same position). No grey left, no frame, no visible seam, no new objects "
+    "on the subject, no text.")
+
+
+@mcp.tool()
+async def flow_zoom_out(file: str, amount: float = 0.7, instruction: str = "",
+                        pasta: str | None = None) -> list:
+    """Pull the camera back on a photo (outpaint), free on PRO. Use it when the subject is cut
+    by the frame: a product that will split or move in a Frames video (a pizza slice, burger
+    layers) must show its WHOLE outline with margin, or the video model invents the missing edge.
+    Asking flow_generate_image for "zoom out" returns the same picture; this shrinks the photo
+    into a grey border locally and asks Flow to fill the border.
+    amount: size of the original inside the new frame (0.5-0.9; 0.7 = the photo fills 70%).
+    instruction: optional detail for what the border should show (e.g. "the rest of the round
+      pizza on the same wooden board"). Keeps the photo's aspect."""
+    if not 0.4 <= amount <= 0.95:
+        return _err("amount deve ficar entre 0.4 e 0.95 (0.7 = a foto ocupa 70% do quadro novo).")
+    src = Path(file)
+    if not src.is_file():
+        return _err(f"Arquivo não encontrado: {file}")
+    from PIL import Image as _Img
+    with _Img.open(src) as im:
+        im = im.convert("RGB")
+        W, H = im.size
+        small = im.resize((max(2, int(W * amount)), max(2, int(H * amount))), _Img.LANCZOS)
+    canvas = _Img.new("RGB", (W, H), (128, 128, 128))
+    canvas.paste(small, ((W - small.width) // 2, (H - small.height) // 2))
+    padded = Path(pasta).expanduser() if pasta else src.parent
+    padded.mkdir(parents=True, exist_ok=True)
+    padded = padded / f"{src.stem}_zoomout_base.jpg"
+    canvas.save(padded, quality=95)
+    final = ZOOM_OUT_PROMPT + (" Border detail: " + instruction.strip() if instruction.strip() else "")
+    r = await _run(Flow, "generate_image", final, aspect=_closest_aspect(str(src)), count=1,
+                   resolution="2K", references=[str(padded)])
+    if isinstance(r, dict) and "error" not in r:
+        r["base_com_margem"] = str(padded)
+        r["conferir"] = ("Olhe o resultado: se ainda houver cinza ou uma emenda, rode de novo com amount "
+                         "maior (0.8) ou com instruction descrevendo o que fica em volta.")
+    return _done(r, final, pasta)
 
 
 @mcp.tool()
@@ -393,7 +499,7 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
 async def flow_frames_video(start_file: str, end_file: str | None = None, prompt: str = "",
                             spec: dict | None = None, aspect: str = "9:16", model: str = "omni",
                             resolution: str = "720p", max_credits: int = 30,
-                            dry_run: bool = False) -> list:
+                            dry_run: bool = False, pasta: str | None = None) -> list:
     """Video between a START image and an END image (Flow "Frames"): the model only invents the
     motion between two fixed pictures, so the product is guaranteed to look right at both ends.
     THE BEST CHOICE WHEN THE USER HAS A REAL PRODUCT PHOTO: use the user's photo as end_file — the
@@ -406,13 +512,20 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
     prompt / spec: ONLY what changes between the frames (motion*, physics*, camera_move*, sound*,
       pace, keep, avoid); never describe how the product looks — the frames rule.
     aspect: "9:16" or "16:9" (both images should already be in that aspect).
-    model: "omni" (default) or "veo_lite" (economy, only when asked)."""
+    model: "omni" (default) or "veo_lite" (economy, only when asked).
+    FRAMES THAT SPLIT OR SEPARATE (a slice lifted, layers falling): both frames must show the
+      WHOLE object with all its edges and margin around it (flow_zoom_out if the photo is cut),
+      and the start frame must already show the cut lines. Prefer a side (profile) view of the
+      slice. Before spending, check the full outline of what moves is inside both frames.
+    camera_move is the only field read as camera: "no pan, never tilts" is fine, and "the slice
+      tilts" in motion is the product moving.
+    pasta: folder to save the video in too."""
     final, err = _refine(prompt, spec, "video", anchored=True)
     if err:
         return err
     r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, model=model,
                    resolution=resolution, max_credits=max_credits, dry_run=dry_run)
-    return _done(r, final)
+    return _done(r, final, pasta)
 
 
 @mcp.tool()
@@ -465,7 +578,8 @@ async def _both_quotas() -> dict:
     gem_ok = cur is not None and week is not None and cur < GEMINI_LIMIT_PCT and week < GEMINI_LIMIT_PCT
     flow_left = flow.get("credits") if isinstance(flow, dict) else None
     out["video_plan"] = (
-        "Gemini primeiro (não gasta créditos do Flow)" if gem_ok else
+        "Gemini primeiro (não gasta créditos do Flow), menos Frames, prolongar e editar vídeo, que só "
+        "existem no Flow" if gem_ok else
         f"Flow (Gemini acima de {GEMINI_LIMIT_PCT}% ou indisponível)")
     out["gemini_has_room"] = gem_ok
     out["flow_videos_left_omni"] = (flow_left // 24) if isinstance(flow_left, int) else None
@@ -482,7 +596,9 @@ async def google_quota() -> dict:
     """Both quotas of the user's ONE Google subscription, side by side, and where the next video
     should go. Flow: credits (Omni 720p = 24 per video; images free). Gemini: usage windows
     (current ~5 h and weekly, % used; images and videos there do NOT spend Flow credits).
-    Call it before planning videos; prefer spending the Gemini allowance first."""
+    Call it before planning videos; prefer spending the Gemini allowance first, EXCEPT for what
+    only Flow does: Frames (start + end image), extend, edit video, ingredients. Those always go
+    to Flow, whatever video_plan says."""
     return await _both_quotas()
 
 
@@ -593,7 +709,8 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
         "color": "#FFFFFF", "accent": "#FFC83D",   "box": bool,   "uppercase": bool,
         "items": [{"text": "Queijo *derretendo*", "start": s, "end": s, "anim": "drop"}]},
             # label with a blinking arrow: {"text": "Tomate", "arrow": "left"|"right" (edge the
-            #   label sits on), "y": 0.46 (height of the layer on screen), "start", "end"}
+            #   label sits on), "y": 0.46 (height of the target on screen), "tip": 0.55 (x of the
+            #   target: the arrow stretches from the label to touch it), "start", "end"}
             # *word* = accent colour; "\\n" = second line. Long text shrinks to stay on one line.
             # Pick the animation by meaning: drop when something lands, stamp for price/offer,
             # words for a short phrase, spread/blur for the brand at the end, rise as default.

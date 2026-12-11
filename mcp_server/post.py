@@ -238,6 +238,126 @@ def _trim_alpha(png: Path, work: Path) -> Path:
     return png
 
 
+def _pop_frames(png: Path, lw: int, work: Path) -> str:
+    """The logo "pop" as PNG frames on a FIXED canvas (ffmpeg keeps the first frame's size, so a
+    growing scale stayed at 55%): grows 55% -> 106% -> 100% with a fade-in, over ~0.6 s."""
+    import math
+    from PIL import Image as _Img
+    im = _Img.open(png).convert("RGBA")
+    lh = max(2, round(lw * im.height / im.width))
+    cw, ch = int(lw * 1.06) // 2 * 2 + 2, int(lh * 1.06) // 2 * 2 + 2
+    d = work / "logo_pop"
+    d.mkdir(exist_ok=True)
+    n = round(0.6 * FPS)
+    for i in range(n + 1):
+        t = i / FPS
+        s = min(1.0, 0.55 + 0.45 * min(1.0, t / 0.3)) + 0.06 * math.sin(min(1.0, max(0.0, t - 0.3) / 0.25) * math.pi)
+        w, h = max(2, round(lw * s)), max(2, round(lh * s))
+        fr = im.resize((w, h), _Img.LANCZOS)
+        if t < 0.3:
+            fr.putalpha(fr.getchannel("A").point(lambda a, k=t / 0.3: int(a * k)))
+        canvas = _Img.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        canvas.alpha_composite(fr, ((cw - w) // 2, (ch - h) // 2))
+        canvas.save(d / f"{i:03d}.png")
+    return str(d / "%03d.png")
+
+
+def _pop_frames(png: Path, lw: int, work: Path) -> str:
+    """The logo "pop" as PNG frames on a FIXED canvas (ffmpeg keeps the first frame's size, so a
+    growing scale stayed at 55%): grows 55% -> 106% -> 100% with a fade-in, over ~0.6 s."""
+    import math
+    from PIL import Image as _Img
+    im = _Img.open(png).convert("RGBA")
+    lh = max(2, round(lw * im.height / im.width))
+    cw, ch = int(lw * 1.06) // 2 * 2 + 2, int(lh * 1.06) // 2 * 2 + 2
+    d = work / "logo_pop"
+    d.mkdir(exist_ok=True)
+    n = round(0.6 * FPS)
+    for i in range(n + 1):
+        t = i / FPS
+        s = min(1.0, 0.55 + 0.45 * min(1.0, t / 0.3)) + 0.06 * math.sin(min(1.0, max(0.0, t - 0.3) / 0.25) * math.pi)
+        w, h = max(2, round(lw * s)), max(2, round(lh * s))
+        fr = im.resize((w, h), _Img.LANCZOS)
+        if t < 0.3:
+            fr.putalpha(fr.getchannel("A").point(lambda a, k=t / 0.3: int(a * k)))
+        canvas = _Img.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        canvas.alpha_composite(fr, ((cw - w) // 2, (ch - h) // 2))
+        canvas.save(d / f"{i:03d}.png")
+    return str(d / "%03d.png")
+
+
+def _pop_frames(png: Path, lw: int, work: Path) -> str:
+    """The logo "pop" as PNG frames on a FIXED canvas (ffmpeg keeps the first frame's size, so a
+    growing scale stayed at 55%): grows 55% -> 106% -> 100% with a fade-in, over ~0.6 s."""
+    import math
+    from PIL import Image as _Img
+    im = _Img.open(png).convert("RGBA")
+    lh = max(2, round(lw * im.height / im.width))
+    cw, ch = int(lw * 1.06) // 2 * 2 + 2, int(lh * 1.06) // 2 * 2 + 2
+    d = work / "logo_pop"
+    d.mkdir(exist_ok=True)
+    n = round(0.6 * FPS)
+    for i in range(n + 1):
+        t = i / FPS
+        s = min(1.0, 0.55 + 0.45 * min(1.0, t / 0.3)) + 0.06 * math.sin(min(1.0, max(0.0, t - 0.3) / 0.25) * math.pi)
+        w, h = max(2, round(lw * s)), max(2, round(lh * s))
+        fr = im.resize((w, h), _Img.LANCZOS)
+        if t < 0.3:
+            fr.putalpha(fr.getchannel("A").point(lambda a, k=t / 0.3: int(a * k)))
+        canvas = _Img.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        canvas.alpha_composite(fr, ((cw - w) // 2, (ch - h) // 2))
+        canvas.save(d / f"{i:03d}.png")
+    return str(d / "%03d.png")
+
+
+def _pop_frames(png: Path, lw: int, work: Path) -> str:
+    """The logo "pop" as PNG frames on a FIXED canvas (ffmpeg keeps the first frame's size, so a
+    growing scale stayed at 55%): grows 55% -> 106% -> 100% with a fade-in, over ~0.6 s."""
+    import math
+    from PIL import Image as _Img
+    im = _Img.open(png).convert("RGBA")
+    lh = max(2, round(lw * im.height / im.width))
+    cw, ch = int(lw * 1.06) // 2 * 2 + 2, int(lh * 1.06) // 2 * 2 + 2
+    d = work / "logo_pop"
+    d.mkdir(exist_ok=True)
+    n = round(0.6 * FPS)
+    for i in range(n + 1):
+        t = i / FPS
+        s = min(1.0, 0.55 + 0.45 * min(1.0, t / 0.3)) + 0.06 * math.sin(min(1.0, max(0.0, t - 0.3) / 0.25) * math.pi)
+        w, h = max(2, round(lw * s)), max(2, round(lh * s))
+        fr = im.resize((w, h), _Img.LANCZOS)
+        if t < 0.3:
+            fr.putalpha(fr.getchannel("A").point(lambda a, k=t / 0.3: int(a * k)))
+        canvas = _Img.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        canvas.alpha_composite(fr, ((cw - w) // 2, (ch - h) // 2))
+        canvas.save(d / f"{i:03d}.png")
+    return str(d / "%03d.png")
+
+
+def _pop_frames(png: Path, lw: int, work: Path) -> str:
+    """The logo "pop" as PNG frames on a FIXED canvas (ffmpeg keeps the first frame's size, so a
+    growing scale stayed at 55%): grows 55% -> 106% -> 100% with a fade-in, over ~0.6 s."""
+    import math
+    from PIL import Image as _Img
+    im = _Img.open(png).convert("RGBA")
+    lh = max(2, round(lw * im.height / im.width))
+    cw, ch = int(lw * 1.06) // 2 * 2 + 2, int(lh * 1.06) // 2 * 2 + 2
+    d = work / "logo_pop"
+    d.mkdir(exist_ok=True)
+    n = round(0.6 * FPS)
+    for i in range(n + 1):
+        t = i / FPS
+        s = min(1.0, 0.55 + 0.45 * min(1.0, t / 0.3)) + 0.06 * math.sin(min(1.0, max(0.0, t - 0.3) / 0.25) * math.pi)
+        w, h = max(2, round(lw * s)), max(2, round(lh * s))
+        fr = im.resize((w, h), _Img.LANCZOS)
+        if t < 0.3:
+            fr.putalpha(fr.getchannel("A").point(lambda a, k=t / 0.3: int(a * k)))
+        canvas = _Img.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        canvas.alpha_composite(fr, ((cw - w) // 2, (ch - h) // 2))
+        canvas.save(d / f"{i:03d}.png")
+    return str(d / "%03d.png")
+
+
 def plan(spec: dict) -> dict:
     """Scene start/end times in the final video (after transitions) — use it to time captions."""
     _set_fps(spec)
@@ -409,9 +529,14 @@ def compose(spec: dict) -> dict:
         if logo and logo.get("file"):
             # "start"/"end" make it a timed end card (pop or fade in) instead of a fixed watermark
             st = logo.get("start")
-            args += (["-loop", "1", "-framerate", str(FPS), "-t", f"{L:.3f}"] if st is not None else []) \
-                + ["-i", str(_trim_alpha(Path(logo["file"]), work))]
             lw = int(W * float(logo.get("width", 0.18))) // 2 * 2
+            lpng = _trim_alpha(Path(logo["file"]), work)
+            pop = st is not None and logo.get("anim", "pop") == "pop"
+            if pop:
+                args += ["-framerate", str(FPS), "-i", str(_pop_frames(lpng, lw, work))]
+            else:
+                args += (["-loop", "1", "-framerate", str(FPS), "-t", f"{L:.3f}"] if st is not None else []) \
+                    + ["-i", str(lpng)]
             m = int(W * 0.05)
             pos = logo.get("position", "top_right")
             xy = {"top_right": f"W-w-{m}:{m}", "top_left": f"{m}:{m}", "bottom_right": f"W-w-{m}:H-h-{m}",
@@ -425,13 +550,15 @@ def compose(spec: dict) -> dict:
                 graph.append(f"[vb][lg]overlay={xy}[vl]")
             else:
                 st, en = float(st), float(logo.get("end", L))
-                size = (f"scale=w='trunc({lw}*min(1,0.55+0.45*max(0,t-{st:.3f})/0.3"
-                        f"+0.06*sin(min(1,max(0,t-{st:.3f}-0.3)/0.25)*PI))/2)*2':h=-2:eval=frame"
-                        if logo.get("anim", "pop") == "pop" else f"scale={lw}:-2")
                 fo = float(look.get("fade_out", 0.6))
-                graph.append(f"[{idx}:v]format=rgba,{size},colorchannelmixer=aa={op},"
-                             f"fade=t=in:st={st:.3f}:d=0.3:alpha=1,"
-                             f"fade=t=out:st={max(st + 0.3, min(en, L) - max(fo, 0.2)):.3f}:d={max(fo, 0.2):.3f}:alpha=1[lg]")
+                fade_out = (f"fade=t=out:st={max(st + 0.3, min(en, L) - max(fo, 0.2)):.3f}"
+                            f":d={max(fo, 0.2):.3f}:alpha=1")
+                if pop:  # pre-drawn frames (constant size), held on the last one, shifted to start
+                    graph.append(f"[{idx}:v]format=rgba,tpad=stop_mode=clone:stop_duration={L:.3f},"
+                                 f"setpts=PTS+{st:.3f}/TB,colorchannelmixer=aa={op},{fade_out}[lg]")
+                else:
+                    graph.append(f"[{idx}:v]format=rgba,scale={lw}:-2,colorchannelmixer=aa={op},"
+                                 f"fade=t=in:st={st:.3f}:d=0.3:alpha=1,{fade_out}[lg]")
                 graph.append(f"[vb][lg]overlay={xy}:enable='between(t,{st:.3f},{en:.3f})':shortest=1[vl]")
             vlabel, idx = "[vl]", idx + 1
 

@@ -25,9 +25,22 @@ Ingredientes, Gemini e auto entre as duas cotas; Prolongar; edição de vídeo p
 revisão com marcações no painel do Claude; montagem local (`video_compose`: cenas, câmera por
 pontos em foto, legendas com 24 fontes, 7 efeitos, 9 animações e setas, voz, música com
 ducking, logo animada); voz com emoção (`gemini_tts`, conferida por transcrição); revisão
-do vídeo com som pelo Gemini via API (`video_watch`).
+do vídeo com som pelo Gemini via API (`video_watch`); zoom out por outpaint (`flow_zoom_out`);
+`pasta` para salvar na pasta do usuário; seta com a ponta num x exato (`tip`).
+
+Corrigido pelo teste da pizza (11/12): logo com quique ficava com 55% do tamanho (o ffmpeg trava
+o tamanho no 1º quadro; agora o quique é desenhado em quadros de tamanho fixo); trava de câmera
+recusava "no pan" e "a fatia inclina" (agora entende negação e só lê a câmera); `flow_edit_image`
+esperava o botão Animar (timeout de 30 s) e devolvia o `item_id` da imagem anterior; foto local
+que não veio do Flow agora é editada por geração com referência; `google_quota` não manda mais
+Frames para o Gemini.
 
 ## Em aberto
+
+- [ ] Teste real de `flow_zoom_out` e das correções do `flow_edit_image` (timeout e `item_id`)
+- [ ] `gemini_tts`: o `words` transcreve "pede" como "pé-de" e fica uma respiração audível entre
+      frases
+- [ ] `review_open`: `show_pane` falhou num chat ("janela indisponível")
 
 - [ ] Vídeo Frames do comercial em camadas (10/12): o pão caiu uma vez só, mas surgiram um
       segundo cream cheese e uma segunda farofa, e as camadas pousaram quase juntas. Testar
@@ -39,7 +52,7 @@ do vídeo com som pelo Gemini via API (`video_watch`).
       quadro N ao N+1) e monta
 - [ ] Vídeos em paralelo e em lote dividido entre Gemini e Flow
 - [ ] Final com o produto girando
-- [ ] Referências em `flow_generate_images`; editar no Flow imagem que não veio dele
+- [ ] Referências em `flow_generate_images`
 - [ ] Personagens fixos, avatares, texto → vídeo direto
 - [ ] Prospecção no Instagram pela API oficial (Business Discovery) + Google Places
 

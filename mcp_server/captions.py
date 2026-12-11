@@ -242,6 +242,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         # never let it wrap on its own mid-animation: shrink to fit the longest line
         longest = max((len(x) for x in raw.replace("*", "").split("\n")), default=1)
         size = min(size, int(W * 0.88 / (max(1, longest) * em)))
+        if get("arrow") in ("left", "right") and get("tip") is not None:
+            # the label gets the room between the edge and the point, minus an arrow of 14% of the width
+            t = float(get("tip"))
+            room = W * ((t - 0.04) if get("arrow") == "left" else (0.96 - t)) - 14 - W * 0.14
+            if room <= 0:
+                raise ValueError(f"Legenda {n}: tip {t:.2f} fica colado na borda do rótulo; ponha o rótulo "
+                                 "do outro lado (arrow) ou escolha um alvo mais longe da borda.")
+            if "\n" not in raw and " " in raw.strip() and room / (len(raw.replace("*", "")) * em) < size * 0.8:
+                words = raw.split(" ")
+                best = min(range(1, len(words)), key=lambda i: abs(len(" ".join(words[:i])) - len(" ".join(words[i:]))))
+                raw = " ".join(words[:best]) + "\n" + " ".join(words[best:])
+                c = {**c, "text": raw}
+                longest = max(len(x) for x in raw.replace("*", "").split("\n"))
+            size = min(size, int(room / (max(1, longest) * em)))
         pos = get("position", "bottom")
         if pos not in POSITIONS:
             raise ValueError(f"Legenda {n}: position '{pos}' inválida. Opções: {', '.join(POSITIONS)}.")
@@ -259,15 +273,51 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         side = get("arrow")
         if side:
             # label hugging one edge of the frame + a blinking arrow pointing inward at the layer.
-            # y = height of the layer on screen (0-1); side = which edge the label sits on
+            # y = height of the layer on screen (0-1); side = which edge the label sits on;
+            # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet);
+            # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet);
+            # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet);
+            # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet)
             if side not in ("left", "right") or get("y") is None:
                 raise ValueError(f"Legenda {n}: seta precisa de y (0-1, altura da camada na tela) e arrow=left|right.")
             ty = float(get("y")) * H
             tw = longest * size * em
             L, th = int(W * 0.13), max(5, int(size * 0.13))
             mid, h = th * 2.5, th * 3
+            tip = get("tip")  # x of the arrow point (0-1): the arrow stretches from the label to it
+            if tip is not None:
+                tx = float(tip) * W
+                start = W * 0.04 + tw + 14 if side == "left" else W * 0.96 - tw - 14
+                L = int(tx - start if side == "left" else start - tx)
+                if L < max(h * 2, W * 0.05):
+                    raise ValueError(
+                        f"Legenda {n}: a ponta (tip {float(tip):.2f}) cai em cima do rótulo. Encurte o texto, "
+                        f"diminua o tamanho ou ponha o rótulo do outro lado (o texto vai até x≈"
+                        f"{start / W:.2f}).")
+            tip = get("tip")  # x of the arrow point (0-1): the arrow stretches from the label to it
+            if tip is not None:
+                tx = float(tip) * W
+                start = W * 0.04 + tw + 14 if side == "left" else W * 0.96 - tw - 14
+                L = int(tx - start if side == "left" else start - tx)
+                if L < max(h * 2, W * 0.05):
+                    raise ValueError(
+                        f"Legenda {n}: a ponta (tip {float(tip):.2f}) cai em cima do rótulo. Encurte o texto, "
+                        f"diminua o tamanho ou ponha o rótulo do outro lado (o texto vai até x≈"
+                        f"{start / W:.2f}).")
+            tip = get("tip")  # x of the arrow point (0-1): label + arrow are placed back from it
+            if tip is not None:
+                L = int(W * 0.14)
             pts = [(0, mid - th), (L - h, mid - th), (L - h, 0), (L, mid), (L - h, 2 * mid), (L - h, mid + th), (0, mid + th)]
-            if side == "left":
+            if tip is not None:
+                tx = float(tip) * W
+                if side == "left":  # label ... -> tip
+                    ax = int(tx - L)
+                    c = {**c, "_at": (6, ax - 14, int(ty))}
+                else:  # tip <- ... label
+                    ax = int(tx)
+                    pts = [(L - px, py) for px, py in pts]
+                    c = {**c, "_at": (4, ax + L + 14, int(ty))}
+            elif side == "left":
                 lx, ax = int(W * 0.04), int(W * 0.04 + tw + 14)
                 c = {**c, "_at": (4, lx, int(ty))}
             else:

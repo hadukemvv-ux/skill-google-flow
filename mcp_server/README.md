@@ -35,7 +35,8 @@ de saída.
 | `refine_prompt` | Mostra o comando final sem gerar. Toda geração recusa comando vago e aceita um `spec` estruturado |
 | `flow_generate_image` · `flow_generate_images` | Imagens (grátis), com `references`; várias diferentes em paralelo |
 | `gemini_generate_image` | Imagem pelo app do Gemini (cota do Gemini) |
-| `flow_edit_image` | Edita comentando em cima do objeto (pontos e/ou instrução), grátis |
+| `flow_edit_image` | Edita comentando em cima do objeto (pontos e/ou instrução), grátis; foto local só com instrução |
+| `flow_zoom_out` | Afasta a câmera numa foto (outpaint), grátis: o objeto inteiro com margem antes de um Frames |
 | `review_open` · `review_result` | Revisão no painel do Claude: o usuário circula e comenta (no vídeo, com o segundo) |
 | `flow_animate_image` | Imagem → vídeo de 8 s com som. Omni 720p (24) por padrão; `dry_run` lê o custo |
 | `flow_frames_video` | Vídeo entre imagem inicial e final: o melhor para produto real |

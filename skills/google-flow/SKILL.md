@@ -25,8 +25,11 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
    que fica idêntico (logo, bandeira, embalagem, cores). Anexo do chat: use o caminho de origem
    ("Image: source: ..."). Nunca gere "parecido" sem a foto.
 3. **Comando refinado é obrigatório:** prefira `spec`; `prompt` vago é recusado.
-4. **Imagem é grátis** (`flow_generate_image(s)`, `flow_edit_image`). Resolva tudo o que der
-   na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
+4. **Imagem é grátis** (`flow_generate_image(s)`, `flow_edit_image`, `flow_zoom_out`). Resolva
+   tudo o que der na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
+   Salve na pasta do usuário com `pasta`. Para afastar a câmera use `flow_zoom_out` (pedir
+   "zoom out" no `flow_generate_image` devolve a mesma foto). Foto local que não veio do Flow:
+   `flow_edit_image` com `file` + `instruction` (sem marcações).
 5. **Vídeo gasta.** Padrão Omni 1.2 Flash 720p, 1 vídeo, 24 créditos; Veo Lite só se pedirem.
    Passe o `item_id` exato, faça `dry_run` e confirme o custo com o usuário antes.
    `google_quota` mostra as duas cotas; `google_generate_video` com `auto` gasta o Gemini
@@ -34,6 +37,13 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
 6. **Produto real = `flow_frames_video`.** Quadro final = a foto do usuário (a versão
    melhorada, se houver); quadro inicial = imagem grátis feita a partir dela (ex.: camadas
    separadas). O modelo só inventa o movimento entre as duas.
+   **Produto que se parte ou se separa** (fatia, camadas): os dois quadros mostram o objeto
+   INTEIRO, com todas as bordas e margem em volta (foto cortada → `flow_zoom_out` antes). Sem
+   a borda no quadro, o modelo inventa uma do nada. As divisões ficam visíveis já no quadro
+   inicial (linhas de corte da pizza): sem elas o modelo não sabe onde a fatia termina. Fatia
+   vista de lado funciona melhor que de frente; "fatia levantada" pedida em imagem sai em pé,
+   virada, com buraco: peça a fatia só um pouco erguida, ainda presa por fios de queijo.
+   Antes de gastar, confira se o contorno completo do que vai se mexer está nos dois quadros.
 7. **Com foto, o comando descreve só movimento, física, câmera e som**, nunca a aparência
    (descrever faz o modelo redesenhar). **Câmera parada**: estática, zoom in ou zoom out até o
    enquadramento original; pan, órbita e ângulo novo fazem o modelo inventar o ambiente. Quem se
@@ -50,6 +60,13 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
    virou "Ai"). Os tempos dele são aproximados (~0,5 s; no áudio puro podem errar mais): para
    posição de seta e tempo exato use `video_beats`, e para o tempo das palavras o `words` do TTS.
    O vídeo sobe para a API do Gemini com a chave do usuário e é apagado depois.
+   **`video_watch` é alerta, não veredito.** Acerta áudio e defeitos grandes de movimento, mas
+   não viu uma borda que surgiu do nada, muda de opinião sobre setas entre renders iguais e
+   transcreve respiração como palavra. Para slop e seta, confirme sempre com recorte ampliado
+   da região que se mexe (`ffmpeg -vf crop=...,scale=...` em vários instantes): a folha de
+   quadros pequena não basta. Desconfie de toda borda ou objeto que "aparece" entre quadros.
+   Transição `slideup` mostra a tela dividida de propósito; avise isso na pergunta à
+   `video_watch`.
 9. **Mais longo:** câmera lenta grátis (`speed` 0.5–0.6 + `interpolate`) ou `flow_extend_video`
    (Prolongar, 3 créditos/s). **Nunca divida no editor do Flow um vídeo com Prolongar**: o Flow
    refaz o prolongamento e cobra. `flow_fix_segment` (trecho, 3 créditos/s) é experimental.
@@ -62,6 +79,11 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
     pousa, `stamp` para preço, `words` para frase, `blur`/`spread` para a marca. Efeitos:
     sombra, sombra3d, relevo, neon, contorno, degrade. `*palavra*` ganha a cor de destaque.
 12. **Marca no fechamento:** logo em PNG sem fundo, `logo` com `start` (entra com quique).
+    `width` é a largura final na tela (0,45 = 45%); `position` aceita `top`, `bottom`, `center`
+    e os quatro cantos.
+    **Seta no ingrediente:** meça o alvo na folha de quadros do vídeo final e passe `y` (altura)
+    e `tip` (x onde a ponta encosta). O rótulo fica do lado `arrow` e encolhe ou quebra em duas
+    linhas sozinho para caber. Confira com recorte ampliado.
 13. **Revisão do usuário:** `review_open` abre a imagem ou o vídeo no painel de navegador do
     Claude (abra a `url` devolvida); ele circula, comenta e envia; leia com `review_result`.
     Aplique com `flow_edit_image` (grátis) ou `flow_edit_video` (24 créditos).
@@ -124,8 +146,8 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
 3. `video_compose` (a `duration` de cada cena é o tempo de SAÍDA; com `speed` ela usa
    `duration × speed` do original, e o `plan_only` mostra esse trecho em `source`):
    - cena 1, a imagem das camadas com `motion: "path"` (câmera para em cada camada e sobe:
-     pontos `{t, y, zoom}`) e legendas com seta (`arrow: left|right`, `y` da camada na tela)
-     nomeando cada ingrediente;
+     pontos `{t, y, zoom}`) e legendas com seta (`arrow: left|right`, `y` da camada na tela,
+     `tip` = x do ingrediente) nomeando cada ingrediente;
    - cena 2, a queda em câmera lenta, com o nome do produto embaixo;
    - cena 3, a foto final com zoom in e a logo entrando.
 4. Com voz: escreva a fala para os tempos das cenas (`gemini_tts`), transcreva com
