@@ -20,6 +20,7 @@ palavras.
 1. Copie esta pasta para `~/.google-flow-mcp/mcp_server`.
 2. Registre: `claude mcp add --scope user google-flow -- python $HOME\.google-flow-mcp\mcp_server\server.py`
 3. Numa sessão nova, peça *"faça login no Flow"*: logue no Google no Edge que abrir e feche a janela.
+   Para o Muse, peça *"faça login no Muse"*: entre com a conta Meta no muse.ai e feche a janela.
 4. Voz e `video_watch` (opcional): crie uma chave grátis em aistudio.google.com/apikey e salve
    numa linha em `~/.google-flow-mcp/gemini_api_key`.
 
@@ -46,6 +47,9 @@ de saída.
 | `flow_download_video` | Baixa um vídeo pronto pelo `item_id` |
 | `gemini_tts` | Voz com emoção por etiquetas (`[excited]`, `[whispers]`, `[laughs]`...), 30 vozes, diálogo; WAV + tempo de cada palavra |
 | `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta interpolada, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, −14 LUFS |
+| `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC), Flow (motion) ou Gemini (imagem). `dry_run` mostra a escolha e os campos |
+| `muse_login` · `muse_quota` | Login na conta Meta (uma vez) · uso do plano grátis e dos tokens adicionais do Muse |
+| `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; vídeo com roteiro de venda em 10 s (gancho 0–2, problema 2–5, solução 5–8, fecho 8–10) sem fala, música nem texto, também em texto livre ("sem roteiro" desliga); `drive_folder` salva também no Google Drive |
 | `video_watch` | O Gemini assiste ao vídeo em movimento e ouve o áudio (sua chave da API): pega fantasma em transição, ingrediente duplicado, narração picotada, voz fora de sincronia. Também confere uma voz do `gemini_tts`. Tempos aproximados (~0,5 s) |
 | `video_beats` · `show_media` | Momentos de impacto + folha de quadros com intervalo à escolha (0,1–2 s), para conferir e cronometrar · mostrar mídia no chat |
 
@@ -53,6 +57,12 @@ de saída.
 
 - O login é feito por você, num Edge normal. O MCP só reaproveita a sessão.
 - Cada geração passa pelo reCAPTCHA da própria página do Flow; nada aqui o contorna.
+- No Muse, o MCP escreve o pedido na conversa como uma pessoa e baixa pelo botão Salvar. Ele
+  nunca responde sozinho a um cartão de aprovação do Muse.
+- **Anexo de vídeo não é automático.** Um MCP não consegue pôr um vídeo como anexo na conversa
+  (o cliente só exibe imagens vindas do MCP). Todo resultado com arquivo traz `anexar` (caminhos)
+  e um `resource_link` por arquivo, e o agente envia os arquivos com a ferramenta do próprio
+  cliente (no Claude, `SendUserFile`).
 - Várias sessões do Claude esperam a vez para usar o perfil (trava entre processos).
 - Vídeo editado ou prolongado continua com o mesmo `item_id` (versão nova no histórico).
 - A página de revisão roda só em `127.0.0.1`, com endereço aleatório.
