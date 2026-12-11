@@ -16,6 +16,8 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
 - **Com foto, câmera parada** (estática ou zoom); o produto é que se mexe.
 - **Texto no vídeo = legenda + música.** Voz só quando pedida, pelo `gemini_tts`.
 - **Nunca emendar duas gerações da mesma ação.** Alongar com câmera lenta interpolada.
+- **Montagem em 60 fps**, com interpolação automática: os clipes vêm em 24 fps e 24 → 30
+  repetia 1 quadro em 4 (tranco). Comparado em 11/12: 60 liso, sem deformar o queijo.
 - **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.
 - **Conferir antes de entregar**: quadros (`video_beats` + recorte ampliado) e som
   (`video_watch`, que é alerta e não veredito).

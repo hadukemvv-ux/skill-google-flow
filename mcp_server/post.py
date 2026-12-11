@@ -32,7 +32,7 @@ import captions
 
 OUT = Path.home() / "Downloads" / "google-flow"
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
-FPS = 30
+FPS = 60  # 60 by default: AI clips come at 24 fps and 24 -> 30 repeats 1 frame in 4 (judder)
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 
 TRANSITIONS = ("cut", "fade", "fadeblack", "fadewhite", "dissolve", "wipeleft", "wiperight", "wipeup",
@@ -66,15 +66,17 @@ def _ff(args: list[str], cwd: Path | None = None):
 
 def probe(path: str | Path) -> dict:
     p = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
-                        "format=duration:stream=codec_type,width,height", "-of", "json", str(path)],
+                        "format=duration:stream=codec_type,width,height,avg_frame_rate", "-of", "json", str(path)],
                        capture_output=True, text=True)
     if p.returncode:
         raise PostError(f"Não consegui ler {path}: {p.stderr.strip()[:300]}")
     d = json.loads(p.stdout)
     streams = d.get("streams", [])
     v = next((s for s in streams if s.get("codec_type") == "video"), {})
+    num, _, den = str(v.get("avg_frame_rate") or "0/1").partition("/")
+    fps = float(num or 0) / float(den or 1) if float(den or 1) else 0.0
     return {"duration": float(d.get("format", {}).get("duration") or 0),
-            "w": v.get("width"), "h": v.get("height"),
+            "w": v.get("width"), "h": v.get("height"), "fps": fps,
             "audio": any(s.get("codec_type") == "audio" for s in streams)}
 
 
@@ -193,8 +195,13 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
         elif motion != "none":
             raise PostError(f"Cena {i + 1}: em vídeo use motion none, zoom_in ou zoom_out.")
         # interpolate: motion-compensated in-between frames, so slow motion stays smooth and sharp
+        # by default it is on whenever the source rate does not divide the output rate evenly
+        # (24 fps clip in a 60 fps video) or the clip is slowed down; "interpolate": false turns it off
+        src_fps = (info.get("fps") or 0) / speed
+        uneven = src_fps > 0 and abs(FPS / src_fps - round(FPS / src_fps)) > 0.01
+        interp = sc.get("interpolate", uneven or speed < 1)
         rate = (f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
-                if sc.get("interpolate") else f"fps={FPS}")
+                if interp else f"fps={FPS}")
         chains.append(f"[f]setpts=(PTS-STARTPTS)/{speed}{mv},{rate}{gr},tpad=stop_mode=clone:stop_duration=1,trim=duration={D:.3f},setpts=PTS-STARTPTS,"
                       f"format=yuv420p,setsar=1[v]")
         if info["audio"] and sc.get("keep_audio", True):
@@ -215,7 +222,7 @@ def _render_scene(sc: dict, i: int, W: int, H: int, work: Path) -> Path:
 # ---------------------------------------------------------------- timeline
 def _set_fps(spec: dict):
     global FPS
-    fps = int(spec.get("fps", 30))
+    fps = int(spec.get("fps", 60))
     if fps not in (24, 25, 30, 50, 60):
         raise PostError("fps deve ser 24, 25, 30, 50 ou 60.")
     FPS = fps

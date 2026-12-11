@@ -63,13 +63,15 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
      sobre setas iguais e ouviu respiração como palavra. Tempos dele são aproximados (~0,5 s);
      tempo exato vem do `video_beats` e do `words` do TTS. Transição `slideup` mostra a tela
      dividida de propósito: avise na pergunta.
-9. **Mais longo:** câmera lenta grátis (`speed` 0.5–0.6 + `interpolate`) ou `flow_extend_video`
+9. **Mais longo:** câmera lenta grátis (`speed` 0.5–0.6) ou `flow_extend_video`
    (Prolongar, 3 créditos/s). **Nunca divida no editor do Flow um vídeo com Prolongar**: o Flow
    refaz o prolongamento e cobra. `flow_fix_segment` (trecho, 3 créditos/s) é experimental.
 10. **Texto no vídeo = legenda + música.** Voz só se o usuário pedir: `gemini_tts` (etiquetas de
     emoção como `[excited]`, `[surprised]`, `[softly]`, `[whispers]`, `[laughs]`; `[sighs]` vira
     um "Ai" falado), `style` curto de 3 a 5 palavras (longo é lido em voz alta), depois
     `video_compose` com `voice` (a música abaixa sozinha sob a voz).
+    A montagem sai em **60 fps** e interpola sozinha os clipes de 24 fps e a câmera lenta
+    (sem tranco); leva ~4 min. `interpolate: false` ou `fps: 24` só para rascunho rápido.
 11. **Legenda entra no momento que ela nomeia** (tempos do `video_beats` divididos pela
     `speed`), **sempre com o vídeo rodando** por baixo, nunca sobre foto parada. Uma fonte de
     impacto + uma de marca. Animação pelo sentido: `drop` quando algo pousa, `stamp` para preço,
@@ -144,7 +146,7 @@ O vídeo roda o tempo todo; legenda e seta entram por cima, no momento de cada q
 3. **`video_compose`** (a `duration` de cada cena é o tempo de SAÍDA; com `speed` ela usa
    `duration × speed` do original, e o `plan_only` mostra esse trecho em `source`):
    - abertura: o começo do clipe com o título;
-   - quedas em câmera lenta (`speed` 0.5 + `interpolate`), com uma seta (`tip`) nomeando cada
+   - quedas em câmera lenta (`speed` 0.5), com uma seta (`tip`) nomeando cada
      ingrediente no momento em que ele pousa;
    - fechamento: a foto final com zoom in e a logo entrando (`smoothup` antes).
 4. **Voz (só se pedirem):** `gemini_tts` com a fala nos tempos das cenas; o `words` do

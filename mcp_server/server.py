@@ -676,15 +676,16 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     Downloads/google-flow, normalised to -14 LUFS (social media standard).
 
     spec = {
-      "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",   "fps": 30 | 60 (24/25/50),
+      "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",   "fps": 60 (default) | 24/25/30/50,
       "scenes": [ {                                   # in order
         "file": path (mp4 or image),
         "start": s, "duration": s,                    # duration = OUTPUT seconds (images default 3 s);
             # with speed the source used is start .. start + duration*speed (plan_only shows it)
         "speed": 1.0,                                 # 0.5 slow-motion .. 2 fast
-        "interpolate": false,                         # with speed < 1: invent smooth in-between
-            # frames (motion-compensated). The cheap way to make a clip longer: one good 5 s
-            # assembly at speed 0.5 + interpolate = 10 s, no credits. Slower to render.
+        "interpolate": auto,                          # invents smooth in-between frames
+            # (motion-compensated). Automatic: on when the clip is slowed down or its rate does
+            # not fit the output (24 fps Flow clip in 60 fps), so nothing judders. Speed 0.5 turns
+            # one good 5 s assembly into 10 s, no credits. false = off (faster render).
         "keep_audio": true, "volume": 1.0,            # the clip's own Veo sound
         "motion": none | zoom_in | zoom_out | pan_left | pan_right | pan_up | pan_down | path,
             # subtle (6-8%). Real motion comes from the video clips; still images as short

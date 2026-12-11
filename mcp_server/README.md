@@ -47,7 +47,7 @@ de saída.
 | `flow_apply_video_notes` · `flow_fix_segment` | **Experimentais**: refazer a partir de um segundo marcado · editar só um trecho (3 créditos/s; recusa vídeo com Prolongar) |
 | `flow_download_video` | Baixa um vídeo pronto pelo `item_id` |
 | `gemini_tts` | Voz com emoção por etiquetas (`[excited]`, `[whispers]`, `[laughs]`...), 30 vozes, diálogo; WAV + tempo de cada palavra |
-| `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta interpolada, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, −14 LUFS |
+| `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta interpolada, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, 60 fps (interpola sozinho os clipes de 24 fps), −14 LUFS |
 | `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC), Flow (motion) ou Gemini (imagem). `dry_run` mostra a escolha e os campos |
 | `muse_login` · `muse_quota` | Login na conta Meta (uma vez) · uso do plano grátis e dos tokens adicionais do Muse |
 | `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; vídeo com roteiro de venda em 10 s (gancho 0–2, problema 2–5, solução 5–8, fecho 8–10) sem fala, música nem texto, também em texto livre ("sem roteiro" desliga); `drive_folder` salva também no Google Drive |
