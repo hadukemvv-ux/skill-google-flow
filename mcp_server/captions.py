@@ -274,9 +274,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         if side:
             # label hugging one edge of the frame + a blinking arrow pointing inward at the layer.
             # y = height of the layer on screen (0-1); side = which edge the label sits on;
-            # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet);
-            # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet);
-            # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet);
             # tip = x (0-1) where the arrow point must touch (measure it on the frame sheet)
             if side not in ("left", "right") or get("y") is None:
                 raise ValueError(f"Legenda {n}: seta precisa de y (0-1, altura da camada na tela) e arrow=left|right.")
@@ -284,26 +281,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             tw = longest * size * em
             L, th = int(W * 0.13), max(5, int(size * 0.13))
             mid, h = th * 2.5, th * 3
-            tip = get("tip")  # x of the arrow point (0-1): the arrow stretches from the label to it
-            if tip is not None:
-                tx = float(tip) * W
-                start = W * 0.04 + tw + 14 if side == "left" else W * 0.96 - tw - 14
-                L = int(tx - start if side == "left" else start - tx)
-                if L < max(h * 2, W * 0.05):
-                    raise ValueError(
-                        f"Legenda {n}: a ponta (tip {float(tip):.2f}) cai em cima do rótulo. Encurte o texto, "
-                        f"diminua o tamanho ou ponha o rótulo do outro lado (o texto vai até x≈"
-                        f"{start / W:.2f}).")
-            tip = get("tip")  # x of the arrow point (0-1): the arrow stretches from the label to it
-            if tip is not None:
-                tx = float(tip) * W
-                start = W * 0.04 + tw + 14 if side == "left" else W * 0.96 - tw - 14
-                L = int(tx - start if side == "left" else start - tx)
-                if L < max(h * 2, W * 0.05):
-                    raise ValueError(
-                        f"Legenda {n}: a ponta (tip {float(tip):.2f}) cai em cima do rótulo. Encurte o texto, "
-                        f"diminua o tamanho ou ponha o rótulo do outro lado (o texto vai até x≈"
-                        f"{start / W:.2f}).")
             tip = get("tip")  # x of the arrow point (0-1): label + arrow are placed back from it
             if tip is not None:
                 L = int(W * 0.14)
