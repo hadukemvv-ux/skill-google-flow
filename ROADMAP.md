@@ -58,6 +58,8 @@ Frames para o Gemini.
 
 ## Descartado
 
+- Site no GitHub Pages (demo do sapo e do gato): a pasta `docs/` saiu na limpeza e o Pages foi
+  desligado em 11/12 (cada push gerava um e-mail de build falho)
 - Revisão de vídeo pelo app do Gemini: pede aceite manual a cada envio (pela API, com a chave
   do usuário, funciona: `video_watch`).
 - Profundidade 2.5D (parallax): recorte com bordas duras.
