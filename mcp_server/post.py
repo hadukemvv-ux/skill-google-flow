@@ -221,6 +221,23 @@ def _set_fps(spec: dict):
     FPS = fps
 
 
+def _trim_alpha(png: Path, work: Path) -> Path:
+    """PNG logos often carry a transparent margin, which makes "width" look smaller than asked."""
+    try:
+        from PIL import Image as _Img
+        im = _Img.open(png)
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            box = im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+            if box and box != (0, 0, *im.size):
+                out = work / "logo_trim.png"
+                im.crop(box).save(out)
+                return out
+    except Exception:  # no Pillow or an odd file: use it as it is
+        pass
+    return png
+
+
 def plan(spec: dict) -> dict:
     """Scene start/end times in the final video (after transitions) — use it to time captions."""
     _set_fps(spec)
@@ -230,7 +247,11 @@ def plan(spec: dict) -> dict:
     durs = [_scene_duration(s) for s in scenes]
     tl, t = [], 0.0
     for i, (sc, d) in enumerate(zip(scenes, durs)):
-        tl.append({"scene": i + 1, "file": Path(sc["file"]).name, "start": round(t, 2), "end": round(t + d, 2)})
+        row = {"scene": i + 1, "file": Path(sc["file"]).name, "start": round(t, 2), "end": round(t + d, 2)}
+        if not _is_image(sc["file"]):  # duration is OUTPUT time: the source used is duration x speed
+            s0, sp = float(sc.get("start", 0)), float(sc.get("speed", 1) or 1)
+            row["source"] = [round(s0, 2), round(s0 + d * sp, 2)]
+        tl.append(row)
         if i < len(scenes) - 1:
             t += d - _transition_s(sc, d, durs[i + 1]) - 1.0 / FPS
     total = t + durs[-1] if len(scenes) > 1 else durs[0]
@@ -389,7 +410,7 @@ def compose(spec: dict) -> dict:
             # "start"/"end" make it a timed end card (pop or fade in) instead of a fixed watermark
             st = logo.get("start")
             args += (["-loop", "1", "-framerate", str(FPS), "-t", f"{L:.3f}"] if st is not None else []) \
-                + ["-i", str(logo["file"])]
+                + ["-i", str(_trim_alpha(Path(logo["file"]), work))]
             lw = int(W * float(logo.get("width", 0.18))) // 2 * 2
             m = int(W * 0.05)
             pos = logo.get("position", "top_right")

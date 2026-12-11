@@ -263,7 +263,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             if side not in ("left", "right") or get("y") is None:
                 raise ValueError(f"Legenda {n}: seta precisa de y (0-1, altura da camada na tela) e arrow=left|right.")
             ty = float(get("y")) * H
-            tw = len(raw.replace("*", "")) * size * em
+            tw = longest * size * em
             L, th = int(W * 0.13), max(5, int(size * 0.13))
             mid, h = th * 2.5, th * 3
             pts = [(0, mid - th), (L - h, mid - th), (L - h, 0), (L, mid), (L - h, 2 * mid), (L - h, mid + th), (0, mid + th)]

@@ -20,8 +20,8 @@ palavras.
 1. Copie esta pasta para `~/.google-flow-mcp/mcp_server`.
 2. Registre: `claude mcp add --scope user google-flow -- python $HOME\.google-flow-mcp\mcp_server\server.py`
 3. Numa sessão nova, peça *"faça login no Flow"*: logue no Google no Edge que abrir e feche a janela.
-4. Voz (opcional): crie uma chave grátis em aistudio.google.com/apikey e salve numa linha em
-   `~/.google-flow-mcp/gemini_api_key`.
+4. Voz e `video_watch` (opcional): crie uma chave grátis em aistudio.google.com/apikey e salve
+   numa linha em `~/.google-flow-mcp/gemini_api_key`.
 
 Variáveis: `GOOGLE_FLOW_MCP_SHOW=1` mostra a janela (depurar), `GOOGLE_FLOW_MCP_OUT` muda a pasta
 de saída.
@@ -46,7 +46,8 @@ de saída.
 | `flow_download_video` | Baixa um vídeo pronto pelo `item_id` |
 | `gemini_tts` | Voz com emoção por etiquetas (`[excited]`, `[whispers]`, `[laughs]`...), 30 vozes, diálogo; WAV + tempo de cada palavra |
 | `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta interpolada, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, −14 LUFS |
-| `video_beats` · `show_media` | Momentos de impacto + folha de quadros (para conferir e cronometrar) · mostrar mídia no chat |
+| `video_watch` | O Gemini assiste ao vídeo em movimento e ouve o áudio (sua chave da API): pega fantasma em transição, ingrediente duplicado, narração picotada, voz fora de sincronia. Também confere uma voz do `gemini_tts`. Tempos aproximados (~0,5 s) |
+| `video_beats` · `show_media` | Momentos de impacto + folha de quadros com intervalo à escolha (0,1–2 s), para conferir e cronometrar · mostrar mídia no chat |
 
 ## Como funciona
 
