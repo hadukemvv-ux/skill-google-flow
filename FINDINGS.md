@@ -109,7 +109,7 @@ Vídeo de 8 s/720p ficou pronto em ~30–40 s.
 
 | Modo | Modelo | Opções | Créditos |
 |---|---|---|---|
-| Imagem | Nano Banana 3 | 1K/2K, raciocínio baixo/médio/alto, x1–x4, 16:9 / 9:16 | 0 |
+| Imagem | Nano Banana 3 | 1K/2K, raciocínio baixo/médio/alto, x1–x4, 14 formatos (16:9, 9:16, 1:1, 4:5...) | 0 |
 | Vídeo | Omni 1.2 Flash | 360p/720p, duração (8 s padrão), x1–x4 | 24 (720p, 8 s, x1) |
 | Vídeo | Veo 3.1 - Lite | x1–x4 | 10 |
 
@@ -134,7 +134,7 @@ Video Resizer, **Stringout Creator (juntar clipes)**, efeitos experimentais.
 Comandos: Storyboard Studio, Style Writer, Prompt Tree, Story Sketch.
 Nenhuma foi testada; cada uma deve ter suas próprias chamadas.
 
-## Mapa de funções extras (2026-12-09, só leitura, nada gerado)
+## Mapa de funções extras (mapeado em 09/12; Prolongar e edição já testados)
 
 ### Flow: editor de vídeo (abrir um vídeo → botão `add` na linha do tempo)
 - **Prolongar** (`keyboard_double_arrow_right`): continua o vídeo a partir do último quadro.
@@ -143,7 +143,7 @@ Nenhuma foi testada; cada uma deve ter suas próprias chamadas.
   continuidade real.
 - **Adicionar clipe**: abre "Selecione o conteúdo multimédia" (vídeos do projeto ou upload),
   com corte de início e fim, e "Adicionar multimédia". A caixa vira "Descreva como editar este
-  vídeo…": **edição de vídeo por texto** no Omni. Custo ainda não lido.
+  vídeo…": **edição de vídeo por texto** no Omni, 24 créditos.
 - A linha do tempo tem corte (`content_cut`) e zoom; o vídeo final junta os clipes.
 - Na imagem, o editor tem também **recortar** (moldura com "Recortar") e um seletor de objeto.
 

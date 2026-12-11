@@ -16,32 +16,28 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
 - **Com foto, câmera parada** (estática ou zoom); o produto é que se mexe.
 - **Texto no vídeo = legenda + música.** Voz só quando pedida, pelo `gemini_tts`.
 - **Nunca emendar duas gerações da mesma ação.** Alongar com câmera lenta interpolada.
-- **Conferir quadro a quadro antes de entregar** (`video_beats`).
+- **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.
+- **Conferir antes de entregar**: quadros (`video_beats` + recorte ampliado) e som
+  (`video_watch`, que é alerta e não veredito).
+- **Legenda com o vídeo rodando**, nunca tour de câmera sobre foto parada.
 
 ## Funciona hoje
 
 Imagem e edição de imagem (grátis, com referências, em paralelo); vídeo por Animar, Frames,
 Ingredientes, Gemini e auto entre as duas cotas; Prolongar; edição de vídeo por texto; cotas;
-revisão com marcações no painel do Claude; montagem local (`video_compose`: cenas, câmera por
-pontos em foto, legendas com 24 fontes, 7 efeitos, 9 animações e setas, voz, música com
+revisão com marcações no painel do Claude; UGC pelo Muse e uma porta só (`criar_midia`);
+montagem local (`video_compose`: cenas, câmera por pontos em foto, legendas com 24 fontes, 7 efeitos, 9 animações e setas, voz, música com
 ducking, logo animada); voz com emoção (`gemini_tts`, conferida por transcrição); revisão
 do vídeo com som pelo Gemini via API (`video_watch`); zoom out por outpaint (`flow_zoom_out`);
 `pasta` para salvar na pasta do usuário; seta com a ponta num x exato (`tip`).
 
-Corrigido pelo teste da pizza (11/12): logo com quique ficava com 55% do tamanho (o ffmpeg trava
-o tamanho no 1º quadro; agora o quique é desenhado em quadros de tamanho fixo); trava de câmera
-recusava "no pan" e "a fatia inclina" (agora entende negação e só lê a câmera); `flow_edit_image`
-esperava o botão Animar (timeout de 30 s) e devolvia o `item_id` da imagem anterior; foto local
-que não veio do Flow agora é editada por geração com referência; `google_quota` não manda mais
-Frames para o Gemini.
-
 ## Em aberto
 
-- [ ] Teste real de `flow_zoom_out` e das correções do `flow_edit_image` (timeout e `item_id`)
+- [ ] Teste real das correções do `flow_edit_image` (timeout e `item_id`); `flow_zoom_out` já
+      testado (11/12), conferir se a proibição de marca inventada funcionou
 - [ ] `gemini_tts`: o `words` transcreve "pede" como "pé-de" e fica uma respiração audível entre
       frases
 - [ ] `review_open`: `show_pane` falhou num chat ("janela indisponível")
-
 - [ ] Vídeo Frames do comercial em camadas (10/12): o pão caiu uma vez só, mas surgiram um
       segundo cream cheese e uma segunda farofa, e as camadas pousaram quase juntas. Testar
       uma camada por geração ou um comando com tempos por camada

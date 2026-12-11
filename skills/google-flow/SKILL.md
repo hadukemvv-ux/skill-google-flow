@@ -50,23 +50,19 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
    mexe é o produto. Diga como cada material se comporta (`spec.physics`): queijo estica,
    frango se solta em fiapos, folhas dobram, pão quica, migalhas voam. Sem isso tudo cai como
    bloco rígido.
-8. **Confira quadro a quadro** (`video_beats`) antes de entregar. Defeitos comuns: camada que
-   sobe de novo, ingrediente que surge do nada, segundo pão caindo. Corte o trecho ruim no
-   `video_compose` e feche na foto final. Nunca emende duas gerações da mesma ação.
-   **Assista também com som** (`video_watch`): o Gemini vê o vídeo inteiro em movimento e
-   ouve o áudio. Pega o que a folha de quadros não mostra: fantasma em transição, corte seco,
-   narração picotada, voz fora de sincronia, música alta. Use em cada vídeo gerado, em cada
-   `video_compose` final e em cada voz do `gemini_tts` (palavras a mais, como um suspiro que
-   virou "Ai"). Os tempos dele são aproximados (~0,5 s; no áudio puro podem errar mais): para
-   posição de seta e tempo exato use `video_beats`, e para o tempo das palavras o `words` do TTS.
-   O vídeo sobe para a API do Gemini com a chave do usuário e é apagado depois.
-   **`video_watch` é alerta, não veredito.** Acerta áudio e defeitos grandes de movimento, mas
-   não viu uma borda que surgiu do nada, muda de opinião sobre setas entre renders iguais e
-   transcreve respiração como palavra. Para slop e seta, confirme sempre com recorte ampliado
-   da região que se mexe (`ffmpeg -vf crop=...,scale=...` em vários instantes): a folha de
-   quadros pequena não basta. Desconfie de toda borda ou objeto que "aparece" entre quadros.
-   Transição `slideup` mostra a tela dividida de propósito; avise isso na pergunta à
-   `video_watch`.
+8. **Confira antes de entregar**, em duas frentes:
+   - **Quadros:** `video_beats` (folha de quadros) e, para o que se mexe e para cada seta,
+     recorte ampliado (`ffmpeg -vf crop=...,scale=...` em vários instantes); a folha pequena não
+     basta. Defeitos comuns: borda ou objeto que surge do nada, ingrediente duplicado, camada que
+     sobe de novo, segundo pão caindo. Corte o trecho ruim no `video_compose` e feche na foto
+     final. Nunca emende duas gerações da mesma ação.
+   - **Com som:** `video_watch` (o Gemini vê o vídeo em movimento e ouve o áudio, pela chave do
+     usuário; o arquivo é apagado depois) em cada vídeo gerado, em cada montagem final e em cada
+     voz do `gemini_tts`. É **alerta, não veredito**: acerta áudio, sincronia, palavra a mais e
+     defeito grande de movimento, mas já deixou passar uma borda inventada, mudou de opinião
+     sobre setas iguais e ouviu respiração como palavra. Tempos dele são aproximados (~0,5 s);
+     tempo exato vem do `video_beats` e do `words` do TTS. Transição `slideup` mostra a tela
+     dividida de propósito: avise na pergunta.
 9. **Mais longo:** câmera lenta grátis (`speed` 0.5–0.6 + `interpolate`) ou `flow_extend_video`
    (Prolongar, 3 créditos/s). **Nunca divida no editor do Flow um vídeo com Prolongar**: o Flow
    refaz o prolongamento e cobra. `flow_fix_segment` (trecho, 3 créditos/s) é experimental.
@@ -75,18 +71,23 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
     um "Ai" falado), `style` curto de 3 a 5 palavras (longo é lido em voz alta), depois
     `video_compose` com `voice` (a música abaixa sozinha sob a voz).
 11. **Legenda entra no momento que ela nomeia** (tempos do `video_beats` divididos pela
-    `speed`). Uma fonte de impacto + uma de marca. Animação pelo sentido: `drop` quando algo
-    pousa, `stamp` para preço, `words` para frase, `blur`/`spread` para a marca. Efeitos:
-    sombra, sombra3d, relevo, neon, contorno, degrade. `*palavra*` ganha a cor de destaque.
-12. **Marca no fechamento:** logo em PNG sem fundo, `logo` com `start` (entra com quique).
-    `width` é a largura final na tela (0,45 = 45%); `position` aceita `top`, `bottom`, `center`
-    e os quatro cantos.
+    `speed`), **sempre com o vídeo rodando** por baixo, nunca sobre foto parada. Uma fonte de
+    impacto + uma de marca. Animação pelo sentido: `drop` quando algo pousa, `stamp` para preço,
+    `words` para frase, `blur`/`spread` para a marca. Efeitos: sombra, sombra3d, relevo, neon,
+    contorno, degrade. `*palavra*` ganha a cor de destaque.
     **Seta no ingrediente:** meça o alvo na folha de quadros do vídeo final e passe `y` (altura)
     e `tip` (x onde a ponta encosta). O rótulo fica do lado `arrow` e encolhe ou quebra em duas
-    linhas sozinho para caber. Confira com recorte ampliado.
+    linhas sozinho para caber.
+12. **Marca no fechamento:** logo em PNG sem fundo, `logo` com `start` (entra com quique).
+    `width` é a largura final na tela (0,45 = 45%); `position`: `top`, `bottom`, `center` ou um
+    dos quatro cantos.
 13. **Revisão do usuário:** `review_open` abre a imagem ou o vídeo no painel de navegador do
     Claude (abra a `url` devolvida); ele circula, comenta e envia; leia com `review_result`.
     Aplique com `flow_edit_image` (grátis) ou `flow_edit_video` (24 créditos).
+14. **Entregue os arquivos:** um MCP não consegue anexar vídeo na conversa (o cliente só mostra
+    imagem vinda do MCP; vídeo vira caminho em disco). Todo resultado traz `anexar.arquivos`:
+    logo depois de gerar, envie cada um com a ferramenta de envio do cliente (no Claude:
+    `SendUserFile`, `display: "render"`). Sem isso o usuário não vê o vídeo.
 
 ## Qual ferramenta (uma porta só: `criar_midia`)
 
@@ -130,28 +131,24 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
 8. **Mudar só um pedaço:** o Muse não tem seleção. Edite a imagem com `flow_edit_image`
    (círculos + texto) e passe o resultado ao Muse como referência.
 9. O Muse recusa criança gerada e pessoas reais. Nunca peça nada disso.
-10. **Entregar o arquivo (obrigatório):** o MCP **não consegue** anexar vídeo na conversa
-    sozinho. O cliente só mostra como imagem o que vem do MCP como imagem; um vídeo vira
-    caminho em disco. Por isso o resultado traz `anexar.arquivos` (e um `resource_link` por
-    arquivo): logo depois de gerar, envie cada um ao usuário com a ferramenta de envio de
-    arquivos do cliente (no Claude: `SendUserFile`, `display: "render"`). Sem esse passo o
-    usuário não vê o vídeo.
+10. **Entregue o vídeo** ao usuário logo depois de gerar (regra 14).
 
-## Receita: produto montando em camadas (comercial curto)
+## Receita: produto montando em camadas (comercial curto, ~12 s)
 
-1. Imagem grátis das **camadas separadas** a partir da foto final (mesmo fundo e câmera,
-   camadas com espaço entre si, ingredientes reais do produto).
-2. `flow_frames_video`: início = camadas, fim = foto final; camadas caem de baixo para cima,
-   câmera travada. Confira e anote onde cortar.
-3. `video_compose` (a `duration` de cada cena é o tempo de SAÍDA; com `speed` ela usa
+O vídeo roda o tempo todo; legenda e seta entram por cima, no momento de cada queda.
+1. **Imagens (grátis):** a foto final melhorada e, a partir dela, as **camadas separadas**
+   (mesmo fundo e câmera, espaço entre as camadas, só os ingredientes reais, com o objeto
+   inteiro no quadro). Mostre as duas e espere o ok.
+2. **`flow_frames_video`** (24 créditos): início = camadas, fim = foto final; as camadas caem
+   de baixo para cima, câmera travada. Confira (regra 8) e anote onde cortar.
+3. **`video_compose`** (a `duration` de cada cena é o tempo de SAÍDA; com `speed` ela usa
    `duration × speed` do original, e o `plan_only` mostra esse trecho em `source`):
-   - cena 1, a imagem das camadas com `motion: "path"` (câmera para em cada camada e sobe:
-     pontos `{t, y, zoom}`) e legendas com seta (`arrow: left|right`, `y` da camada na tela,
-     `tip` = x do ingrediente) nomeando cada ingrediente;
-   - cena 2, a queda em câmera lenta, com o nome do produto embaixo;
-   - cena 3, a foto final com zoom in e a logo entrando.
-4. Com voz: escreva a fala para os tempos das cenas (`gemini_tts`), transcreva com
-   `video_beats`/whisper se precisar dos tempos exatos, e passe em `voice`.
+   - abertura: o começo do clipe com o título;
+   - quedas em câmera lenta (`speed` 0.5 + `interpolate`), com uma seta (`tip`) nomeando cada
+     ingrediente no momento em que ele pousa;
+   - fechamento: a foto final com zoom in e a logo entrando (`smoothup` antes).
+4. **Voz (só se pedirem):** `gemini_tts` com a fala nos tempos das cenas; o `words` do
+   resultado dá o tempo de cada palavra; passe em `voice`.
 
 ## Segurança
 

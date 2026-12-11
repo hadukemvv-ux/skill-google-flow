@@ -55,7 +55,6 @@ VIDEO_MODELS = {
     "omni": re.compile(r"^\s*omni\b", re.I),        # Omni 1.2 Flash: default, best quality (720p = 24 cr)
     "veo_lite": re.compile(r"^\s*veo 3\.1\s*-\s*lite", re.I),  # economy (10 cr)
 }
-RX_VEO_LITE = re.compile(r"^\s*veo 3\.1\s*-\s*lite\s*$", re.I)
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX_COST = re.compile(r"usar\s+(\d+)\s*cr[ée]ditos?|use\s+(\d+)\s*credits?", re.I)
 

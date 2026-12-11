@@ -30,8 +30,6 @@ MODELS = ("gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")  # newest firs
 VOICES = ("Achernar Achird Algenib Algieba Alnilam Aoede Autonoe Callirrhoe Charon Despina "
           "Enceladus Erinome Fenrir Gacrux Iapetus Kore Laomedeia Leda Orus Puck Pulcherrima "
           "Rasalgethi Sadachbia Sadaltager Schedar Sulafat Umbriel Vindemiatrix Zephyr Zubenelgenubi").split()
-TAGS_HINT = ("[whispers] [shouting] [excited] [scared] [angry] [sad] [laughs] [sighs] [surprised] "
-             "[slow] [fast] [softly] [loud] - put them before the words they change")
 
 
 class TTSError(Exception):
