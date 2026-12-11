@@ -150,6 +150,18 @@ class Muse(Flow):
     async def _new_thread(self) -> None:
         """A new parallel conversation, so generations never pile up in the main chat."""
         page = self.page
+        # the sidebar already shows a "Nova conversa paralela" button next to "Conversas paralelas"
+        direct = page.get_by_role("button", name=RX_NEW_THREAD)
+        if await direct.count():
+            try:
+                await direct.first.click(timeout=8000)
+                await page.wait_for_timeout(1500)
+                await page.get_by_role("textbox", name=RX_BOX).first.wait_for(timeout=15000)
+                return
+            except Exception as e:
+                raise FlowError("Não consegui abrir uma conversa nova no Muse (botão Nova conversa paralela "
+                                f"da barra lateral): {e.__class__.__name__}.") from e
+        # older layout: open the conversations menu first
         try:
             await page.get_by_role("button", name=RX_THREADS).first.click(timeout=8000)
             await page.wait_for_timeout(800)
