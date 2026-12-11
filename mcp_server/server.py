@@ -26,6 +26,8 @@ except ImportError:  # mcp 1.x
 sys.path.insert(0, str(Path(__file__).parent))
 from flow_driver import Flow, FlowError, item_for_file, open_login_window  # noqa: E402
 from gemini_driver import Gemini  # noqa: E402
+from muse_driver import MUSE, UGC_FIELDS, UGC_REQUIRED, Muse, ugc_prompt  # noqa: E402
+import router  # noqa: E402
 import prompt_refiner as refiner  # noqa: E402
 import post  # noqa: E402
 import tts  # noqa: E402
@@ -47,7 +49,12 @@ Videos (spend credits or Gemini quota: dry_run and confirm first; always pass it
 - with a photo the camera stays still (zoom in, or back out to the original framing): moving
   it makes the model invent the room; the product moves instead (float, turn, assemble);
 - longer with continuity: flow_extend_video; change a finished video: flow_edit_video.
-Check both quotas with google_quota. Finish with video_compose (ffmpeg, free)."""
+Check both quotas with google_quota. Finish with video_compose (ffmpeg, free).
+Muse (muse.ai, Meta's agent, same Edge profile, Meta login once with muse_login): UGC for
+affiliates (a person with the product, "phone video"), spends the user's free Muse plan, not
+Google. muse_generate_video / muse_generate_image; muse_quota.
+One door for bots: criar_midia reads the request and picks Muse (UGC), Flow (ad motion) or
+Gemini (brand image); a tool named in the request wins."""
 
 mcp = MCPServer("google-flow", instructions=INSTRUCTIONS)
 _lock = asyncio.Lock()  # one browser per server process; a file lock covers other sessions
@@ -583,6 +590,136 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
         r = await asyncio.to_thread(post.compose, spec)
     except (post.PostError, KeyError, ValueError) as e:
         return _err(str(e))
+    return _with_previews(r)
+
+
+def _ugc(prompt: str, spec: dict | None, kind: str, aspect: str) -> tuple[str | None, list | None]:
+    try:
+        return ugc_prompt(prompt, spec, kind, aspect), None
+    except FlowError as e:
+        return None, _err(str(e))
+
+
+@mcp.tool()
+def muse_login() -> str:
+    """Open a normal Edge window on the same MCP profile at muse.ai so the user signs in to the
+    Meta account once (the Google login stays). The user must close that window afterwards.
+    Call this when a muse_ tool says the profile is not signed in to Muse."""
+    return open_login_window(MUSE)
+
+
+@mcp.tool()
+async def muse_quota() -> dict:
+    """Muse usage (Settings > General): free weekly plan % used and reset day, extra tokens %
+    used and how many are left. Measured 2026-12-11: one 10 s UGC video = ~2% of the free plan
+    (~50 videos/week); the free plan is spent before the extra tokens."""
+    return await _run(Muse, "quota")
+
+
+@mcp.tool()
+async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
+                              references: list[str] | None = None, drive_folder: str | None = None,
+                              dry_run: bool = False) -> list:
+    """One realistic UGC video (~8-10 s, with sound) made by Muse (Meta's agent at muse.ai),
+    in a NEW parallel conversation, downloaded to Downloads/google-flow. Spends the user's free
+    Muse plan (~2% per video), not Google credits. Best for affiliate videos: a person showing,
+    using or talking about a product, filmed like a phone video. ~2 min.
+
+    spec fields (Portuguese; * = required): produto*, pessoa*, cena*, acao*, fala (exact words in
+      quotes, pt-BR, ~25 words max), tom, camera, som, manter, evitar. Or a free prompt of 20+ words.
+    references: the product photo(s); describe in spec.manter what must stay identical.
+    drive_folder: also ask Muse to save the video in the user's Google Drive (needs the Google
+      Drive connector ON inside Muse; the first time Muse asks for approval on muse.ai, and
+      "Sempre permitir" frees the next ones).
+    Muse refuses some requests (children, real people). Confirm with the user before spending;
+    dry_run opens the conversation and attaches the references without sending."""
+    final, err = _ugc(prompt, spec, "video", aspect)
+    if err:
+        return err
+    r = await _run(Muse, "generate_video", final, references=references, drive_folder=drive_folder,
+                   dry_run=dry_run)
+    return _done(r, final)
+
+
+@mcp.tool()
+async def muse_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
+                              references: list[str] | None = None, drive_folder: str | None = None,
+                              dry_run: bool = False) -> list:
+    """One realistic UGC-style image made by Muse, same rules and spec fields as
+    muse_generate_video. Muse has no area selection: to change only part of an image, edit it
+    with flow_edit_image (circles + text) and pass the result to Muse as a reference."""
+    final, err = _ugc(prompt, spec, "image", aspect)
+    if err:
+        return err
+    r = await _run(Muse, "generate_image", final, references=references, drive_folder=drive_folder,
+                   dry_run=dry_run)
+    return _done(r, final)
+
+
+@mcp.tool()
+async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
+                      references: list[str] | None = None, formato: str = "9:16",
+                      ferramenta: str = "auto", fallback: bool = True, dry_run: bool = False) -> list:
+    """ONE door for every bot. Reads `pedido` (what the person asked, in their words) and picks:
+    - UGC for affiliates (person with the product, phone video, review, Shopee/TikTok) -> Muse
+    - motion for an ad (cinematic, logo animation, layers, launch) -> Google Flow (needs a start
+      image in references; make it first for free with flow_generate_image)
+    - brand image, thumbnail, cover, art (Fluxion) -> Gemini (Nano Banana)
+    ferramenta: auto | muse | flow | gemini (a tool named in pedido also wins).
+    prompt/spec: the command, in the format of the chosen tool (Muse: Portuguese UGC spec with
+    produto, pessoa, cena, acao...; Flow/Gemini: the English spec of refine_prompt). Call with
+    dry_run=True first: it returns the choice, the reason and the fields that tool needs.
+    fallback: if Muse refuses or its plan is out, the video goes to the Gemini allowance.
+    Video spends quota: confirm with the user before a real call."""
+    try:
+        choice = router.route(pedido, ferramenta)
+    except ValueError as e:
+        return _err(str(e))
+    tool, kind = choice["tool"], choice["kind"]
+    if dry_run and not (prompt or spec):
+        need = ({"fields": UGC_FIELDS, "required": list(UGC_REQUIRED)} if tool == "muse"
+                else {"fields": refiner.fields(kind), "required": list(refiner.required(kind))})
+        return [json.dumps({**choice, "needs": need}, ensure_ascii=False, indent=1)]
+    if tool == "muse":
+        final, err = _ugc(prompt, spec, kind, formato)
+        if err:
+            return err
+        r = await _run(Muse, "generate_video" if kind == "video" else "generate_image", final,
+                       references=references, dry_run=dry_run)
+        if fallback and kind == "video" and not dry_run and isinstance(r, dict) and "error" in r:
+            first = r["error"]
+            r = await _run(Gemini, "generate_video", final, aspect=formato, references=references)
+            if isinstance(r, dict):
+                r["fallback_from_muse"] = first
+                choice["why"] += "; o Muse falhou, foi para a cota do Gemini"
+    elif tool == "flow":
+        if kind == "image":
+            final, err = _refine(prompt, spec, "image")
+            if err:
+                return err
+            r = await _run(Flow, "generate_image", final, aspect=formato, references=references)
+        else:
+            if not references:
+                return _err("Motion no Flow parte de uma imagem: gere a primeira com flow_generate_image "
+                            "(grátis) e passe o arquivo em references.")
+            final, err = _refine(prompt, spec, "video", anchored=True)
+            if err:
+                return err
+            r = await _run(Flow, "frames_video", final, references[0],
+                           references[1] if len(references) > 1 else None, aspect=formato, dry_run=dry_run)
+    else:
+        final, err = _refine(prompt, spec, kind, anchored=kind == "video" and bool(references))
+        if err:
+            return err
+        if kind == "image":
+            r = await _run(Gemini, "generate_image", final, aspect=formato, references=references)
+        else:
+            r = await _run(Gemini, "generate_video", final, aspect=formato, references=references,
+                           dry_run=dry_run)
+    if isinstance(r, dict):
+        r["route"] = choice
+        if "error" not in r:
+            r["prompt_used"] = final
     return _with_previews(r)
 
 

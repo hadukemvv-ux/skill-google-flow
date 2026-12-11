@@ -1,10 +1,11 @@
 ---
 name: google-flow
 description: >
-  Gera e edita imagens e vídeos no Google Flow e no Gemini com o login Google do próprio
-  usuário, usando as duas cotas da mesma assinatura. Use quando pedirem imagem, foto de
-  produto, edição de imagem ou de vídeo, vídeo curto, comercial, locução ou vídeo mais longo,
-  inclusive a partir de uma foto do usuário. Requer o MCP google-flow.
+  Gera e edita imagens e vídeos no Google Flow, no Gemini e no Muse (agente da Meta) com os
+  logins do próprio usuário. Escolhe sozinha: UGC de afiliado vai para o Muse, motion de
+  propaganda para o Flow, imagem de marca para o Gemini. Use quando pedirem imagem, foto de
+  produto, edição, vídeo curto, UGC, comercial, locução ou vídeo mais longo, inclusive a partir
+  de uma foto do usuário. Requer o MCP google-flow.
 ---
 
 # Google Flow
@@ -53,6 +54,39 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
     Claude (abra a `url` devolvida); ele circula, comenta e envia; leia com `review_result`.
     Aplique com `flow_edit_image` (grátis) ou `flow_edit_video` (24 créditos).
 
+## Qual ferramenta (uma porta só: `criar_midia`)
+
+Passe o pedido da pessoa em `pedido`; a skill escolhe e explica por quê (`route.why`).
+
+| Pedido parece com | Vai para |
+|---|---|
+| UGC de afiliado: pessoa mostrando, usando ou falando do produto, "vídeo de celular", review, Shopee/TikTok | **Muse** (`muse_generate_video`) |
+| Motion de propaganda: cinematográfico, logo animada, camadas, lançamento | **Flow** (`flow_frames_video`; precisa de imagem inicial) |
+| Imagem de marca, thumbnail, capa, arte, mascote | **Gemini** (`gemini_generate_image`) |
+| Narração · montagem com legenda e música | `gemini_tts` · `video_compose` |
+
+Se o pedido nomear a ferramenta ("pelo Flow"), ela vale. Se o Muse recusar ou a cota dele
+acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_midia` com
+`dry_run=True` sem comando: volta a escolha e os campos que aquela ferramenta pede.
+
+## Muse (UGC de afiliado)
+
+1. **Login uma vez:** `muse_login` abre o Edge do mesmo perfil no muse.ai; a pessoa entra
+   com a conta Meta e fecha a janela.
+2. **Comando em português**, como se falasse com uma pessoa: `spec` com `produto`, `pessoa`,
+   `cena`, `acao` (obrigatórios), `fala` (palavras exatas entre aspas, até ~25), `tom`,
+   `camera` (padrão: celular na mão, vertical), `som`, `manter`, `evitar`. Pedido curto é
+   recusado.
+3. **Foto do produto vai em `references`** e o que não pode mudar em `spec.manter`.
+4. **Cota:** `muse_quota`. 1 vídeo de 10 s gasta ~2% do plano grátis semanal (~50 por
+   semana). Confirme com o usuário antes de gerar; `dry_run` abre a conversa e anexa sem enviar.
+5. **Cada geração abre uma conversa paralela nova** (não mistura com a conversa principal).
+6. **Para levar o vídeo ao Drive** use `drive_folder` (precisa do conector Google Drive ligado
+   dentro do Muse; na primeira vez o Muse pede aprovação no muse.ai).
+7. **Mudar só um pedaço:** o Muse não tem seleção. Edite a imagem com `flow_edit_image`
+   (círculos + texto) e passe o resultado ao Muse como referência.
+8. O Muse recusa criança gerada e pessoas reais. Nunca peça nada disso.
+
 ## Receita: produto montando em camadas (comercial curto)
 
 1. Imagem grátis das **camadas separadas** a partir da foto final (mesmo fundo e câmera,
@@ -72,6 +106,8 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
 
 - Nunca imprima nem salve cookies, tokens ou a chave da API.
 - Não publique nada nem gaste créditos sem o usuário confirmar.
+- Nunca aprove sozinho um cartão de aprovação do Muse; quem aprova é o usuário, no muse.ai.
 - Links do Flow (`flow-content.google/...`) são assinados e expiram; não os exponha.
 
-Detalhes internos (RPCs, custos medidos, reCAPTCHA): [`FINDINGS.md`](../../FINDINGS.md).
+Detalhes internos (RPCs, custos medidos, reCAPTCHA): [`FINDINGS.md`](../../FINDINGS.md) e
+[`FINDINGS-muse.md`](../../FINDINGS-muse.md).

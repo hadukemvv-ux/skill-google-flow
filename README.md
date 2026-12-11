@@ -1,15 +1,17 @@
 # skill-google-flow
 
-Dirija o **Google Flow** e o **Gemini** (imagem, edição, vídeo, voz) a partir do Claude ou de
-qualquer agente que fale MCP, com a sua própria conta Google. Aproveita as **duas cotas** da
-mesma assinatura e obriga o agente a escrever comandos refinados antes de gastar.
+Dirija o **Google Flow**, o **Gemini** e o **Muse** (agente da Meta) a partir do Claude ou de
+qualquer agente que fale MCP, com as suas próprias contas. Uma porta só, `criar_midia`, escolhe a
+ferramenta pelo pedido: UGC de afiliado no Muse, motion de propaganda no Flow, imagem de marca no
+Gemini. Obriga o agente a escrever comandos refinados antes de gastar.
 
 > ⭐ Se isso te for útil, deixa uma estrela.
 
 Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT](LICENSE)
 
-> ⚠️ Uso **não oficial**. Dirige o site com a sua sessão, pode quebrar quando o Google mudar
-> algo e gasta a cota do seu plano. Use só na sua conta. Não é afiliado ao Google nem à Anthropic.
+> ⚠️ Uso **não oficial**. Dirige os sites com a sua sessão, pode quebrar quando o Google ou a
+> Meta mudarem algo, gasta a cota do seu plano e pode ir contra os termos desses serviços. Use
+> só na sua conta, por sua conta e risco. Não é afiliado ao Google, à Meta nem à Anthropic.
 
 ## O que faz
 
@@ -22,6 +24,8 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 | Voz com emoção (sussurro, empolgação, riso...) pelo Gemini TTS | API do Gemini, plano grátis |
 | Montagem final: cenas, câmera em foto, legendas com efeitos e setas, voz, música, logo | ffmpeg local, grátis |
 | Revisão: você circula e comenta na imagem ou no vídeo, dentro do Claude | grátis |
+| Vídeo UGC realista (pessoa com o produto, 8–10 s, com som) pelo Muse | ~2% do plano grátis semanal do Muse |
+| `criar_midia`: um pedido, a skill escolhe Muse, Flow ou Gemini | o da ferramenta escolhida |
 
 ## Conteúdo
 
@@ -29,12 +33,13 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
   ferramentas no [README do servidor](mcp_server/README.md).
 - [skills/google-flow/SKILL.md](skills/google-flow/SKILL.md): as regras que o agente segue.
 - [FINDINGS.md](FINDINGS.md): como o Flow funciona por dentro (chamadas, custos, reCAPTCHA).
+- [FINDINGS-muse.md](FINDINGS-muse.md): como o Muse funciona por dentro (telas, cota, Drive).
 - [ROADMAP.md](ROADMAP.md): decisões e próximos passos.
 
 ## Login e privacidade
 
-Você faz login **uma vez**, num Edge normal aberto pelo `flow_login`. Depois tudo roda
-invisível. Os cookies ficam só na sua máquina; o MCP não digita senha nem contorna verificação.
+Você faz login **uma vez**, num Edge normal: `flow_login` para o Google e `muse_login` para a
+conta Meta (mesmo perfil). Depois tudo roda invisível. Os cookies ficam só na sua máquina; o MCP não digita senha nem contorna verificação.
 
 ## Créditos
 

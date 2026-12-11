@@ -177,10 +177,13 @@ def _edge() -> Path:
     raise FlowError("Microsoft Edge não encontrado.")
 
 
-def open_login_window() -> str:
+def open_login_window(url: str = FLOW) -> str:
     """Open a plain (non-automated) Edge on the MCP profile so the user can sign in."""
     PROFILE.mkdir(parents=True, exist_ok=True)
-    subprocess.Popen([str(_edge()), f"--user-data-dir={PROFILE}", "--no-first-run", FLOW])
+    subprocess.Popen([str(_edge()), f"--user-data-dir={PROFILE}", "--no-first-run", url])
+    if url != FLOW:
+        return (f"Abri o Edge no perfil do MCP ({PROFILE}) em {url}. Faça login e "
+                "depois FECHE essa janela do Edge antes de usar as outras ferramentas.")
     return (f"Abri o Edge no perfil do MCP ({PROFILE}). Faça login no Google e abra o Flow; "
             "depois FECHE essa janela do Edge antes de usar as outras ferramentas.")
 
