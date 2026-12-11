@@ -322,7 +322,8 @@ ZOOM_OUT_PROMPT = (
     "perspective, colour and grain, so the result is ONE seamless photo where the subject looks smaller "
     "and complete, with its full outline and space around it. Keep the centre photo identical (same "
     "product, same ingredients, same position). No grey left, no frame, no visible seam, no new objects "
-    "on the subject, no text.")
+    "on the subject, no text, and no brand names, logos or labels added to any object (keep bottles, "
+    "boxes and packaging exactly as plain as they are in the photo).")
 
 
 @mcp.tool()
