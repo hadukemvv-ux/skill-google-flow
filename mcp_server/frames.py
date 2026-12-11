@@ -159,7 +159,9 @@ def seam(a: str, b: str, name: str | None = None) -> dict:
     sheet = work / f"{tag}.jpg"
     _ff(["-loglevel", "error", "-i", str(sa), "-i", str(sb), "-filter_complex",
          f"[0]scale={w}:{h},format=rgb24,split[a1][a2];[1]scale={w}:{h},format=rgb24,split[b1][b2];"
-         f"[a2][b2]blend=all_mode=difference,eq=brightness=0.05:contrast=3[d];[a1][b1][d]hstack=3",
+         "[a2]format=gray[ag];[b2]format=gray[bg];"
+         "[ag][bg]blend=all_mode=difference,eq=contrast=3,format=rgb24[d];"
+         "[a1][b1][d]hstack=3",
          "-frames:v", "1", "-q:v", "2", str(sheet)])
     out = {"a": str(fa), "b": str(fb), "ssim": score, "veredito": verdict(score),
            "limites": {"sem_salto": SSIM_OK, "parecido": SSIM_NEAR},
