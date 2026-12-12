@@ -27,6 +27,9 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
   andamento passou do `jwpduf` para o `iFxMud`; o arquivo segue em `flow-content.google/video/`.
   Testado ao vivo em 12/12: gerar, lote, zoom out, editar (instrução e marcação), Frames 24 créditos.
   Gemini (imagem) sem mudança.
+  Prolongar (+4 s, 12 créditos) e editar vídeo (noite, 42 créditos em 12 s) testados ao vivo em
+  12/12: ambos voltam como versão nova do mesmo item. Editar cobra pela duração e pode trocar objetos
+  citados no pedido ("luminária" virou objeto e tomou o lugar da garrafa): não cite objetos que não quer ver.
 - **Imagem sempre no Flow** (ilimitada e grátis no PRO). O Gemini gasta a janela dele: só quando
   pedido ou de reserva se o Flow falhar e o Gemini tiver cota (`google_quota` → `image_plan`).
 - **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.
