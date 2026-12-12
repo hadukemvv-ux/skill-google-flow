@@ -802,14 +802,20 @@ class Flow:
             raise FlowError("O Flow recusou o pedido de vídeo: " + re.sub(r"\s+", " ", body)[:300])
         m = re.search(r'"eb1hJf","\[null,(\d+)', body)
         credits_left = int(m.group(1)) if m else None
-        # Status polls (jwpduf) carry [mediaId, projectId, itemId, ...] and a state: 2 running, 3 done.
+        # Status polls carry [jobId, projectId, itemId, ...] and a state: 2 running, 3 done. The
+        # poll RPC was jwpduf until Dec 2026 and is iFxMud now (the same one images use, so only
+        # read the polls of THIS job, named in the eb1hJf answer).
         rx_poll = re.compile(rf'\\*"({UUID})\\*",\\*"({UUID})\\*",\\*"({UUID})\\*",null,null,\[\[')
+        mine = rx_poll.search(body)
+        job = mine.group(1) if mine else None
         deadline = time.monotonic() + timeout_s
         item_id, status = None, None
         while time.monotonic() < deadline:
             await page.wait_for_timeout(5000)
             for text in reversed(seen):
-                if '"jwpduf"' not in text:
+                if '"jwpduf"' not in text and '"iFxMud"' not in text:
+                    continue
+                if job and job not in text:
                     continue
                 ids = rx_poll.search(text)
                 st = re.findall(r"null,\[(\d)\],1", text)
