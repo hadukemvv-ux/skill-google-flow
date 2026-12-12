@@ -457,9 +457,10 @@ class Flow:
                     old.append((urls, _item_from_body(body, exclude=exclude)))
                 return
             if rpc == "Z9cAtf":
+                # every job created after the click is ours; an edit is a new version of the SAME
+                # item (the job carries the edited item's id), so `exclude` does not apply here
                 for j, it in _jobs_in(body):
-                    if it not in exclude:
-                        jobs.setdefault(j, it)
+                    jobs.setdefault(j, it)
             # each job's slice of the body runs up to the next job (or the end)
             starts = [(mm.start(), mm.group(1)) for mm in RX_JOB.finditer(body)]
             for k, (pos, j) in enumerate(starts):
