@@ -23,7 +23,10 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
 - **Protocolo novo do Flow (dez/2026)**: imagem não volta mais no `ogiZ0b`. O `Z9cAtf` cria um trabalho
   `[job, projeto, item]` e a página consulta o `iFxMud` até o status 3, com a imagem em
   `lh3.googleusercontent.com/asb/...` (pedir `=s0` para o tamanho cheio). O antigo fica como reserva.
-  Edição por marcação (`as29s`) ainda em ajuste.
+  Edição (instrução ou marcação) vira nova versão do MESMO item. Vídeo: envio segue no `eb1hJf`, mas o
+  andamento passou do `jwpduf` para o `iFxMud`; o arquivo segue em `flow-content.google/video/`.
+  Testado ao vivo em 12/12: gerar, lote, zoom out, editar (instrução e marcação), Frames 24 créditos.
+  Gemini (imagem) sem mudança.
 - **Imagem sempre no Flow** (ilimitada e grátis no PRO). O Gemini gasta a janela dele: só quando
   pedido ou de reserva se o Flow falhar e o Gemini tiver cota (`google_quota` → `image_plan`).
 - **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.

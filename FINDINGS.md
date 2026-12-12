@@ -168,3 +168,5 @@ Abas do seletor: Tudo, Estilo, Imagens, Vídeos, **Vozes**, **Personagens**, **A
 ## Dez/2026: geração assíncrona
 
 Gerar imagem: `Z9cAtf` devolve `[[["<job>","<projeto>","<item>",null,null,[...]]]]` (status 6); a página consulta `iFxMud` com `[["<job>"],null,null,[1]]` até o status 3, que traz a URL `https://lh3.googleusercontent.com/asb/<token>` (sem sufixo = prévia de 512 px; `=s0` = original). Edição por marcação passa por `as29s`.
+
+Vídeo: `eb1hJf` ainda envia e devolve `[job, projeto, item]`; o andamento vem no `iFxMud` (antes `jwpduf`), mesmo formato de estado (`null,[2],1` rodando, `[3]` pronto). A edição de imagem cria uma nova versão do mesmo item (o `Z9cAtf` traz o id do item editado).
