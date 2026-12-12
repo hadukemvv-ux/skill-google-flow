@@ -2,8 +2,8 @@
 
 Dirija o **Google Flow**, o **Gemini** e o **Muse** (agente da Meta) a partir do Claude ou de
 qualquer agente que fale MCP, com as suas próprias contas. Uma porta só, `criar_midia`, escolhe a
-ferramenta pelo pedido: UGC de afiliado no Muse, motion de propaganda no Flow, imagem de marca no
-Gemini. Obriga o agente a escrever comandos refinados antes de gastar.
+ferramenta pelo pedido: UGC de afiliado no Muse, motion de propaganda e imagens no Flow (ilimitadas
+no PRO), com o Gemini de reserva. Obriga o agente a escrever comandos refinados antes de gastar.
 
 > ⭐ Se isso te for útil, deixa uma estrela.
 

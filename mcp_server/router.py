@@ -2,7 +2,9 @@
 
 - UGC for affiliates (a person with the product, "smartphone video", review, unboxing) -> Muse
 - Motion for an ad (cinematic, brand animation, product reveal, logo)                 -> Google Flow
-- Brand image, thumbnail, photo edit                                                    -> Gemini (Nano Banana)
+- Any image (brand image, thumbnail, photo edit)                                       -> Google Flow
+  (images are unlimited and free there on PRO; Gemini spends its usage windows, so it is only the
+  fallback when Flow fails, or when the request names it)
 If the request names a tool ("no Flow", "pelo Muse", "com o Gemini"), that tool wins.
 """
 from __future__ import annotations
@@ -46,7 +48,8 @@ def route(request: str, tool: str = "auto") -> dict:
         if rx.search(text):
             return {"tool": name, "kind": kind, "why": f"o pedido nomeia {name}"}
     if kind == "image":
-        return {"tool": "gemini", "kind": "image", "why": "imagem de marca, thumbnail ou edição: Nano Banana"}
+        return {"tool": "flow", "kind": "image",
+                "why": "imagem: Google Flow (ilimitada e grátis no PRO; o Gemini gasta a cota dele)"}
     if RX_UGC.search(text):
         return {"tool": "muse", "kind": "video", "why": "UGC de afiliado: Muse (cota grátis da Meta)"}
     if RX_MOTION.search(text):

@@ -34,7 +34,7 @@ de saída.
 | `flow_login` · `flow_quota` · `google_quota` | Login (uma vez) · créditos do Flow · as duas cotas lado a lado |
 | `refine_prompt` | Mostra o comando final sem gerar. Toda geração recusa comando vago e aceita um `spec` estruturado |
 | `flow_generate_image` · `flow_generate_images` | Imagens (grátis), com `references`; várias diferentes em paralelo |
-| `gemini_generate_image` | Imagem pelo app do Gemini (cota do Gemini) |
+| `gemini_generate_image` | Imagem pelo app do Gemini (gasta a cota dele): só se pedirem ou de reserva quando o Flow falha |
 | `flow_edit_image` | Edita comentando em cima do objeto (pontos e/ou instrução), grátis; foto local só com instrução |
 | `flow_zoom_out` | Afasta a câmera numa foto (outpaint), grátis: o objeto inteiro com margem antes de um Frames |
 | `review_open` · `review_result` | Revisão no painel do Claude: o usuário circula e comenta (no vídeo, com o segundo) |
@@ -48,7 +48,7 @@ de saída.
 | `flow_download_video` | Baixa um vídeo pronto pelo `item_id` |
 | `gemini_tts` | Voz com emoção por etiquetas (`[excited]`, `[whispers]`, `[laughs]`...), 30 vozes, diálogo; WAV + tempo de cada palavra |
 | `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, 60 fps, encode só na GPU NVIDIA (NVENC), −14 LUFS; interpolação só se pedida (CPU) |
-| `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC), Flow (motion) ou Gemini (imagem). `dry_run` mostra a escolha e os campos |
+| `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC) ou Flow (motion e imagem, ilimitada no PRO); Gemini de reserva. `dry_run` mostra a escolha e os campos |
 | `muse_login` · `muse_quota` | Login na conta Meta (uma vez) · uso do plano grátis e dos tokens adicionais do Muse |
 | `muse_generate_video` · `muse_generate_image` | UGC realista pelo agente do Muse, numa conversa nova; vídeo com roteiro de venda em 10 s (gancho 0–2, problema 2–5, solução 5–8, fecho 8–10) sem fala, música nem texto, também em texto livre ("sem roteiro" desliga); `drive_folder` salva também no Google Drive |
 | `video_watch` | O Gemini assiste ao vídeo em movimento e ouve o áudio (sua chave da API): pega fantasma em transição, ingrediente duplicado, narração picotada, voz fora de sincronia. Também confere uma voz do `gemini_tts`. Tempos aproximados (~0,5 s) |

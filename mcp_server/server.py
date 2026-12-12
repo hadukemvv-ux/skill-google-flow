@@ -58,8 +58,9 @@ Check both quotas with google_quota. Finish with video_compose (ffmpeg, free).
 Muse (muse.ai, Meta's agent, same Edge profile, Meta login once with muse_login): UGC for
 affiliates (a person with the product, "phone video"), spends the user's free Muse plan, not
 Google. muse_generate_video / muse_generate_image; muse_quota.
-One door for bots: criar_midia reads the request and picks Muse (UGC), Flow (ad motion) or
-Gemini (brand image); a tool named in the request wins.
+One door for bots: criar_midia reads the request and picks Muse (UGC) or Flow (ad motion and
+EVERY image: unlimited and free on PRO); Gemini images only when named or as the fallback when
+Flow fails and the Gemini window has room; a tool named in the request wins.
 Delivery: results list the saved files in `anexar`; send them to the user with the client's
 file-sending tool (e.g. SendUserFile) right away. An MCP result cannot attach a video itself."""
 
@@ -583,6 +584,8 @@ async def _both_quotas() -> dict:
         "existem no Flow" if gem_ok else
         f"Flow (Gemini acima de {GEMINI_LIMIT_PCT}% ou indisponível)")
     out["gemini_has_room"] = gem_ok
+    out["image_plan"] = ("Flow: imagem ilimitada e grátis no PRO (0 créditos). Gemini só se o Flow falhar "
+                         "e ele tiver cota" + ("" if gem_ok else " (agora está sem folga)") + ".")
     out["flow_videos_left_omni"] = (flow_left // 24) if isinstance(flow_left, int) else None
     if cur is not None and week is not None:
         out["gemini_videos_left_now"] = max(0, min((GEMINI_LIMIT_PCT - cur) // GEMINI_VIDEO_PCT_5H,
@@ -597,6 +600,7 @@ async def google_quota() -> dict:
     """Both quotas of the user's ONE Google subscription, side by side, and where the next video
     should go. Flow: credits (Omni 720p = 24 per video; images free). Gemini: usage windows
     (current ~5 h and weekly, % used; images and videos there do NOT spend Flow credits).
+    Images: always Flow (unlimited, free on PRO), see image_plan; Gemini images spend its window.
     Call it before planning videos; prefer spending the Gemini allowance first, EXCEPT for what
     only Flow does: Frames (start + end image), extend, edit video, ingredients. Those always go
     to Flow, whatever video_plan says."""
@@ -827,12 +831,15 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
     - UGC for affiliates (person with the product, phone video, review, Shopee/TikTok) -> Muse
     - motion for an ad (cinematic, logo animation, layers, launch) -> Google Flow (needs a start
       image in references; make it first for free with flow_generate_image)
-    - brand image, thumbnail, cover, art (Fluxion) -> Gemini (Nano Banana)
+    - any image (brand image, thumbnail, cover, art) -> Google Flow: unlimited and free on PRO.
+      Gemini only when the request names it, or as the fallback when Flow fails AND the Gemini
+      usage window still has room (checked before spending it)
     ferramenta: auto | muse | flow | gemini (a tool named in pedido also wins).
     prompt/spec: the command, in the format of the chosen tool (Muse: Portuguese UGC spec with
     produto, pessoa, cena, acao...; Flow/Gemini: the English spec of refine_prompt). Call with
     dry_run=True first: it returns the choice, the reason and the fields that tool needs.
-    fallback: if Muse refuses or its plan is out, the video goes to the Gemini allowance.
+    fallback: if Muse refuses or its plan is out, the video goes to the Gemini allowance; if a
+      Flow image fails, it goes to Gemini only when its quota has room.
     Muse videos get the sales script (gancho, problema, solucao, fecho; see muse_generate_video). Video spends quota: confirm with the user before a real call.
     Afterwards send every path in `anexar` to the user with your client's file-sending tool."""
     try:
@@ -862,6 +869,19 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
             if err:
                 return err
             r = await _run(Flow, "generate_image", final, aspect=formato, references=references)
+            if fallback and isinstance(r, dict) and "error" in r:
+                # Flow images are unlimited, so a failure is a login/site problem: try Gemini, but
+                # only if its usage window still has room
+                first = r["error"]
+                q = await _both_quotas()
+                if q.get("gemini_has_room"):
+                    r = await _run(Gemini, "generate_image", final, aspect=formato, references=references)
+                    if isinstance(r, dict):
+                        r["fallback_from_flow"] = first
+                        choice["why"] += "; o Flow falhou e o Gemini tinha cota: gerado no Gemini"
+                else:
+                    r["gemini_sem_cota"] = ("O Flow falhou e o Gemini está acima do limite de uso; não "
+                                            "gerei em nenhum dos dois.")
         else:
             if not references:
                 return _err("Motion no Flow parte de uma imagem: gere a primeira com flow_generate_image "

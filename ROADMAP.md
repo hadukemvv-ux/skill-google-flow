@@ -20,6 +20,8 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
   cair para a CPU): libx264 + interpolação automática na CPU derrubava o notebook. Interpolação
   só quando o usuário pede, com aviso do tempo (roda só na CPU, ~35 s por segundo de vídeo).
   Medido em 11/12: montagem de 7,5 s em ~12 s, ffmpeg no máximo 3,6 núcleos, NVENC até 100%.
+- **Imagem sempre no Flow** (ilimitada e grátis no PRO). O Gemini gasta a janela dele: só quando
+  pedido ou de reserva se o Flow falhar e o Gemini tiver cota (`google_quota` → `image_plan`).
 - **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.
 - **Conferir antes de entregar**: quadros (`video_beats` + recorte ampliado) e som
   (`video_watch`, que é alerta e não veredito).

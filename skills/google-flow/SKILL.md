@@ -32,8 +32,9 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
    `flow_edit_image` com `file` + `instruction` (sem marcações).
 5. **Vídeo gasta.** Padrão Omni 1.2 Flash 720p, 1 vídeo, 24 créditos; Veo Lite só se pedirem.
    Passe o `item_id` exato, faça `dry_run` e confirme o custo com o usuário antes.
-   `google_quota` mostra as duas cotas; `google_generate_video` com `auto` gasta o Gemini
-   primeiro.
+   `google_quota` mostra as duas cotas e onde gerar (`image_plan`, `video_plan`); confira
+   antes de começar. Imagem vai sempre para o Flow (ilimitada); vídeo com `auto` gasta o
+   Gemini primeiro, menos Frames, prolongar e editar, que só existem no Flow.
 6. **Produto real = `flow_frames_video`.** Quadro final = a foto do usuário (a versão
    melhorada, se houver); quadro inicial = imagem grátis feita a partir dela (ex.: camadas
    separadas). O modelo só inventa o movimento entre as duas.
@@ -103,7 +104,7 @@ Passe o pedido da pessoa em `pedido`; a skill escolhe e explica por quê (`route
 |---|---|
 | UGC de afiliado: pessoa mostrando, usando ou falando do produto, "vídeo de celular", review, Shopee/TikTok | **Muse** (`muse_generate_video`) |
 | Motion de propaganda: cinematográfico, logo animada, camadas, lançamento | **Flow** (`flow_frames_video`; precisa de imagem inicial) |
-| Imagem de marca, thumbnail, capa, arte, mascote | **Gemini** (`gemini_generate_image`) |
+| Qualquer imagem: de marca, thumbnail, capa, arte, mascote, edição | **Flow** (`flow_generate_image`): ilimitada e grátis no PRO. Gemini só se pedirem ou se o Flow falhar e o Gemini tiver cota |
 | Narração · montagem com legenda e música | `gemini_tts` · `video_compose` |
 
 Se o pedido nomear a ferramenta ("pelo Flow"), ela vale. Se o Muse recusar ou a cota dele
