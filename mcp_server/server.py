@@ -401,7 +401,8 @@ VIDEO_EDIT_LOCK = ("Keep the same motion, camera move, timing, product, logos, v
 @mcp.tool()
 async def flow_edit_video(item_id: str, instruction: str = "", spec: dict | None = None,
                           max_credits: int = 30, dry_run: bool = False) -> list:
-    """Edit a whole Flow VIDEO by text (Omni, 24 credits): time of day, lighting, background,
+    """Edit a whole Flow VIDEO by text (Omni; the cost grows with the length: 8 s = 24 credits,
+    12 s after one Prolongar = 42; always dry_run first): time of day, lighting, background,
     weather, add or remove an element, change a colour. Motion, timing, voice and music stay.
     Tested: day -> night with neon kept the burger, the hand, the logo and the voiceover word
     for word. Confirm with the user first; dry_run reads the cost.

@@ -90,7 +90,7 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
     dos quatro cantos.
 13. **Revisão do usuário:** `review_open` abre a imagem ou o vídeo no painel de navegador do
     Claude (abra a `url` devolvida); ele circula, comenta e envia; leia com `review_result`.
-    Aplique com `flow_edit_image` (grátis) ou `flow_edit_video` (24 créditos).
+    Aplique com `flow_edit_image` (grátis) ou `flow_edit_video` (24 créditos num vídeo de 8 s; cresce com a duração: 12 s = 42).
 14. **Entregue os arquivos:** um MCP não consegue anexar vídeo na conversa (o cliente só mostra
     imagem vinda do MCP; vídeo vira caminho em disco). Todo resultado traz `anexar.arquivos`:
     logo depois de gerar, envie cada um com a ferramenta de envio do cliente (no Claude:

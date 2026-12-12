@@ -43,7 +43,7 @@ de saída.
 | `flow_ingredients_video` | Vídeo a partir de referências, com voz do Flow opcional |
 | `google_generate_video` · `gemini_generate_video` | Vídeo pela cota do Gemini primeiro (`auto`) · direto no Gemini |
 | `flow_extend_video` | Prolongar 3–10 s com continuidade (3 créditos/s) |
-| `flow_edit_video` | Edita o vídeo inteiro por texto (noite, fundo, luz), 24 créditos |
+| `flow_edit_video` | Edita o vídeo inteiro por texto (noite, fundo, luz): 24 créditos em 8 s, 42 em 12 s |
 | `flow_apply_video_notes` · `flow_fix_segment` | **Experimentais**: refazer a partir de um segundo marcado · editar só um trecho (3 créditos/s; recusa vídeo com Prolongar) |
 | `flow_download_video` | Baixa um vídeo pronto pelo `item_id` |
 | `gemini_tts` | Voz com emoção por etiquetas (`[excited]`, `[whispers]`, `[laughs]`...), 30 vozes, diálogo; WAV + tempo de cada palavra |
