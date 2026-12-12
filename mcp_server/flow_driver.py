@@ -161,6 +161,14 @@ def _item_from_body(body: str, exclude: tuple[str, ...] = ()) -> str | None:
     return ids[0] if ids else None
 
 
+RX_JOB = re.compile(rf'\[\\*"({UUID})\\*",\\*"({UUID})\\*",\\*"({UUID})\\*",null,null,\[')
+
+
+def _jobs_in(body: str) -> list[tuple[str, str]]:
+    """(job_id, item_id) of each image job in a Z9cAtf / iFxMud body: [["<job>","<project>","<item>",null,null,[..."""
+    return [(j, it) for j, _, it in RX_JOB.findall(body)]
+
+
 def _set_last_item(item_id: str | None) -> None:
     if item_id:
         state = _load_state()
@@ -200,7 +208,10 @@ def _signed_urls(text: str, kind: str) -> list[str]:
     # arrive as = / \\u003d (one or more backslashes).
     text = re.sub(r"\\+u003d", "=", text)
     text = re.sub(r"\\+u0026", "&", text)
-    return list(dict.fromkeys(re.findall(rf"https://flow-content\.google/{kind}/[^\"\\\s]+", text)))
+    found = re.findall(rf"https://flow-content\.google/{kind}/[^\"\\\s]+", text)
+    if kind == "image":  # since Dec 2026 images come from lh3 (".../asb/<token>")
+        found += re.findall(r"https://lh3\.googleusercontent\.com/asb/[^\"\\\s]+", text)
+    return list(dict.fromkeys(found))
 
 
 def _hidden() -> bool:
@@ -418,6 +429,67 @@ class Flow:
             await page.wait_for_timeout(1200)
         return ids
 
+    async def _submit_images(self, click, count: int = 1, timeout_s: int = 180,
+                             exclude: tuple[str, ...] = ()) -> list[tuple[list[str], str | None]]:
+        """Run `click` and wait for `count` images. Returns [(urls, item_id), ...].
+
+        Two protocols: the old one answers the click with ogiZ0b holding the images; the one
+        since Dec 2026 answers with Z9cAtf (a job per image: [job, project, item]) and the page
+        then polls iFxMud until each job carries its lh3.googleusercontent.com URL."""
+        page = self.page
+        jobs: dict[str, str] = {}      # job -> item
+        done: dict[str, list[str]] = {}
+        old: list[tuple[list[str], str | None]] = []
+        tasks: list[asyncio.Task] = []
+
+        async def read(r: Response) -> None:
+            m = re.search(r"rpcids=(\w+)", r.url)
+            rpc = m.group(1) if m else ""
+            if rpc not in ("ogiZ0b", "Z9cAtf", "iFxMud"):
+                return
+            try:
+                body = await r.text()
+            except Exception:
+                return
+            if rpc == "ogiZ0b":
+                urls = _signed_urls(body, "image")
+                if urls:
+                    old.append((urls, _item_from_body(body, exclude=exclude)))
+                return
+            if rpc == "Z9cAtf":
+                for j, it in _jobs_in(body):
+                    if it not in exclude:
+                        jobs.setdefault(j, it)
+            # each job's slice of the body runs up to the next job (or the end)
+            starts = [(mm.start(), mm.group(1)) for mm in RX_JOB.finditer(body)]
+            for k, (pos, j) in enumerate(starts):
+                part = body[pos:starts[k + 1][0] if k + 1 < len(starts) else len(body)]
+                urls = _signed_urls(part, "image")
+                if urls:
+                    done[j] = urls
+
+        def on(r: Response) -> None:
+            tasks.append(asyncio.ensure_future(read(r)))
+
+        page.on("response", on)
+        try:
+            await click()
+            deadline = time.monotonic() + timeout_s
+            while time.monotonic() < deadline:
+                await page.wait_for_timeout(1000)
+                if tasks:
+                    await asyncio.gather(*tasks, return_exceptions=True)
+                if old and len(old) >= count:
+                    return old[:count]
+                if jobs and len([j for j in jobs if j in done]) >= min(count, len(jobs)):
+                    return [(done[j], jobs[j]) for j in jobs if j in done][:count]
+        finally:
+            page.remove_listener("response", on)
+        if jobs:
+            raise FlowError(f"O Flow aceitou o pedido mas a imagem não ficou pronta em {timeout_s} s "
+                            "(pode ter sido recusada); confira o projeto no Flow.")
+        raise FlowError("O Flow não respondeu ao pedido de imagem (nenhum Z9cAtf/ogiZ0b).")
+
     # ---------- actions ----------
     async def generate_image(self, prompt: str, aspect: str = "16:9", count: int = 1,
                              resolution: str = "2K", timeout_s: int = 180,
@@ -438,15 +510,10 @@ class Flow:
             await box.click()
             await page.keyboard.press("End")
         await page.keyboard.type(prompt)
-        async with page.expect_response(lambda r: "rpcids=ogiZ0b" in r.url, timeout=timeout_s * 1000) as info:
-            await page.locator("button[type=submit]").last.click()
-        resp = await info.value
-        body = await resp.text()
-        urls = _signed_urls(body, "image")
-        if not urls:
-            snippet = re.sub(r"\s+", " ", body)[:300]
-            raise FlowError(f"O Flow não devolveu imagem (HTTP {resp.status}). Resposta: {snippet}")
-        item_id = _item_from_body(body, exclude=tuple(ref_ids))
+        got = await self._submit_images(lambda: page.locator("button[type=submit]").last.click(),
+                                        count, timeout_s, exclude=tuple(ref_ids))
+        urls = [u for us, _ in got for u in us]
+        item_id = got[0][1]
         _set_last_item(item_id)
         files = _remember(await self._download(urls, prompt, "jpg"), item_id)
         return {"files": files, "credits_cost": 0, "item_id": item_id}
@@ -464,9 +531,10 @@ class Flow:
         page = self.page
         bodies: dict[int, str] = {}
         pending: list[asyncio.Task] = []
+        jobs: dict[str, int] = {}       # new protocol: job id -> prompt index
 
         def on_response(r: Response) -> None:
-            if "rpcids=ogiZ0b" in r.url:
+            if any(f"rpcids={k}" in r.url for k in ("ogiZ0b", "Z9cAtf", "iFxMud")):
                 pending.append(asyncio.ensure_future(_store(r)))
 
         async def _store(r: Response) -> None:
@@ -474,6 +542,18 @@ class Flow:
                 text = await r.text()
             except Exception:
                 text = ""
+            if "rpcids=ogiZ0b" not in r.url:  # Z9cAtf (job created) / iFxMud (job status)
+                starts = [(mm.start(), mm.group(1)) for mm in RX_JOB.finditer(text)]
+                for k, (pos, j) in enumerate(starts):
+                    part = text[pos:starts[k + 1][0] if k + 1 < len(starts) else len(text)]
+                    if j not in jobs:
+                        for i, p in enumerate(prompts):
+                            if i not in jobs.values() and json.dumps(p)[1:-1][:60] in part.replace('\\"', '"'):
+                                jobs[j] = i
+                                break
+                    if j in jobs and _signed_urls(part, "image"):
+                        bodies[jobs[j]] = part
+                return
             for i, p in enumerate(prompts):  # the response echoes its prompt
                 if i not in bodies and json.dumps(p)[1:-1][:60] in text.replace('\\"', '"'):
                     bodies[i] = text
@@ -486,7 +566,8 @@ class Flow:
             await box.click()
             await box.fill("")
             await page.keyboard.type(p)
-            async with page.expect_request(lambda q: "rpcids=ogiZ0b" in q.url, timeout=30000):
+            async with page.expect_request(lambda q: "rpcids=ogiZ0b" in q.url or "rpcids=Z9cAtf" in q.url,
+                                           timeout=30000):
                 await page.locator("button[type=submit]").last.click()
             await page.wait_for_timeout(800)
         deadline = time.monotonic() + timeout_s
@@ -501,7 +582,7 @@ class Flow:
             body = bodies.get(i, "")
             urls = _signed_urls(body, "image")
             if urls:
-                item = _item_from_body(body)
+                item = _item_from_body(body) or next((it for _, it in _jobs_in(body)), None)
                 files = _remember(await self._download(urls, p, "jpg"), item)
                 results.append({"prompt": p, "files": files, "item_id": item})
                 last = item or last
@@ -583,22 +664,14 @@ class Flow:
             await self._add_references(references)
         apply_btn = page.get_by_role("button", name=RX_APPLY)
         target = apply_btn.first if await apply_btn.count() else page.get_by_role("button", name="Iniciar geração").first
-        async with page.expect_response(lambda r: "rpcids=ogiZ0b" in r.url, timeout=timeout_s * 1000) as info:
-            await target.click()
-        body = await (await info.value).text()
-        urls = _signed_urls(body, "image")
-        if not urls:
-            raise FlowError("O Flow não devolveu a imagem editada: " + re.sub(r"\s+", " ", body)[:300])
         source = (await self.page.evaluate("() => location.pathname")).rsplit("/", 1)[-1]
         st = _load_state()
         # never hand back an image we already had (the edited one or any earlier item): the
         # response also lists the parent, which was returned as the "new" item before
         old = set(re.findall(UUID, await self.page.evaluate("() => location.href"))) | {source, item_id}
         old |= set(st.get("files", {}).values()) | {st.get("last_item_id")}
-        ids = [b for _, b in re.findall(rf'\\*"({UUID})\\*",null,\\*"({UUID})\\*"', body) if b not in old]
-        if not ids:  # other response shape (e.g. instruction-only edit): first unknown id in the body
-            ids = [u for u in dict.fromkeys(re.findall(UUID, body)) if u not in old]
-        new_id = ids[0] if ids else None
+        got = await self._submit_images(target.click, 1, timeout_s, exclude=tuple(i for i in old if i))
+        urls, new_id = got[0]
         if new_id:
             state = _load_state()
             state["last_item_id"] = new_id
@@ -1276,6 +1349,8 @@ class Flow:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         saved = []
         for i, url in enumerate(urls, 1):
+            if "googleusercontent.com/" in url and "=" not in url.rsplit("/", 1)[-1]:
+                url += "=s0"  # lh3 serves a 512 px preview unless asked for the original size
             r = await self.ctx.request.get(url)
             if not r.ok:
                 raise FlowError(f"Falha ao baixar o arquivo gerado (HTTP {r.status}).")

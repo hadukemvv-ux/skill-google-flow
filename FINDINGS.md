@@ -163,3 +163,8 @@ Abas do seletor: Tudo, Estilo, Imagens, Vídeos, **Vozes**, **Personagens**, **A
 - Galeria de modelos prontos: Estilo, GIFs, Celebração, Criadores.
 - Tela de abertura cita avatar ("Apareça em qualquer cena") e refinar o vídeo conversando.
 - Sem controle de duração (o teste saiu com 10 s). Sem quadro final.
+
+
+## Dez/2026: geração assíncrona
+
+Gerar imagem: `Z9cAtf` devolve `[[["<job>","<projeto>","<item>",null,null,[...]]]]` (status 6); a página consulta `iFxMud` com `[["<job>"],null,null,[1]]` até o status 3, que traz a URL `https://lh3.googleusercontent.com/asb/<token>` (sem sufixo = prévia de 512 px; `=s0` = original). Edição por marcação passa por `as29s`.
