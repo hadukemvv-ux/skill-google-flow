@@ -25,7 +25,14 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 2. **Foto do usuário = referência.** Passe o caminho em `references` e diga em `spec.keep` o
    que fica idêntico (logo, bandeira, embalagem, cores). Anexo do chat: use o caminho de origem
    ("Image: source: ..."). Nunca gere "parecido" sem a foto.
-3. **Comando refinado é obrigatório:** prefira `spec`; `prompt` vago é recusado.
+3. **Comando completo é obrigatório:** prefira `spec`; `prompt` vago é recusado. Todo comando
+   diz **pra que** serve e o que quem vê deve sentir (`purpose`), e é específico em cada
+   dimensão: imagem com estilo, assunto, cenário, composição, **câmera** (lente, distância,
+   foco) e **luz** (fonte, direção, temperatura, sombra); vídeo com movimento, física, câmera,
+   **ritmo em segundos** (`pace`: 0–2 s, 2–6 s...) e **som em camadas** (música com estilo e
+   ritmo ou "sem música", ambiente, efeito em cada momento); sem foto de referência, também
+   cenário e luz; edição com o que muda e **o que manter**. Números batem adjetivos (50 mm,
+   3200 K, 0–2 s). Antes de gerar, mostre o comando final ao usuário quando houver custo.
 4. **Imagem é grátis** (`flow_generate_image(s)`, `flow_edit_image`, `flow_zoom_out`). Resolva
    tudo o que der na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
    Salve na pasta do usuário com `pasta`. Para afastar a câmera use `flow_zoom_out` (pedir
@@ -117,10 +124,22 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
 
 ## Muse (UGC de afiliado)
 
+0. **Pergunte antes, numa mensagem só** (além da regra 1):
+   - o **tipo exato** do produto, abrindo as opções quando o nome é amplo ("carregador de
+     iPhone" pode ser cabo, fonte, MagSafe, base sem fio ou power bank: o problema e o roteiro
+     mudam com cada um);
+   - **marca e nome** como no anúncio, e a **foto** (e a da embalagem, se houver);
+   - o **diferencial** que faz comprar (vira o centro da solução);
+   - **preço ou oferta**, se for aparecer;
+   - **quem aparece** (só mãos ou uma pessoa: idade e estilo) e se é **com fala** (as palavras)
+     ou sem. Diga que esses dois são opcionais e qual é o padrão.
+   Não pergunte onde vai postar nem o formato: UGC é sempre 9:16.
 1. **Login uma vez:** `muse_login` abre o Edge do mesmo perfil no muse.ai; a pessoa entra
    com a conta Meta e fecha a janela.
 2. **Comando em português**, como se falasse com uma pessoa: `spec` com `produto`, `pessoa`,
-   `cena`, `acao` (obrigatórios), `fala` (palavras exatas entre aspas, até ~25), `tom`,
+   `cena`, `acao` e `diferencial` (obrigatórios; o pedido abre com o objetivo: parar o feed, se
+   reconhecer no problema e querer comprar por causa do diferencial), `luz`, `fala` (palavras
+   exatas entre aspas, até ~25), `tom`,
    `camera` (padrão: celular na mão, vertical), `som`, `manter`, `evitar`. Pedido curto é
    recusado.
 3. **Foto do produto vai em `references`** e o que não pode mudar em `spec.manter`. Sem foto,

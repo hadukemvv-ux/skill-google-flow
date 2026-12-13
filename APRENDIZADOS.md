@@ -6,6 +6,9 @@ linha e cite a data.
 
 ## Antes de gerar
 
+- **Todo comando diz pra que serve** e é específico em câmera, luz, ritmo em segundos e som em
+  camadas; o MCP recusa o que faltar (12/12). Números batem adjetivos: 50 mm, 3200 K, 0–2 s.
+
 - **Pergunte, não deduza.** No hambúrguer da Lá de Casa, o "queijo" era cream cheese e a "batata
   palha" era farofa de bacon. Nome, ingredientes, preço e texto da marca vêm do usuário.
 - **Imagem resolve, vídeo só anima.** Imagem é grátis e ilimitada no Flow PRO; vídeo gasta.
@@ -81,6 +84,9 @@ linha e cite a data.
   problema 2–5, solução 5–8, fecho 8–10, câmera parada e rótulos em português correto.
 - **`imagem_inicial` não garante o primeiro quadro.** Só a emenda medida (`video_seam` e a folha
   A | B | diferença) diz se o Muse começou no quadro dado.
+- **Roteiro padrão genérico.** O primeiro padrão foi escrito no teste do organizador ("bagunça",
+  "prateleira", "potes batendo") e não servia para um carregador. Agora o produto, o diferencial e a
+  cena dizem o problema; o padrão só dá a estrutura e os tempos (12/12).
 - **Recusa** criança gerada e pessoas reais.
 - **Cota:** 1 vídeo de 10 s gasta 2–3% do plano grátis semanal (~35–50 por semana).
 

@@ -41,7 +41,9 @@ INSTRUCTIONS = """Google Flow + Gemini studio driven with the user's own Google 
 subscription, two quotas). Workflow: understand what the user wants (for ads and products, first ask in ONE message for
 what you do not know for sure: product name, real ingredients, price, brand text; never guess
 them from a photo unless the user says it is a test) -> write a precise command
-(spec or detailed prompt; vague ones are refused) -> generate -> show the preview -> offer
+(spec or detailed prompt; vague ones are refused: every command states its purpose and is specific
+about camera, light, pace in seconds and sound; for Muse UGC also ask the exact product type,
+its selling point and who appears) -> generate -> show the preview -> offer
 review_open so the user can circle and comment -> apply (flow_edit_image, flow_edit_video,
 flow_apply_video_notes).
 Images: flow_generate_image(s), free. Always pass the user's own photos in `references`.
@@ -823,7 +825,7 @@ async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect
     Muse plan (~2% per video), not Google credits. Best for affiliate videos: a person showing,
     using or talking about a product, filmed like a phone video. ~2 min.
 
-    spec fields (Portuguese; * = required): produto*, pessoa*, cena*, acao*, fala (exact words in
+    spec fields (Portuguese; * = required): produto*, diferencial* (why buy it), pessoa*, cena*, acao*, luz, fala (exact words in
       quotes, pt-BR, ~25 words max), tom, camera, som, manter, evitar. Or a free prompt of 20+ words.
     Sales script (every video, spec or free text; Muse makes at most 10 s): gancho (0-2 s, the
       image that stops the scroll), problema (2-5 s), solucao (5-8 s, the product takes the mess's

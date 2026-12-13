@@ -45,23 +45,27 @@ RX_LOGIN = re.compile(r"^\s*(entrar|log ?in|sign in|continuar com|continue with)
 
 UGC_FIELDS = {
     "produto": "o produto exato, com marca, cor e tamanho (ex.: 'organizador de geladeira acrílico transparente, 4 divisórias')",
+    "diferencial": "o motivo de comprar, que a solução precisa deixar claro sem palavras (ex.: 'carrega "
+                   "de 0 a 50% em 30 min', 'cabo trançado que não quebra na ponta')",
     "pessoa": "quem aparece: idade aproximada, estilo, roupa (adulto; nada de criança)",
-    "cena": "onde e quando: cozinha de apartamento à noite, luz de teto amarela...",
+    "cena": "onde e quando, com os objetos em volta: mesa de cabeceira de quarto à noite, celular no "
+            "travesseiro, abajur ao lado...",
+    "luz": "padrão: luz natural do ambiente, sem cara de estúdio (ex.: abajur amarelo à noite, janela de manhã)",
     "acao": "o que acontece, em ordem: abre a geladeira bagunçada, encaixa o organizador, mostra o antes e depois",
     "fala": "as palavras exatas entre aspas, em português do Brasil, que cabem em ~10 s (até ~25 palavras)",
     "tom": "jeito de falar: animado, sincero, surpreso, sussurrando...",
     "camera": "padrão: celular na mão, vertical, selfie ou POV, um pouco tremido, sem cara de comercial",
-    "som": "som ambiente, sem música, ou música baixa",
+    "som": "padrão: som ambiente claro dos objetos, sem música; ou diga a música (estilo, volume)",
     "manter": "o que não pode mudar das referências: logo, embalagem, cor",
     "evitar": "o que não pode aparecer: texto na tela, marca d'água, dedos extras, outra marca",
     "gancho": "roteiro 0-2 s: a imagem que faz parar de rolar (padrão: abre já no problema, em close e em movimento)",
-    "problema": "roteiro 2-5 s: a dor do dia a dia, mostrada sem palavras (padrão: 3 s inteiros de procurar, derrubar, bagunça, impaciência)",
-    "solucao": "roteiro 5-8 s: o produto resolvendo (padrão: usa `acao`; entra no lugar da bagunça, câmera parada no mesmo enquadramento)",
+    "problema": "roteiro 2-5 s: a dor do dia a dia, mostrada sem palavras (padrão: 3 s inteiros da dor que o produto resolve, com impaciência)",
+    "solucao": "roteiro 5-8 s: o produto resolvendo (padrão: usa `acao`; entra no lugar do problema, câmera parada no mesmo enquadramento)",
     "fecho": "roteiro 8-10 s: o fim que dá vontade de comprar (padrão: resultado arrumado, produto inteiro em foco, gesto de satisfação)",
     "roteiro": "'livre' desliga o roteiro de venda padrão (o vídeo segue só `acao`); em texto livre, escreva 'sem roteiro' ou 'roteiro: livre'",
     "partes": "roteiro parcial para emendar clipes: lista (ou 'gancho,problema') das partes deste clipe, que se espalham pelos 10 s; ex.: clipe 1 ['gancho','problema'], clipe 2 ['solucao','fecho']",
 }
-UGC_REQUIRED = ("produto", "pessoa", "cena", "acao")
+UGC_REQUIRED = ("produto", "diferencial", "pessoa", "cena", "acao")
 SCRIPT_FIELDS = ("gancho", "problema", "solucao", "fecho")
 MIN_WORDS = 20
 
@@ -70,22 +74,22 @@ MIN_WORDS = 20
 # Tuned on the 2026-12-10 test (video 20261210-234232): the problem lasted ~1 s, the before/after
 # came as a camera move, no sound was perceived and labels came misspelled.
 DEFAULT_SCRIPT = {
-    "gancho": ("já começa em movimento, em close, no momento do problema: algo cai, escorrega ou some "
-               "na bagunça, ou uma mão entra rápido no quadro. Nada de abertura parada, logo ou "
+    "gancho": ("já começa em movimento, em close, no momento do problema: algo falha, cai, escorrega "
+               "ou some, ou uma mão entra rápido no quadro. Nada de abertura parada, logo ou "
                "apresentação"),
-    "problema": ("dura {dur} segundos inteiros (não corte antes): a dor do dia a dia bem visível e sem "
-                 "palavras, a mão procura e não acha, empurra coisas, derruba algo, gesto de "
-                 "impaciência; a bagunça ocupa o quadro"),
-    "solucao": ("o produto{produto} entra NO MESMO LUGAR da bagunça e resolve na hora{acao}. Câmera "
+    "problema": ("dura {dur} segundos inteiros (não corte antes): a dor do dia a dia que este produto "
+                 "resolve, bem visível e sem palavras, com o que já está na cena (o objeto que falha, "
+                 "a mão que tenta e não consegue), e um gesto de impaciência; o problema ocupa o quadro"),
+    "solucao": ("o produto{produto} entra NO MESMO LUGAR do problema e resolve na hora{acao}. Câmera "
                 "parada no mesmo enquadramento do problema: nada de corte, zoom, giro ou mudança de "
-                "ângulo; o antes e o depois acontecem no mesmo quadro, só o que está na prateleira muda"),
-    "fecho": ("o resultado arrumado em destaque, o produto inteiro e nítido no centro, um gesto de "
-              "satisfação (mão alisa, ajeita ou dá dois toquinhos) e o último quadro parado e limpo, "
-              "como se desse vontade de ter um igual"),
+                "ângulo; o antes e o depois acontecem no mesmo quadro, só muda o que o produto resolve"),
+    "fecho": ("o resultado em destaque, o produto inteiro e nítido no centro, um gesto de satisfação "
+              "(a mão ajeita, alisa ou dá dois toquinhos) e o último quadro parado e limpo, como se "
+              "desse vontade de ter um igual"),
 }
 # With a first frame the hook cannot jump to a close-up: it starts in the picture it was given.
 GANCHO_ANCHORED = ("já começa em movimento, no enquadramento da imagem inicial: algo cai, escorrega ou "
-                   "some na bagunça, ou uma mão entra rápido no quadro. Nada de abertura parada, logo "
+                   "some, ou uma mão entra rápido no quadro. Nada de abertura parada, logo "
                    "ou apresentação")
 # Muse makes at most 10 s per generation; the problem gets the most time (2026-12-10 request).
 CLIP_S = 10
@@ -93,8 +97,8 @@ SCRIPT_DUR = {"gancho": 2, "problema": 3, "solucao": 3, "fecho": 2}
 SCRIPT_TIMES = {"gancho": "0-2 s", "problema": "2-5 s", "solucao": "5-8 s", "fecho": "8-10 s"}
 SCRIPT_LABELS = {"gancho": "Gancho", "problema": "Problema", "solucao": "Solução", "fecho": "Fecho"}
 SOUND_RULE = ("Som ambiente claro e audível do começo ao fim, alto o bastante para se ouvir no celular: "
-              "os sons reais do que está sendo mexido (potes batendo, acrílico girando, gaveta ou "
-              "porta abrindo). Sem fala e sem música.")
+              "os sons reais do que está sendo mexido na cena (objetos batendo, o clique de um encaixe, "
+              "uma gaveta abrindo, o aviso do celular). Sem fala e sem música.")
 SOUND_RULE_SPEECH = "Som ambiente claro e audível por baixo da fala (os sons reais do que está sendo mexido)."
 LABEL_RULE = ("Rótulos, etiquetas e embalagens que aparecerem: em português do Brasil, escritos "
               "corretamente, sem letras inventadas (é escrita do próprio objeto, não legenda na tela).")
@@ -213,7 +217,10 @@ def _script_lines(spec: dict, kind: str, speech: bool, first_frame: bool = False
             when, dur = f"{_fmt_s(a)}-{_fmt_s(b)} s", _fmt_s(b - a)
         else:
             when, dur = SCRIPT_TIMES[key], str(SCRIPT_DUR[key])
-        fill = {"produto": f" ({produto})" if produto else "", "acao": f": {acao}" if acao else "", "dur": dur}
+        dif = str(spec.get("diferencial", "")).strip().rstrip(".")
+        fill = {"produto": f" ({produto})" if produto else "",
+                "acao": (f": {acao}" if acao else "") + (f"; mostre na imagem que {dif}" if dif else ""),
+                "dur": dur}
         default = GANCHO_ANCHORED if key == "gancho" and first_frame else DEFAULT_SCRIPT[key]
         val = str(spec.get(key, "")).strip() or default.format(**fill)
         lines.append(f"- {SCRIPT_LABELS[key]} ({when}): {val}")
@@ -248,15 +255,21 @@ def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str,
             raise FlowError("Faltam campos no spec do Muse: " + ", ".join(
                 f"{f} ({UGC_FIELDS[f]})" for f in missing))
         lines = [f"Crie 1 {kind_pt} {'vertical ' if aspect == '9:16' else ''}{aspect}, estilo UGC realista "
-                 f"(parece gravado no celular por uma pessoa comum, não comercial).", *head]
+                 f"(parece gravado no celular por uma pessoa comum, não comercial).",
+                 f"Objetivo: quem está rolando o feed para no primeiro segundo, se reconhece no problema "
+                 f"e termina querendo comprar, porque fica claro que {spec['diferencial'].strip().rstrip('.')}.",
+                 *head]
         keep_label = "Manter igual às referências" if has_references else "Manter do começo ao fim"
-        for key, label in (("produto", "Produto"), ("pessoa", "Pessoa"), ("cena", "Cena"), ("acao", "Ação"),
+        for key, label in (("produto", "Produto"), ("pessoa", "Pessoa"), ("cena", "Cena"), ("luz", "Luz"),
+                           ("acao", "Ação"),
                            ("fala", "Fala (palavras exatas, português do Brasil)"), ("tom", "Tom"),
                            ("camera", "Câmera"), ("som", "Som"), ("manter", keep_label),
                            ("evitar", "Evitar")):
             val = str(spec.get(key, "")).strip()
             if key == "camera" and not val:
                 val = FIRST_FRAME_CAMERA if first_frame else "celular na mão, vertical, leve tremido natural"
+            if key == "luz" and not val:
+                val = "luz natural do próprio ambiente, sem cara de estúdio, o produto bem visível"
             if val:
                 lines.append(f"{label}: {val}")
         if str(spec.get("roteiro", "")).strip().lower() not in _OFF:

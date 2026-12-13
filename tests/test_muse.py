@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "mcp_server"))
 from muse_driver import FlowError, attachment_plan, part_times, ugc_prompt  # noqa: E402
 import server  # noqa: E402
 
-SPEC = {"produto": "organizador giratório de acrílico", "pessoa": "só a mão de um adulto",
+SPEC = {"produto": "organizador giratório de acrílico", "diferencial": "acha qualquer pote num giro", "pessoa": "só a mão de um adulto",
         "cena": "armário de cozinha", "acao": "gira o organizador devagar", "manter": "acrílico transparente"}
 
 
@@ -33,7 +33,7 @@ def test_default_script():
     assert "gira o organizador devagar" in txt.split("Solução")[1]
     assert "Sem fala, sem narração e sem texto" in txt
     sol = txt.split("Solução")[1].split("- Fecho")[0]
-    assert "NO MESMO LUGAR da bagunça" in sol and "mesmo enquadramento" in sol and "zoom" in sol
+    assert "NO MESMO LUGAR do problema" in sol and "mesmo enquadramento" in sol and "zoom" in sol
     assert "Som ambiente claro e audível" in txt and "Sem fala e sem música" in txt
     assert "português do Brasil, escritos corretamente" in txt
 
@@ -145,6 +145,17 @@ def test_server_request_and_files():
         assert err and "imagem_inicial" in err[0]
     assert server._ref_files([{"arquivo": "p.png", "papel": "produto"}, "c.png"], "s.png") == ["s.png", "p.png", "c.png"]
     assert server._ref_files(None) is None
+
+
+def test_spec_requires_selling_point_and_sets_goal():
+    spec = {k: v for k, v in SPEC.items() if k != "diferencial"}
+    try:
+        ugc_prompt("", spec, "video", "9:16")
+        raise AssertionError("sem diferencial devia recusar")
+    except Exception as e:
+        assert "diferencial" in str(e)
+    final = ugc_prompt("", SPEC, "video", "9:16")
+    assert "Objetivo:" in final and "acha qualquer pote num giro" in final and "Luz:" in final
 
 
 if __name__ == "__main__":

@@ -12,21 +12,27 @@ import re
 
 # Field order is the order they appear in the final prompt.
 IMAGE_FIELDS = {
+    "purpose": "what the image is FOR and what the viewer must feel or understand, e.g. 'hero photo "
+               "for a delivery menu: the burger must look juicy and read clearly at thumbnail size'",
     "style": "medium and genre, e.g. 'professional food photography', '3D clay render', 'flat vector illustration'",
     "subject": "the main subject with its concrete details (materials, colours, count, size)",
     "action": "what the subject is doing / its pose or state",
     "setting": "where it is: background, surface, environment, time of day",
     "composition": "framing and viewpoint, e.g. 'centred, eye-level, subject fills 60% of the frame, 9:16'",
-    "camera": "lens and depth of field, e.g. '85mm, f/2.0, shallow depth of field'",
-    "lighting": "light source, direction, quality and colour, e.g. 'warm key light from the left, soft rim light'",
+    "camera": "lens, distance and depth of field, e.g. '85mm at 40 cm, f/2.0, shallow depth of field, "
+              "focus on the melted cheese'",
+    "lighting": "light source, direction, quality, colour temperature and shadows, e.g. 'warm 3200K key "
+                "light from the left window, soft rim light from behind, gentle shadows to the right'",
     "mood": "palette and atmosphere",
     "keep": "what must stay exactly as in the reference(s): logos, brand items, shapes, colours",
     "text": "exact text to render (in quotes), or 'no text'",
     "avoid": "what must NOT appear (extra fingers, watermarks, sesame seeds...)",
 }
-IMAGE_REQUIRED = ("style", "subject", "setting", "composition", "lighting")
+IMAGE_REQUIRED = ("purpose", "style", "subject", "setting", "composition", "camera", "lighting")
 
 VIDEO_FIELDS = {
+    "purpose": "what the clip is FOR and the feeling it must leave, e.g. 'ad opening for Reels: make "
+               "the viewer stop scrolling and crave the pizza in the first 2 s'",
     "start": "what is on screen at the first frame (usually the source image)",
     "motion": "what moves and how, in order (beat by beat if there are several)",
     "physics": "how EACH material behaves, so nothing moves like a rigid cut-out: cheese stretches, "
@@ -35,23 +41,31 @@ VIDEO_FIELDS = {
                "buns squash slightly and bounce; crumbs and sauce splash outwards; steam curls",
     "camera_move": "camera movement: static, slow zoom in, zoom out back to the original framing. With a "
                    "reference photo NEVER orbit/pan/tilt/crane or reveal new background (it gets invented)",
-    "pace": "speed and timing over the ~8 s clip (slow-motion, quick, holds at the end)",
+    "pace": "timing beat by beat over the ~8 s clip, in seconds, e.g. '0-2 s still, 2-6 s slow fall, "
+            "6-8 s hold on the final frame'",
     "end": "what the last frame shows",
-    "sound": "audio: music style, ambience, effects, or 'no music'",
+    "sound": "audio in layers: music (genre, tempo, instruments, or 'no music'), ambience, and the "
+             "sound effects synced to each moment (sizzle when the cheese drips, thud when the bun lands)",
+    "setting": "WITHOUT a reference image only: where it happens, background, surface, time of day",
+    "lighting": "light source, direction, colour temperature, and how it behaves during the clip "
+                "(steady, flicker of a candle, steam catching the backlight)",
     "keep": "what must not change: logos, product shape, colours, faces",
     "avoid": "what must not happen (morphing, text glitches, extra objects)",
     "voiceover": "what the attached voice SAYS, word for word in quotes, plus language and tone "
                  "(e.g. in Brazilian Portuguese, warm and confident: \"...\"); fits in ~8 s (max ~20 words)",
 }
-VIDEO_REQUIRED = ("motion", "physics", "camera_move", "sound")
+VIDEO_REQUIRED = ("purpose", "motion", "physics", "camera_move", "pace", "sound")
+# without a reference image the text is all the model has: it must also set the scene and light
+VIDEO_REQUIRED_UNANCHORED = ("setting", "lighting")
 
 EDIT_FIELDS = {
-    "change": "the exact change, with concrete details",
+    "change": "the exact change, with concrete details (colour, material, size, light). Name only "
+              "what must appear: an object named here gets drawn ('as if lit by a lamp' added a lamp)",
     "where": "where in the image (object or region)",
-    "keep": "what must stay untouched",
+    "keep": "what must stay untouched: product, logos, framing, the other objects",
     "avoid": "what must not appear",
 }
-EDIT_REQUIRED = ("change",)
+EDIT_REQUIRED = ("change", "keep")
 
 # Words that show a free-text prompt covers a dimension (English + Portuguese).
 SIGNALS = {
@@ -68,6 +82,9 @@ SIGNALS = {
     "physics": r"stretch|drip|droop|sag|ooze|melt|bounce|wobble|jiggle|flutter|squash|squish|splash|"
                r"droplet|crumb|strand|fiber|fibre|steam|deform|bend|fold|ripple|flex|"
                r"estica|escorr|derret|balan|quica|treme|respinga|migalh|fiapo|vapor|amass|dobra",
+    "camera": r"\d+ ?mm|lens|f/\d|aperture|depth of field|bokeh|macro|focus|lente|foco|profundidade",
+    "pace": r"\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*s\b|\bseconds?\b|slow[- ]?motion|beat|hold|segundo|câmera lenta|ritmo",
+    "keep": r"keep|unchanged|same|untouched|identical|mant|igual|intact",
     "sound": r"music|sound|audio|ambience|ambient|sfx|silent|no music|jazz|beat|música|musica|som|trilha",
 }
 MIN_WORDS = {"image": 35, "video": 25, "edit": 6}
@@ -135,7 +152,7 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
     if unknown:
         raise ValueError(f"Campos desconhecidos para {kind}: {sorted(unknown)}. Use: {list(fields(kind))}.")
     if anchored and kind == "video":
-        extra = [f for f in ("start", "end") if f in spec]
+        extra = [f for f in ("start", "end", "setting") if f in spec]
         if extra:
             raise ValueError(
                 f"Com imagem de referência/quadro, não descreva a aparência ({', '.join(extra)}): a imagem "
@@ -146,11 +163,14 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
         if bad:
             raise ValueError(CAMERA_RULE + repr(bad))
     missing = [f for f in required(kind) if f not in spec]
+    if kind == "video" and not anchored:
+        missing += [f for f in VIDEO_REQUIRED_UNANCHORED if f not in spec]
     if missing:
         raise ValueError(missing_message(kind, missing))
     s = spec
     if kind == "image":
-        parts = [f"{s['style']} of {s['subject']}" + (f", {s['action']}" if "action" in s else "") + "."]
+        parts = [f"{s['style']} of {s['subject']}" + (f", {s['action']}" if "action" in s else "") + ".",
+                 f"Purpose: {s['purpose']}; every choice below serves that."]
         for key, label in (("setting", "Setting"), ("composition", "Composition"), ("camera", "Camera"),
                            ("lighting", "Lighting"), ("mood", "Mood and palette")):
             if key in s:
@@ -168,11 +188,16 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
         return " ".join(parts)
     if kind == "video":
         parts = [ANCHOR] if anchored else []
+        parts.append(f"Goal of this clip: {s['purpose']}.")
+        if "setting" in s:
+            parts.append(f"Setting: {s['setting']}.")
         if "start" in s:
             parts.append(f"Opening frame: {s['start']}.")
         parts.append(f"Action: {s['motion']}.")
         parts.append(f"Physical detail, everything soft and alive (never rigid flat layers): {s['physics']}.")
         parts.append(f"Camera: {s['camera_move']}.")
+        if "lighting" in s:
+            parts.append(f"Lighting: {s['lighting']}.")
         if "pace" in s:
             parts.append(f"Pacing: {s['pace']}.")
         if "end" in s:
@@ -204,9 +229,9 @@ def check(prompt: str, kind: str) -> list[str]:
     words = len(re.findall(r"\w+", text))
     if words < MIN_WORDS[kind]:
         gaps.append(f"detalhe (tem {words} palavras; mínimo {MIN_WORDS[kind]})")
-    dims = {"image": ("style", "setting", "composition", "lighting"),
-            "video": ("motion", "physics", "camera_move", "sound"),
-            "edit": ()}[kind]
+    dims = {"image": ("style", "setting", "composition", "camera", "lighting"),
+            "video": ("motion", "physics", "camera_move", "pace", "sound"),
+            "edit": ("keep",)}[kind]
     for d in dims:
         if not re.search(SIGNALS[d], text, re.I):
             gaps.append(d)
