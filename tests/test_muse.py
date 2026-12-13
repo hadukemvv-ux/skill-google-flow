@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "mcp_server"))
-from muse_driver import ugc_prompt  # noqa: E402
+from muse_driver import FlowError, attachment_plan, part_times, ugc_prompt  # noqa: E402
 import server  # noqa: E402
 
 SPEC = {"produto": "organizador giratório de acrílico", "pessoa": "só a mão de um adulto",
@@ -85,6 +85,66 @@ def test_delivery_fields():
         assert link.type == "resource_link" and link.mime_type == "video/mp4" and link.size == 10
         assert link.uri.startswith("file:///")
     assert "anexar" not in json.loads(server._with_previews({"dry_run": True})[0])
+
+
+def test_reference_roles_and_first_frame_order():
+    files, lines = attachment_plan([{"arquivo": "p.png", "papel": "produto", "nota": "frente, lado e de cima"},
+                                    {"file": "c.png", "role": "cenário"}, "x.png"], "start.png")
+    assert files == ["start.png", "p.png", "c.png", "x.png"]
+    assert lines[1].startswith("1. Primeiro quadro") and lines[2].startswith("2. Produto:")
+    assert "(frente, lado e de cima)" in lines[2] and lines[3].startswith("3. Cenário:")
+    assert lines[4] == "4. Referência"
+    txt = ugc_prompt("", SPEC, "video", "9:16", attachments=lines, first_frame=True)
+    assert "PRIMEIRO QUADRO exato" in txt and "Manter igual às referências" in txt
+    assert "Câmera: celular parado no enquadramento da imagem inicial" in txt
+    assert "em close" not in txt.split("Gancho")[1].split("- Problema")[0]  # hook stays in the given framing
+    assert attachment_plan(None, None) == ([], [])
+
+
+def test_bad_role_and_first_frame_on_image():
+    for bad in ([{"arquivo": "a.png", "papel": "logo"}], [{"papel": "produto"}]):
+        try:
+            attachment_plan(bad)
+            raise AssertionError(bad)
+        except FlowError:
+            pass
+    try:
+        ugc_prompt("", SPEC, "image", "9:16", first_frame=True)
+        raise AssertionError("image with first frame")
+    except FlowError:
+        pass
+
+
+def test_partial_script():
+    assert part_times(["gancho", "problema"]) == {"gancho": (0.0, 4.0), "problema": (4.0, 10)}
+    assert part_times(["solucao", "fecho"]) == {"solucao": (0.0, 6.0), "fecho": (6.0, 10)}
+    one = ugc_prompt("", {**SPEC, "partes": ["gancho", "problema"]}, "video", "9:16")
+    assert "Gancho (0-4 s)" in one and "Problema (4-10 s): dura 6 segundos" in one
+    assert "Solução" not in one and "Fecho" not in one
+    assert "termine no meio da história" in one and "continua um anterior" not in one
+    two = ugc_prompt("", {**SPEC, "partes": "solução, fecho"}, "video", "9:16")
+    assert "Solução (0-6 s)" in two and "Fecho (6-10 s)" in two and "Gancho" not in two
+    assert "continua um anterior" in two and "termine no meio" not in two
+    full = ugc_prompt("", SPEC, "video", "9:16")
+    assert "continua um anterior" not in full and "termine no meio" not in full
+    try:
+        ugc_prompt("", {**SPEC, "partes": ["meio"]}, "video", "9:16")
+        raise AssertionError("unknown part")
+    except FlowError:
+        pass
+
+
+def test_server_request_and_files():
+    with tempfile.TemporaryDirectory() as d:
+        start = Path(d) / "start.png"
+        start.write_bytes(b"x")
+        final, files, err = server._ugc("", SPEC, "video", "9:16",
+                                        [{"arquivo": "p.png", "papel": "produto"}], str(start))
+        assert err is None and files == [str(start), "p.png"] and "PRIMEIRO QUADRO" in final
+        _, _, err = server._ugc("", SPEC, "video", "9:16", None, str(Path(d) / "missing.png"))
+        assert err and "imagem_inicial" in err[0]
+    assert server._ref_files([{"arquivo": "p.png", "papel": "produto"}, "c.png"], "s.png") == ["s.png", "p.png", "c.png"]
+    assert server._ref_files(None) is None
 
 
 if __name__ == "__main__":

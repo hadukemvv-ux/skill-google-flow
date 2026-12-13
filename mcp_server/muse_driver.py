@@ -59,6 +59,7 @@ UGC_FIELDS = {
     "solucao": "roteiro 5-8 s: o produto resolvendo (padrão: usa `acao`; entra no lugar da bagunça, câmera parada no mesmo enquadramento)",
     "fecho": "roteiro 8-10 s: o fim que dá vontade de comprar (padrão: resultado arrumado, produto inteiro em foco, gesto de satisfação)",
     "roteiro": "'livre' desliga o roteiro de venda padrão (o vídeo segue só `acao`); em texto livre, escreva 'sem roteiro' ou 'roteiro: livre'",
+    "partes": "roteiro parcial para emendar clipes: lista (ou 'gancho,problema') das partes deste clipe, que se espalham pelos 10 s; ex.: clipe 1 ['gancho','problema'], clipe 2 ['solucao','fecho']",
 }
 UGC_REQUIRED = ("produto", "pessoa", "cena", "acao")
 SCRIPT_FIELDS = ("gancho", "problema", "solucao", "fecho")
@@ -72,7 +73,7 @@ DEFAULT_SCRIPT = {
     "gancho": ("já começa em movimento, em close, no momento do problema: algo cai, escorrega ou some "
                "na bagunça, ou uma mão entra rápido no quadro. Nada de abertura parada, logo ou "
                "apresentação"),
-    "problema": ("dura 3 segundos inteiros (não corte antes): a dor do dia a dia bem visível e sem "
+    "problema": ("dura {dur} segundos inteiros (não corte antes): a dor do dia a dia bem visível e sem "
                  "palavras, a mão procura e não acha, empurra coisas, derruba algo, gesto de "
                  "impaciência; a bagunça ocupa o quadro"),
     "solucao": ("o produto{produto} entra NO MESMO LUGAR da bagunça e resolve na hora{acao}. Câmera "
@@ -82,7 +83,13 @@ DEFAULT_SCRIPT = {
               "satisfação (mão alisa, ajeita ou dá dois toquinhos) e o último quadro parado e limpo, "
               "como se desse vontade de ter um igual"),
 }
+# With a first frame the hook cannot jump to a close-up: it starts in the picture it was given.
+GANCHO_ANCHORED = ("já começa em movimento, no enquadramento da imagem inicial: algo cai, escorrega ou "
+                   "some na bagunça, ou uma mão entra rápido no quadro. Nada de abertura parada, logo "
+                   "ou apresentação")
 # Muse makes at most 10 s per generation; the problem gets the most time (2026-12-10 request).
+CLIP_S = 10
+SCRIPT_DUR = {"gancho": 2, "problema": 3, "solucao": 3, "fecho": 2}
 SCRIPT_TIMES = {"gancho": "0-2 s", "problema": "2-5 s", "solucao": "5-8 s", "fecho": "8-10 s"}
 SCRIPT_LABELS = {"gancho": "Gancho", "problema": "Problema", "solucao": "Solução", "fecho": "Fecho"}
 SOUND_RULE = ("Som ambiente claro e audível do começo ao fim, alto o bastante para se ouvir no celular: "
@@ -93,25 +100,127 @@ LABEL_RULE = ("Rótulos, etiquetas e embalagens que aparecerem: em português do
               "corretamente, sem letras inventadas (é escrita do próprio objeto, não legenda na tela).")
 NO_SPEECH_RULE = ("Sem fala, sem narração e sem texto ou legenda na tela: a história é contada pelas "
                   "imagens, pelos gestos e pelo som ambiente.")
+# A clip that is one piece of a sequence (spec.partes): it must end open, or start mid-story.
+OPEN_END_RULE = ("Este vídeo é um trecho de uma sequência: termine no meio da história, sem fechamento, "
+                 "com a câmera no mesmo enquadramento e o último quadro nítido, sem borrão de movimento "
+                 "(o próximo vídeo começa exatamente dele).")
+CONTINUE_RULE = ("Este vídeo continua um anterior: não abra com gancho nem recomece a cena; siga a ação "
+                 "de onde ela parou.")
+
+# Attached images: the first frame first, then each reference with its role named in the request.
+REF_ROLES = {
+    "produto": "Produto: copie exatamente forma, cor, material, tamanho e detalhes",
+    "cenario": "Cenário: mesmo móvel, mesma parede, mesma luz e mesmos objetos",
+    "pessoa": "Pessoa: mesma pele, mãos, roupa e jeito",
+    "estilo": "Estilo: só o jeito de filmar, a luz e as cores; não copie o conteúdo",
+    "referencia": "Referência",
+}
+_ROLE_ALIASES = {"product": "produto", "cenário": "cenario", "scene": "cenario", "set": "cenario",
+                 "person": "pessoa", "style": "estilo", "reference": "referencia", "referência": "referencia",
+                 "": "referencia"}
+FIRST_FRAME_RULE = ("A imagem 1 é o PRIMEIRO QUADRO exato deste vídeo: o vídeo começa nela, com o mesmo "
+                    "enquadramento, a mesma posição da câmera, a mesma luz e os mesmos objetos nos "
+                    "mesmos lugares. Não recrie, não troque e não reorganize a cena; só continue o "
+                    "movimento a partir dela. Câmera parada nesse enquadramento do começo ao fim, sem "
+                    "corte e sem zoom.")
+FIRST_FRAME_CAMERA = "celular parado no enquadramento da imagem inicial, sem zoom e sem corte"
+
+
+def _ref_entry(item) -> tuple[str, str, str]:
+    """(file, role, note) from a path or {"arquivo"|"file"|"path", "papel"|"role", "nota"}."""
+    if isinstance(item, dict):
+        f = str(item.get("arquivo") or item.get("file") or item.get("path") or "").strip()
+        role = str(item.get("papel") or item.get("role") or "").strip().lower()
+        note = str(item.get("nota") or item.get("note") or item.get("descricao") or "").strip()
+    else:
+        f, role, note = str(item).strip(), "", ""
+    if not f:
+        raise FlowError("Referência sem arquivo: use {\"arquivo\": caminho, \"papel\": produto|cenario|pessoa|estilo}.")
+    role = _ROLE_ALIASES.get(role, role)
+    if role not in REF_ROLES:
+        raise FlowError(f"Papel de referência desconhecido: {role!r}. Use: {', '.join(REF_ROLES)}.")
+    return f, role, note
+
+
+def attachment_plan(references=None, imagem_inicial: str | None = None) -> tuple[list[str], list[str]]:
+    """Files in the order they are attached, and the request lines that name each one.
+    references: paths or {"arquivo", "papel", "nota"}; imagem_inicial is attached first."""
+    files, lines = [], []
+    entries = [_ref_entry(r) for r in references or []]
+    if imagem_inicial:
+        files.append(str(imagem_inicial))
+        lines.append("1. Primeiro quadro do vídeo (veja a regra abaixo)")
+    for f, role, note in entries:
+        files.append(f)
+        lines.append(f"{len(files)}. {REF_ROLES[role]}" + (f" ({note})" if note else ""))
+    if not files:
+        return [], []
+    return files, ["Imagens anexadas, nesta ordem:", *lines]
+
+
+def parse_parts(spec: dict) -> list[str] | None:
+    raw = spec.get("partes")
+    if raw in (None, "", []):
+        return None
+    items = raw if isinstance(raw, (list, tuple)) else re.split(r"[,;\s]+", str(raw))
+    norm = {"solução": "solucao", "solution": "solucao", "hook": "gancho", "problem": "problema",
+            "close": "fecho", "ending": "fecho"}
+    parts = [norm.get(str(p).strip().lower(), str(p).strip().lower()) for p in items if str(p).strip()]
+    bad = [p for p in parts if p not in SCRIPT_FIELDS]
+    if bad:
+        raise FlowError(f"Partes do roteiro desconhecidas: {', '.join(bad)}. Use: {', '.join(SCRIPT_FIELDS)}.")
+    return [p for p in SCRIPT_FIELDS if p in parts]  # canonical order, no repeats
+
+
+def _fmt_s(x: float) -> str:
+    return (f"{x:.1f}".rstrip("0").rstrip(".")).replace(".", ",")
+
+
+def part_times(parts: list[str]) -> dict[str, tuple[float, float]]:
+    """Spread the chosen parts over one clip, keeping their default proportions."""
+    total = sum(SCRIPT_DUR[p] for p in parts)
+    out, t = {}, 0.0
+    for p in parts:
+        d = round(SCRIPT_DUR[p] * CLIP_S / total * 2) / 2
+        end = CLIP_S if p == parts[-1] else min(CLIP_S, t + d)
+        out[p] = (t, end)
+        t = end
+    return out
+
+
 RX_SCRIPT_OFF = re.compile(r"\b(sem roteiro|roteiro\s*[:=]?\s*(livre|nenhum|off))\b", re.I)
 RX_HAS_SCRIPT = re.compile(r"\b(gancho|roteiro|hook)\b", re.I)
 RX_HAS_SPEECH = re.compile(r"[\"“”]|\bfala\s*:", re.I)
 _OFF = ("livre", "nenhum", "off", "nao", "não")
 
 
-def _script_lines(spec: dict, kind: str, speech: bool) -> list[str]:
+def _script_lines(spec: dict, kind: str, speech: bool, first_frame: bool = False) -> list[str]:
     """Sales script for a video: the spec's own gancho/problema/solucao/fecho, the rest from the
-    default script (spec may be empty: free-text requests). Images get none (a single moment)."""
+    default script (spec may be empty: free-text requests). Images get none (a single moment).
+    spec.partes keeps only some parts, spread over the whole clip, to chain clips."""
     if kind != "video":
         return []
     produto = str(spec.get("produto", "")).strip()
     acao = str(spec.get("acao", "")).strip().rstrip(".")
-    fill = {"produto": f" ({produto})" if produto else "", "acao": f": {acao}" if acao else ""}
+    parts = parse_parts(spec)
+    chosen = parts or list(SCRIPT_FIELDS)
+    times = part_times(chosen) if parts else None
     lines = ["Roteiro de venda (contado só por imagem e som ambiente, funciona sem fala e sem texto na "
              "tela; respeite os tempos de cada parte):"]
-    for key in SCRIPT_FIELDS:
-        val = str(spec.get(key, "")).strip() or DEFAULT_SCRIPT[key].format(**fill)
-        lines.append(f"- {SCRIPT_LABELS[key]} ({SCRIPT_TIMES[key]}): {val}")
+    for key in chosen:
+        if times:
+            a, b = times[key]
+            when, dur = f"{_fmt_s(a)}-{_fmt_s(b)} s", _fmt_s(b - a)
+        else:
+            when, dur = SCRIPT_TIMES[key], str(SCRIPT_DUR[key])
+        fill = {"produto": f" ({produto})" if produto else "", "acao": f": {acao}" if acao else "", "dur": dur}
+        default = GANCHO_ANCHORED if key == "gancho" and first_frame else DEFAULT_SCRIPT[key]
+        val = str(spec.get(key, "")).strip() or default.format(**fill)
+        lines.append(f"- {SCRIPT_LABELS[key]} ({when}): {val}")
+    if parts and "gancho" not in parts:
+        lines.append(CONTINUE_RULE)
+    if parts and "fecho" not in parts:
+        lines.append(OPEN_END_RULE)
     lines.append(SOUND_RULE_SPEECH if speech else SOUND_RULE)
     if not speech:
         lines.append(NO_SPEECH_RULE)
@@ -119,18 +228,27 @@ def _script_lines(spec: dict, kind: str, speech: bool) -> list[str]:
 
 
 def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str,
-               has_references: bool = False) -> str:
+               has_references: bool = False, attachments: list[str] | None = None,
+               first_frame: bool = False) -> str:
     """Muse is talked to in Portuguese, like a person would. With spec, assemble the request
     (videos get the sales script); with free text, refuse it if it is too vague to judge the
-    result. Without references, `manter` is not phrased as "same as the references"."""
+    result. Without references, `manter` is not phrased as "same as the references".
+    attachments: the lines of attachment_plan() naming each attached image; first_frame: the
+    first attached image is the video's first frame."""
     kind_pt = "vídeo" if kind == "video" else "imagem"
+    if first_frame and kind != "video":
+        raise FlowError("imagem_inicial só vale para vídeo (é o primeiro quadro).")
+    head = list(attachments or [])
+    if first_frame:
+        head.append(FIRST_FRAME_RULE)
+    has_references = has_references or bool(attachments)
     if spec:
         missing = [f for f in UGC_REQUIRED if not str(spec.get(f, "")).strip()]
         if missing:
             raise FlowError("Faltam campos no spec do Muse: " + ", ".join(
                 f"{f} ({UGC_FIELDS[f]})" for f in missing))
         lines = [f"Crie 1 {kind_pt} {'vertical ' if aspect == '9:16' else ''}{aspect}, estilo UGC realista "
-                 f"(parece gravado no celular por uma pessoa comum, não comercial)."]
+                 f"(parece gravado no celular por uma pessoa comum, não comercial).", *head]
         keep_label = "Manter igual às referências" if has_references else "Manter do começo ao fim"
         for key, label in (("produto", "Produto"), ("pessoa", "Pessoa"), ("cena", "Cena"), ("acao", "Ação"),
                            ("fala", "Fala (palavras exatas, português do Brasil)"), ("tom", "Tom"),
@@ -138,11 +256,12 @@ def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str,
                            ("evitar", "Evitar")):
             val = str(spec.get(key, "")).strip()
             if key == "camera" and not val:
-                val = "celular na mão, vertical, leve tremido natural"
+                val = FIRST_FRAME_CAMERA if first_frame else "celular na mão, vertical, leve tremido natural"
             if val:
                 lines.append(f"{label}: {val}")
         if str(spec.get("roteiro", "")).strip().lower() not in _OFF:
-            lines += _script_lines(spec, kind, speech=bool(str(spec.get("fala", "")).strip()))
+            lines += _script_lines(spec, kind, speech=bool(str(spec.get("fala", "")).strip()),
+                                   first_frame=first_frame)
         lines.append(LABEL_RULE)
         if kind == "video":
             lines.append("Com som. Só gere o vídeo, sem perguntas, e não publique nem compartilhe nada.")
@@ -157,9 +276,12 @@ def ugc_prompt(prompt: str | None, spec: dict | None, kind: str, aspect: str,
             f"ou escreva pelo menos {MIN_WORDS} palavras com produto, pessoa, cena e ação.")
     if aspect not in text:
         text += f"\nFormato {aspect}{' vertical' if aspect == '9:16' else ''}."
+    if head:
+        text += "\n" + "\n".join(head)
     # free text gets the default sales script too, unless it brings its own or turns it off
     if not RX_SCRIPT_OFF.search(text) and not RX_HAS_SCRIPT.search(text):
-        text += "\n" + "\n".join(_script_lines({}, kind, speech=bool(RX_HAS_SPEECH.search(text))))
+        text += "\n" + "\n".join(_script_lines({}, kind, speech=bool(RX_HAS_SPEECH.search(text)),
+                                                 first_frame=first_frame))
     text += "\n" + LABEL_RULE
     return text + "\nNão publique nem compartilhe nada."
 
