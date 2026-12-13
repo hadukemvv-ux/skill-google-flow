@@ -1,6 +1,6 @@
 # skill-google-flow
 
-Dirija o **Google Flow**, o **Gemini** e o **Muse** (agente da Meta) a partir do Claude ou de
+Dirija o **Google Flow**, o **Gemini** e o **Muse** (agente da Meta) a partir do Codex, do Claude Code ou de
 qualquer agente que fale MCP, com as suas próprias contas. Uma porta só, `criar_midia`, escolhe a
 ferramenta pelo pedido: UGC de afiliado no Muse, motion de propaganda e imagens no Flow (ilimitadas
 no PRO), com o Gemini de reserva. Obriga o agente a escrever comandos refinados antes de gastar.
@@ -12,6 +12,39 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 > ⚠️ Uso **não oficial**. Dirige os sites com a sua sessão, pode quebrar quando o Google ou a
 > Meta mudarem algo, gasta a cota do seu plano e pode ir contra os termos desses serviços. Use
 > só na sua conta, por sua conta e risco. Não é afiliado ao Google, à Meta nem à Anthropic.
+
+## Instale pelo terminal do Windows
+
+Para o **Codex**, execute no PowerShell ou no Prompt de Comando, sem permissões de administrador. A versão do GitHub pode ser instalada diretamente.
+
+```powershell
+npx github:hadukemvv-ux/skill-google-flow install
+```
+
+Para usar o nome curto, confira primeiro se [o pacote publicado](https://www.npmjs.com/package/google-flow-mcp) aponta para este repositório. Enquanto o nome não estiver publicado, use a forma acima. Os demais comandos aceitam a mesma substituição.
+
+```powershell
+npx google-flow-mcp install
+```
+
+Para o **Claude Code**, use `npx google-flow-mcp install --agent claude`. Para configurar os dois de uma vez, use `npx google-flow-mcp install --agent both`.
+
+1. Tenha Node.js 20 ou mais recente com npm, Python 3.11+ com pip e venv, Microsoft Edge e o agente escolhido. Para o Claude Code, o comando `claude` precisa estar no PATH.
+2. Aceite a instalação do pacote pelo npx. Na primeira execução o instalador cria um ambiente Python isolado, instala as dependências, testa o servidor e configura a skill e o MCP. É preciso internet. O comando não pede a senha do Google.
+3. Abra uma sessão nova no agente e peça **“Use google-flow e faça login no Flow”**. Entre pessoalmente na janela do Edge e feche-a. Para usar o Muse, peça também o login no Muse.
+4. Peça para consultar as cotas antes de gerar. A instalação e o diagnóstico não geram mídia.
+
+| Comando | Quando usar |
+|---|---|
+| `npx google-flow-mcp doctor` | Conferir os arquivos, o registro no Codex e a resposta do servidor sem abrir o Edge |
+| `npx google-flow-mcp doctor --agent both` | Conferir Codex e Claude Code |
+| `npx google-flow-mcp install --dry-run` | Ver o destino e quantos arquivos seriam gravados sem instalar |
+| `npx google-flow-mcp install --fonts` | Incluir fontes do Google Fonts para as legendas |
+| `npx google-flow-mcp@latest install` | Atualizar os arquivos gerenciados, preservando edições locais |
+
+O servidor fica em `~/.google-flow-mcp/mcp_server`. O Codex usa `~/.codex/skills/google-flow` e o registro em `~/.codex/config.toml` com 900 segundos por chamada. O instalador respeita `CODEX_HOME` e `CLAUDE_CONFIG_DIR`. O Claude Code recebe o registro no escopo do usuário. Se encontrar um arquivo diferente sem histórico de instalação ou uma configuração incompatível, o instalador interrompe a atualização e identifica o conflito. Preserve as alterações locais antes de continuar.
+
+Para edição local de vídeo, instale FFmpeg com FFprobe no PATH. A montagem requer NVIDIA com NVENC. A chave opcional para voz e análise de vídeo é configurada separadamente. Consulte o [guia do servidor](mcp_server/README.md) para os detalhes e o procedimento manual.
 
 ## O que faz
 

@@ -1,0 +1,33 @@
+{
+  "name": "google-flow-mcp",
+  "version": "1.0.0",
+  "description": "Instalador não oficial do servidor MCP e da skill Google Flow para Codex e Claude Code no Windows.",
+  "license": "MIT",
+  "author": "Hadukem",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hadukemvv-ux/skill-google-flow.git"
+  },
+  "bin": {
+    "google-flow-mcp": "bin/google-flow-mcp.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin/google-flow-mcp.cjs",
+    "installer/install.py",
+    "installer/probe.py",
+    "mcp_server/*.py",
+    "mcp_server/requirements.txt",
+    "mcp_server/review.html",
+    "mcp_server/README.md",
+    "skills/google-flow/SKILL.md",
+    "APRENDIZADOS.md",
+    "FINDINGS.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}
