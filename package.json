@@ -1,5 +1,5 @@
 {
-  "name": "google-flow-mcp",
+  "name": "@hadukem/google-flow-mcp",
   "version": "1.0.0",
   "description": "Instalador não oficial do servidor MCP e da skill Google Flow para Codex e Claude Code no Windows.",
   "license": "MIT",

@@ -10,11 +10,11 @@ if (['--version', '-v'].includes(args[0])) {
 }
 if (!args.length || args.some(x => ['--help', '-h', 'help'].includes(x))) {
   console.log(`Google Flow MCP ${version} • Windows
-  npx google-flow-mcp install                    Codex
-  npx google-flow-mcp install --agent claude     Claude Code
-  npx google-flow-mcp install --agent both       Ambos
-  npx google-flow-mcp install --dry-run          Simular sem alterar arquivos
-  npx google-flow-mcp doctor                     Conferir a instalação
+  npx @hadukem/google-flow-mcp install                    Codex
+  npx @hadukem/google-flow-mcp install --agent claude     Claude Code
+  npx @hadukem/google-flow-mcp install --agent both       Ambos
+  npx @hadukem/google-flow-mcp install --dry-run          Simular sem alterar arquivos
+  npx @hadukem/google-flow-mcp doctor                     Conferir a instalação
   --fonts   Baixar as fontes opcionais do Google Fonts na instalação
   --agent   codex (padrão), claude ou both
 

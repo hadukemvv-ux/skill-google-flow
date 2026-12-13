@@ -15,19 +15,15 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 
 ## Instale pelo terminal do Windows
 
-Para o **Codex**, execute no PowerShell ou no Prompt de Comando, sem permissões de administrador. A versão do GitHub pode ser instalada diretamente.
+Para instalar a skill e o servidor MCP no **Codex**, execute no PowerShell ou no Prompt de Comando, sem permissões de administrador.
 
 ```powershell
-npx github:hadukemvv-ux/skill-google-flow install
+npx @hadukem/google-flow-mcp install
 ```
 
-Para usar o nome curto, confira primeiro se [o pacote publicado](https://www.npmjs.com/package/google-flow-mcp) aponta para este repositório. Enquanto o nome não estiver publicado, use a forma acima. Os demais comandos aceitam a mesma substituição.
+O [pacote no npm](https://www.npmjs.com/package/@hadukem/google-flow-mcp) distribui a versão publicada. Para instalar diretamente da branch principal, use `npx github:hadukemvv-ux/skill-google-flow install`.
 
-```powershell
-npx google-flow-mcp install
-```
-
-Para o **Claude Code**, use `npx google-flow-mcp install --agent claude`. Para configurar os dois de uma vez, use `npx google-flow-mcp install --agent both`.
+Para o **Claude Code**, use `npx @hadukem/google-flow-mcp install --agent claude`. Para configurar os dois de uma vez, use `npx @hadukem/google-flow-mcp install --agent both`.
 
 1. Tenha Node.js 20 ou mais recente com npm, Python 3.11+ com pip e venv, Microsoft Edge e o agente escolhido. Para o Claude Code, o comando `claude` precisa estar no PATH.
 2. Aceite a instalação do pacote pelo npx. Na primeira execução o instalador cria um ambiente Python isolado, instala as dependências, testa o servidor e configura a skill e o MCP. É preciso internet. O comando não pede a senha do Google.
@@ -36,11 +32,11 @@ Para o **Claude Code**, use `npx google-flow-mcp install --agent claude`. Para c
 
 | Comando | Quando usar |
 |---|---|
-| `npx google-flow-mcp doctor` | Conferir os arquivos, o registro no Codex e a resposta do servidor sem abrir o Edge |
-| `npx google-flow-mcp doctor --agent both` | Conferir Codex e Claude Code |
-| `npx google-flow-mcp install --dry-run` | Ver o destino e quantos arquivos seriam gravados sem instalar |
-| `npx google-flow-mcp install --fonts` | Incluir fontes do Google Fonts para as legendas |
-| `npx google-flow-mcp@latest install` | Atualizar os arquivos gerenciados, preservando edições locais |
+| `npx @hadukem/google-flow-mcp doctor` | Conferir os arquivos, o registro no Codex e a resposta do servidor sem abrir o Edge |
+| `npx @hadukem/google-flow-mcp doctor --agent both` | Conferir Codex e Claude Code |
+| `npx @hadukem/google-flow-mcp install --dry-run` | Ver o destino e quantos arquivos seriam gravados sem instalar |
+| `npx @hadukem/google-flow-mcp install --fonts` | Incluir fontes do Google Fonts para as legendas |
+| `npx @hadukem/google-flow-mcp@latest install` | Atualizar os arquivos gerenciados, preservando edições locais |
 
 O servidor fica em `~/.google-flow-mcp/mcp_server`. O Codex usa `~/.codex/skills/google-flow` e o registro em `~/.codex/config.toml` com 900 segundos por chamada. O instalador respeita `CODEX_HOME` e `CLAUDE_CONFIG_DIR`. O Claude Code recebe o registro no escopo do usuário. Se encontrar um arquivo diferente sem histórico de instalação ou uma configuração incompatível, o instalador interrompe a atualização e identifica o conflito. Preserve as alterações locais antes de continuar.
 

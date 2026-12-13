@@ -6,6 +6,7 @@ de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em 
 
 ## Instalador para Windows · 13/12/2026
 
+- Versão 1.0.0 com o nome @hadukem/google-flow-mcp para distinguir o instalador de outro pacote com grafia semelhante no npm.
 - CLI npm com instalação no Codex, Claude Code ou ambos, simulação e diagnóstico local pelo protocolo MCP.
 - Ambiente virtual Python por usuário, proteção contra alterações locais, verificação do registro e restauração de arquivos se o teste falhar.
 - Testes locais em `tests/test_installer.py` e instalação em perfil separado com espaços e acento no caminho. Login e geração ficam fora da instalação.
