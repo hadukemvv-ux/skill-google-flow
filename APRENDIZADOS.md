@@ -29,6 +29,10 @@ linha e cite a data.
 
 | Situação | O que acontece | Faça assim |
 |---|---|---|
+| Referência com calda escura | o Flow fez calda de caramelo (13/12) | escreva a cor: "chocolate escuro, quase preto" |
+| `flow_generate_images` (lote) com foto do cliente | o lote não aceita referências (13/12) | uma imagem por vez no `flow_generate_image` |
+| `flow_edit_image` sem "Keep" | o MCP recusa (13/12) | escreva `Change: … Keep: … Avoid: …` |
+| Foto de referência pelo nome do arquivo | a "calabresa" era outro sabor e tinha placa de outra loja (13/12) | olhe a foto e compare com o cardápio antes de gerar |
 | Pedir "zoom out" no `flow_generate_image` | devolve a mesma foto | `flow_zoom_out` (borda cinza local + outpaint) |
 | Zoom out sem trava de marca | inventou um rótulo de Coca-Cola (11/12) | o prompt já proíbe marca e rótulo inventados; confira mesmo assim |
 | Editar por marcação um objeto que se repete | trocou **todas** as azeitonas, não só a marcada (12/12) | descreva qual (a da esquerda, a maior) ou edite por instrução |
@@ -48,7 +52,21 @@ linha e cite a data.
 - **Diga como cada material se comporta** (queijo estica, frango em fiapos, pão quica). Sem isso
   tudo cai como bloco rígido.
 - **Comercial em camadas (10/12):** o pão caiu uma vez só, mas surgiram um segundo cream cheese e
-  uma segunda farofa, e as camadas pousaram quase juntas. Ainda em aberto.
+  uma segunda farofa, e as camadas pousaram quase juntas.
+- **Camadas em dois trechos (13/12):** inicial → meio → final, com o quadro do meio grátis
+  (`flow_edit_image` do final). O pão pousou uma vez, uma camada de cada, emenda com SSIM 0,997.
+  Funcionou em hambúrguer, açaí e brownie com sorvete. Mas no trecho em que tomate e frango
+  começavam quase no lugar final, o modelo inventou um segundo frango caindo: **o que vai se
+  mexer começa longe do lugar final.**
+- **Ação curta num trecho só (13/12):** "duas mãos partem o pastel" saiu certo de primeira, com
+  o quadro inicial (pastel fechado) editado a partir do final. O recheio não mudou.
+- **Líquido no Gemini (13/12):** "escorrer" virou "despejar de cima" nas duas tentativas, e
+  "escorre por dentro do copo" escorreu por fora. Negativas no `avoid` não seguraram. Líquido
+  vai para o Frames com a gota já no quadro final.
+- **Tempo de espera estourado (13/12):** em dois chats o Frames passou de 420 s; os créditos já
+  tinham ido e o vídeo estava pronto no projeto. Com vários chats na mesma conta, o saldo e o
+  `last_item_id` não serviam para achar o vídeo, e os `data-media-id` da página eram de imagens.
+  Agora o erro traz o `item_id` (vem na resposta do envio); baixe com `flow_download_video`.
 - **Nunca emende duas gerações da mesma ação**: a emenda aparece. Para alongar, use câmera lenta
   (grátis) ou Prolongar.
 - **Prolongar** (3 créditos/s) continua do último quadro sem emenda visível (8 s + 4 s, 12/12).
@@ -79,6 +97,12 @@ linha e cite a data.
   batida, com 1–2 batidas de respiro.
 - **Música se escolhe com o cliente.** A Lá de Casa não gostou da música do comercial aprovado.
 - **Duas versões:** com texto (redes) e sem texto (hero do site).
+- **Seta:** tempo tirado da folha do vídeo final, não do ritmo pedido (no pedido o cream cheese
+  pousava antes); `tip` entre 0,4 e 0,6: perto da borda o rótulo encolhe até sumir (13/12).
+- **Logo:** confira a transparência. PNG redondo com fundo preto → recorte circular no ffmpeg
+  (`geq`, alfa fora do raio). Logo de ~170 px não passa de ~1/3 da largura (13/12).
+- **Foto 1:1 (Google Meu Negócio):** produto alto não cabe no corte quadrado; use a imagem
+  inteira sobre o próprio fundo desfocado (13/12).
 
 ## Voz (`gemini_tts`)
 

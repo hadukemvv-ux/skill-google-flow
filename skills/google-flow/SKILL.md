@@ -54,6 +54,19 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
    vista de lado funciona melhor que de frente; "fatia levantada" pedida em imagem sai em pé,
    virada, com buraco: peça a fatia só um pouco erguida, ainda presa por fios de queijo.
    Antes de gastar, confira se o contorno completo do que vai se mexer está nos dois quadros.
+   **Produto que se monta em camadas** (hambúrguer, açaí, sobremesa): dois trechos de Frames,
+   inicial → meio → final, com o quadro do meio e o inicial feitos por `flow_edit_image` a partir
+   do final (`Change: … Keep: … Avoid: …`). Num trecho só o pão caía duas vezes; em dois, uma
+   camada de cada (13/12). No quadro inicial, o que vai se mexer começa LONGE do lugar final:
+   camada que já começa quase no lugar faz o modelo inventar uma cópia. Emenda pelo quadro do
+   meio é a mesma imagem nos dois trechos: confira com `video_seam` (SSIM ~0,99 = sem salto).
+   **Líquido que escorre** (cheddar, calda, leite condensado) vai para o Frames com a gota já no
+   quadro final: no Gemini, "escorrer" virou "despejar de cima" e "por dentro do copo" escorreu
+   por fora, mesmo com negativas (13/12).
+   **Se o vídeo passar do tempo de espera**, os créditos já foram e ele continua no projeto: o
+   erro traz o `item_id`; baixe de graça com `flow_download_video`. Nunca gere de novo. Sem id,
+   o id é o da URL `/edit/<id>` do vídeo no Flow. Com vários chats na mesma conta, saldo e
+   `last_item_id` não identificam o seu vídeo.
 7. **Com foto, o comando descreve só movimento, física, câmera e som**, nunca a aparência
    (descrever faz o modelo redesenhar). **Câmera parada**: estática, zoom in ou zoom out até o
    enquadramento original; pan, órbita e ângulo novo fazem o modelo inventar o ambiente. Quem se

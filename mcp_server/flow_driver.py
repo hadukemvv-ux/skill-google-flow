@@ -808,6 +808,13 @@ class Flow:
         rx_poll = re.compile(rf'\\*"({UUID})\\*",\\*"({UUID})\\*",\\*"({UUID})\\*",null,null,\[\[')
         mine = rx_poll.search(body)
         job = mine.group(1) if mine else None
+        # The item id is in the submit answer itself: keep it, so a timeout still names the video
+        # (with several chats on one account the balance and last_item_id do not identify it).
+        submitted = mine.group(3) if mine else None
+        if submitted:
+            state = _load_state()
+            state.setdefault("pending_videos", {})[submitted] = time.strftime("%Y-%m-%d %H:%M:%S")
+            _save_state(state)
         deadline = time.monotonic() + timeout_s
         item_id, status = None, None
         while time.monotonic() < deadline:
@@ -830,7 +837,17 @@ class Flow:
         if status != 3 or not item_id:
             (HOME / "last_video_debug.txt").write_text("\n\n".join(seen), encoding="utf-8")
             why = f"terminou com estado {status}" if status else f"não ficou pronto em {timeout_s}s"
-            raise FlowError(f"O vídeo {why} (créditos debitados: {cost}). Confira no projeto do Flow.")
+            got = item_id or submitted
+            if got:
+                raise FlowError(f"O vídeo {why} (créditos debitados: {cost}). item_id={got}: "
+                                f"quando ficar pronto, baixe de graça com flow_download_video(\"{got}\"). "
+                                "Não gere de novo.")
+            raise FlowError(f"O vídeo {why} (créditos debitados: {cost}). Abra o projeto do Flow, "
+                            "abra o vídeo e pegue o id da URL /edit/<id> para flow_download_video.")
+        if submitted:
+            state = _load_state()
+            state.get("pending_videos", {}).pop(submitted, None)
+            _save_state(state)
         files = await self.download_video(item_id, prompt)
         _remember(files, item_id)
         return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}

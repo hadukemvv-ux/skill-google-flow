@@ -42,8 +42,11 @@ de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em 
 
 ## Em aberto
 
-- [ ] Comercial em camadas no Frames: ingrediente duplicado e camadas pousando juntas. Testar
-      uma camada por geração ou tempos por camada no comando
+- [x] Comercial em camadas no Frames: dois trechos com quadro do meio grátis (13/12). Fica a
+      regra de começar as camadas longe do lugar final
+- [x] Vídeo que passa do tempo de espera: o erro traz o `item_id` para baixar sem gerar de novo
+- [ ] `flow_generate_images` com referências (o lote recusa; hoje é uma por vez)
+- [ ] Teto de créditos por chat quando há vários chats na mesma conta
 - [ ] `flow_apply_video_notes`: falta um teste real até o fim
 - [ ] Testar ao vivo, depois da mudança de 11/12, Animar, Ingredientes e vídeo pelo Gemini
 - [ ] Roteiro do Muse (problema de 3 s, câmera parada, rótulos certos): confirmar numa geração
@@ -63,7 +66,8 @@ de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em 
 - Revisão de vídeo pelo app do Gemini: pede aceite manual a cada envio (pela API, com a chave
   do usuário, funciona: `video_watch`).
 - Profundidade 2.5D (parallax): recorte com bordas duras.
-- Ler o Instagram pelo navegador: bloqueado; só pela API oficial.
+- Ler o Instagram pelo navegador headless do MCP: bloqueado. Pelo Chrome real do usuário
+  (Claude in Chrome) a leitura funciona: ver [GUIA-PROPOSTAS.md](GUIA-PROPOSTAS.md).
 
 ## Limitações
 

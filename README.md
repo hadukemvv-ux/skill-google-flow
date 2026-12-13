@@ -49,6 +49,7 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 | [mcp_server/README.md](mcp_server/README.md) | quem instala | instalação e a lista de ferramentas |
 | [APRENDIZADOS.md](APRENDIZADOS.md) | todos | o que os testes reais mostraram e o porquê de cada regra |
 | [FINDINGS.md](FINDINGS.md) | quem mantém | como Flow, Gemini e Muse funcionam por dentro e o que fazer quando quebrar |
+| [GUIA-PROPOSTAS.md](GUIA-PROPOSTAS.md) | quem vende | passo a passo de amostras de Reels para prospectar restaurantes |
 | [ROADMAP.md](ROADMAP.md) | quem mantém | decisões, o que funciona hoje e o que falta |
 
 ## Login e privacidade
