@@ -43,8 +43,8 @@ de saída.
 | `flow_ingredients_video` | Vídeo a partir de referências, com voz do Flow opcional |
 | `google_generate_video` · `gemini_generate_video` | Vídeo pela cota do Gemini primeiro (`auto`) · direto no Gemini |
 | `flow_extend_video` | Prolongar 3–10 s com continuidade (3 créditos/s) |
-| `flow_edit_video` | Edita o vídeo inteiro por texto (noite, fundo, luz): 24 créditos em 8 s, 42 em 12 s |
-| `flow_apply_video_notes` · `flow_fix_segment` | **Experimentais**: refazer a partir de um segundo marcado · editar só um trecho (3 créditos/s; recusa vídeo com Prolongar) |
+| `flow_edit_video` | Edita o vídeo inteiro por texto (noite, fundo, luz): custa pela duração, 24 em 8 s, 42 em 12 s |
+| `flow_fix_segment` · `flow_apply_video_notes` | Editar só um trecho (3 créditos/s; 3 s = 9; recusa vídeo com Prolongar) · refazer a partir de um segundo marcado (**experimental**) |
 | `flow_download_video` | Baixa um vídeo pronto pelo `item_id` |
 | `gemini_tts` | Voz com emoção por etiquetas (`[excited]`, `[whispers]`, `[laughs]`...), 30 vozes, diálogo; WAV + tempo de cada palavra |
 | `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, 60 fps, encode só na GPU NVIDIA (NVENC), −14 LUFS; interpolação só se pedida (CPU) |

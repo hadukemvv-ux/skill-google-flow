@@ -3,15 +3,16 @@ name: google-flow
 description: >
   Gera e edita imagens e vídeos no Google Flow, no Gemini e no Muse (agente da Meta) com os
   logins do próprio usuário. Escolhe sozinha: UGC de afiliado vai para o Muse, motion de
-  propaganda para o Flow, imagem de marca para o Gemini. Use quando pedirem imagem, foto de
+  propaganda e toda imagem para o Flow (ilimitada no PRO), com o Gemini de reserva. Use quando pedirem imagem, foto de
   produto, edição, vídeo curto, UGC, comercial, locução ou vídeo mais longo, inclusive a partir
   de uma foto do usuário. Requer o MCP google-flow.
 ---
 
 # Google Flow
 
-Ferramenta **não oficial**: o MCP `google-flow` dirige o Flow e o Gemini num Edge invisível
-com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta dele.
+Ferramenta **não oficial**: o MCP `google-flow` dirige o Flow, o Gemini e o Muse num Edge
+invisível com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta dele.
+O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 
 ## Regras
 
@@ -29,7 +30,8 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
    tudo o que der na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
    Salve na pasta do usuário com `pasta`. Para afastar a câmera use `flow_zoom_out` (pedir
    "zoom out" no `flow_generate_image` devolve a mesma foto). Foto local que não veio do Flow:
-   `flow_edit_image` com `file` + `instruction` (sem marcações).
+   `flow_edit_image` com `file` + `instruction` (sem marcações). A marcação vale para todos os
+   objetos iguais (marcar uma azeitona troca todas): diga qual no comentário.
 5. **Vídeo gasta.** Padrão Omni 1.2 Flash 720p, 1 vídeo, 24 créditos; Veo Lite só se pedirem.
    Passe o `item_id` exato, faça `dry_run` e confirme o custo com o usuário antes.
    `google_quota` mostra as duas cotas e onde gerar (`image_plan`, `video_plan`); confira
@@ -66,7 +68,9 @@ com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta d
      dividida de propósito: avise na pergunta.
 9. **Mais longo:** câmera lenta grátis (`speed` 0.5–0.6) ou `flow_extend_video`
    (Prolongar, 3 créditos/s). **Nunca divida no editor do Flow um vídeo com Prolongar**: o Flow
-   refaz o prolongamento e cobra. `flow_fix_segment` (trecho, 3 créditos/s) é experimental.
+   refaz o prolongamento e cobra. Corrigir só um trecho: `flow_fix_segment` (3 créditos/s).
+   Editar o vídeo inteiro cobra pela duração (8 s = 24, 12 s = 42): edite antes de prolongar e
+   não cite objetos que não quer ver (citar "luminária" desenhou uma).
 10. **Texto no vídeo = legenda + música.** Voz só se o usuário pedir: `gemini_tts` (etiquetas de
     emoção como `[excited]`, `[surprised]`, `[softly]`, `[whispers]`, `[laughs]`; `[sighs]` vira
     um "Ai" falado), `style` curto de 3 a 5 palavras (longo é lido em voz alta), depois
@@ -179,5 +183,5 @@ O vídeo roda o tempo todo; legenda e seta entram por cima, no momento de cada q
 - Nunca aprove sozinho um cartão de aprovação do Muse; quem aprova é o usuário, no muse.ai.
 - Links do Flow (`flow-content.google/...`) são assinados e expiram; não os exponha.
 
-Detalhes internos (RPCs, custos medidos, reCAPTCHA): [`FINDINGS.md`](../../FINDINGS.md) e
-[`FINDINGS-muse.md`](../../FINDINGS-muse.md).
+Detalhes internos (chamadas, custos medidos, reCAPTCHA, o que fazer quando o site mudar):
+[`FINDINGS.md`](../../FINDINGS.md).

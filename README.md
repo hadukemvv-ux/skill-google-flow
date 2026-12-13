@@ -20,21 +20,36 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 | Gerar e editar imagens (com suas fotos de referência, em paralelo) | grátis no plano PRO |
 | Vídeo a partir de imagem: Animar, Frames (início e fim fixos), Ingredientes | Omni 720p: 24 créditos (Veo Lite: 10) |
 | Vídeo pelo Gemini, usando a cota dele primeiro | janela de uso do Gemini |
-| Prolongar um vídeo (3–10 s) · editar vídeo por texto | 3 créditos/s · 24 créditos |
+| Prolongar um vídeo (3–10 s) · corrigir um trecho · editar o vídeo inteiro por texto | 3 créditos/s · 3 créditos/s · 24 em 8 s (cresce com a duração) |
 | Voz com emoção (sussurro, empolgação, riso...) pelo Gemini TTS | API do Gemini, plano grátis |
 | Montagem final: cenas, câmera em foto, legendas com efeitos e setas, voz, música, logo | ffmpeg local, grátis |
 | Revisão: você circula e comenta na imagem ou no vídeo, dentro do Claude | grátis |
 | Vídeo UGC realista (pessoa com o produto, 8–10 s, com som) pelo Muse | ~2% do plano grátis semanal do Muse |
-| `criar_midia`: um pedido, a skill escolhe Muse, Flow ou Gemini | o da ferramenta escolhida |
+| `criar_midia`: um pedido, a skill escolhe Muse ou Flow (Gemini de reserva) | o da ferramenta escolhida |
 
-## Conteúdo
+## Casos de uso
 
-- [mcp_server/](mcp_server/): o servidor MCP (Edge invisível num perfil próprio). Instalação e
-  ferramentas no [README do servidor](mcp_server/README.md).
-- [skills/google-flow/SKILL.md](skills/google-flow/SKILL.md): as regras que o agente segue.
-- [FINDINGS.md](FINDINGS.md): como o Flow funciona por dentro (chamadas, custos, reCAPTCHA).
-- [FINDINGS-muse.md](FINDINGS-muse.md): como o Muse funciona por dentro (telas, cota, Drive).
-- [ROADMAP.md](ROADMAP.md): decisões e próximos passos.
+| Quero | Como sai | Custo típico |
+|---|---|---|
+| Foto de cardápio ou delivery melhor, a partir da foto real | `flow_generate_image` com a foto em `references` | grátis |
+| Thumbnails, capas, banners, variações de uma arte | `flow_generate_images` (várias em paralelo) | grátis |
+| Trocar um detalhe numa imagem (cor, objeto, luz) | `flow_edit_image` por instrução ou marcando o ponto | grátis |
+| Comercial curto de restaurante (12–20 s, vertical) | imagens grátis → `flow_frames_video` → `video_compose` com legendas, setas, música e logo | 24–40 créditos |
+| Vídeo mais longo com continuidade | `flow_extend_video` (+3 a 10 s) ou câmera lenta na montagem | 3 créditos/s ou grátis |
+| Ajustar um vídeo pronto (noite, luz, fundo) ou só um trecho | `flow_edit_video` · `flow_fix_segment` | 24 em 8 s · 9 em 3 s |
+| Vídeo UGC de afiliado (Shopee, TikTok) | `muse_generate_video` com roteiro de venda em 10 s | ~2% do plano grátis semanal |
+| Narração com emoção | `gemini_tts` → `voice` no `video_compose` | grátis (API) |
+| O cliente marcar o que mudar | `review_open` → `review_result` → editar | grátis |
+
+## Documentação
+
+| Arquivo | Para quem | O que tem |
+|---|---|---|
+| [skills/google-flow/SKILL.md](skills/google-flow/SKILL.md) | a IA | as regras que o agente segue e qual ferramenta usar |
+| [mcp_server/README.md](mcp_server/README.md) | quem instala | instalação e a lista de ferramentas |
+| [APRENDIZADOS.md](APRENDIZADOS.md) | todos | o que os testes reais mostraram e o porquê de cada regra |
+| [FINDINGS.md](FINDINGS.md) | quem mantém | como Flow, Gemini e Muse funcionam por dentro e o que fazer quando quebrar |
+| [ROADMAP.md](ROADMAP.md) | quem mantém | decisões, o que funciona hoje e o que falta |
 
 ## Login e privacidade
 

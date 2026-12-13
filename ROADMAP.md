@@ -1,7 +1,8 @@
 # Roadmap
 
 Uso diário pelo autor: quando algo quebrar, investigamos e corrigimos. Toda mudança vai para o
-GitHub junto com a atualização deste arquivo. O histórico detalhado está no `git log`.
+GitHub junto com a atualização deste arquivo. O histórico detalhado está no `git log`; as lições
+de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em [FINDINGS.md](FINDINGS.md).
 
 ## Decisões
 
@@ -20,16 +21,8 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
   cair para a CPU): libx264 + interpolação automática na CPU derrubava o notebook. Interpolação
   só quando o usuário pede, com aviso do tempo (roda só na CPU, ~35 s por segundo de vídeo).
   Medido em 11/12: montagem de 7,5 s em ~12 s, ffmpeg no máximo 3,6 núcleos, NVENC até 100%.
-- **Protocolo novo do Flow (dez/2026)**: imagem não volta mais no `ogiZ0b`. O `Z9cAtf` cria um trabalho
-  `[job, projeto, item]` e a página consulta o `iFxMud` até o status 3, com a imagem em
-  `lh3.googleusercontent.com/asb/...` (pedir `=s0` para o tamanho cheio). O antigo fica como reserva.
-  Edição (instrução ou marcação) vira nova versão do MESMO item. Vídeo: envio segue no `eb1hJf`, mas o
-  andamento passou do `jwpduf` para o `iFxMud`; o arquivo segue em `flow-content.google/video/`.
-  Testado ao vivo em 12/12: gerar, lote, zoom out, editar (instrução e marcação), Frames 24 créditos.
-  Gemini (imagem) sem mudança.
-  Prolongar (+4 s, 12 créditos) e editar vídeo (noite, 42 créditos em 12 s) testados ao vivo em
-  12/12: ambos voltam como versão nova do mesmo item. Editar cobra pela duração e pode trocar objetos
-  citados no pedido ("luminária" virou objeto e tomou o lugar da garrafa): não cite objetos que não quer ver.
+- **Quando o Google mudar o site, aceitar o novo e manter o antigo** como reserva, testar ao vivo
+  e publicar no mesmo dia (11–12/12: geração em segundo plano; detalhes em FINDINGS).
 - **Imagem sempre no Flow** (ilimitada e grátis no PRO). O Gemini gasta a janela dele: só quando
   pedido ou de reserva se o Flow falhar e o Gemini tiver cota (`google_quota` → `image_plan`).
 - **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.
@@ -37,34 +30,29 @@ GitHub junto com a atualização deste arquivo. O histórico detalhado está no 
   (`video_watch`, que é alerta e não veredito).
 - **Legenda com o vídeo rodando**, nunca tour de câmera sobre foto parada.
 
-## Funciona hoje
+## Funciona hoje (testado ao vivo em 12/12/2026)
 
-Imagem e edição de imagem (grátis, com referências, em paralelo); vídeo por Animar, Frames,
-Ingredientes, Gemini e auto entre as duas cotas; Prolongar; edição de vídeo por texto; cotas;
-revisão com marcações no painel do Claude; UGC pelo Muse e uma porta só (`criar_midia`);
-montagem local (`video_compose`: cenas, câmera por pontos em foto, legendas com 24 fontes, 7 efeitos, 9 animações e setas, voz, música com
-ducking, logo animada); voz com emoção (`gemini_tts`, conferida por transcrição); revisão
-do vídeo com som pelo Gemini via API (`video_watch`); zoom out por outpaint (`flow_zoom_out`);
-`pasta` para salvar na pasta do usuário; seta com a ponta num x exato (`tip`).
+- **Imagem (grátis):** gerar, várias em paralelo, com referências, editar por instrução ou
+  marcação, zoom out, salvar na pasta do usuário. Gemini de reserva.
+- **Vídeo (créditos):** Frames, Prolongar, editar vídeo, corrigir um trecho; Animar e
+  Ingredientes pelo mesmo caminho do Frames; vídeo pela cota do Gemini.
+- **Muse:** UGC com roteiro de venda, referências com papel, imagem inicial e emenda medida.
+- **Local (grátis):** montagem 60 fps na GPU com legendas, setas, voz, música e logo; voz com
+  emoção; conferência por quadros e pelo Gemini; revisão com marcações no painel do Claude.
 
 ## Em aberto
 
-- [ ] Teste real das correções do `flow_edit_image` (timeout e `item_id`); `flow_zoom_out` já
-      testado (11/12), conferir se a proibição de marca inventada funcionou
-- [ ] `gemini_tts`: o `words` transcreve "pede" como "pé-de" e fica uma respiração audível entre
-      frases
+- [ ] Comercial em camadas no Frames: ingrediente duplicado e camadas pousando juntas. Testar
+      uma camada por geração ou tempos por camada no comando
+- [ ] `flow_apply_video_notes`: falta um teste real até o fim
+- [ ] Testar ao vivo, depois da mudança de 11/12, Animar, Ingredientes e vídeo pelo Gemini
+- [ ] Roteiro do Muse (problema de 3 s, câmera parada, rótulos certos): confirmar numa geração
+- [ ] `gemini_tts`: `words` transcreve "pede" como "pé-de" e fica uma respiração entre frases
 - [ ] `review_open`: `show_pane` falhou num chat ("janela indisponível")
-- [ ] Vídeo Frames do comercial em camadas (10/12): o pão caiu uma vez só, mas surgiram um
-      segundo cream cheese e uma segunda farofa, e as camadas pousaram quase juntas. Testar
-      uma camada por geração ou um comando com tempos por camada
-- [ ] `flow_apply_video_notes` e `flow_fix_segment`: implementados, falta um teste real até o
-      fim. Nunca dividir vídeo com Prolongar (o Flow refaz e cobra: 48 créditos perdidos)
 - [ ] Música própria: mapear o Google Flow Music (`flowmusic.app`, Lyria 3.5, créditos diários)
-- [ ] Planejador de vídeo de ~1 min: mostra o custo, gera os clipes em paralelo (Frames do
-      quadro N ao N+1) e monta
+- [ ] Planejador de vídeo de ~1 min: custo, clipes em paralelo (Frames do quadro N ao N+1), montagem
 - [ ] Vídeos em paralelo e em lote dividido entre Gemini e Flow
-- [ ] Final com o produto girando
-- [ ] Referências em `flow_generate_images`
+- [ ] Final com o produto girando · referências em `flow_generate_images`
 - [ ] Personagens fixos, avatares, texto → vídeo direto
 - [ ] Prospecção no Instagram pela API oficial (Business Discovery) + Google Places
 
