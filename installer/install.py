@@ -25,8 +25,12 @@ CONFIG = CODEX / "config.toml"
 RECEIPT = BASE / "npx-files.json"
 
 
-class Problem(Exception):
-    pass
+sys.path.insert(0, str(ROOT / "installer"))
+from clients import Client, Problem, catalog, choose, merge, snippet  # noqa: E402
+
+
+def clients():
+    return catalog(HOME, CODEX, CLAUDE, BASE)
 
 
 def read(path):
@@ -55,28 +59,38 @@ def skill(agent):
     Mantenha a produção do cliente privada.
 
 ## Qual ferramenta""", text, count=1, flags=re.S)
+    elif agent != "claude":
+        text = re.sub(r"13\. \*\*Revisão do usuário.*?## Qual ferramenta", """13. Para revisão, abra a URL local devolvida por `review_open` e leia os comentários com `review_result`.
+14. Mostre os arquivos de `anexar.arquivos` com os recursos do cliente ou forneça os caminhos locais.
+    Se o vídeo estiver pendente, guarde o identificador e faça a coleta antes da entrega.
+
+## Qual ferramenta""", text, count=1, flags=re.S)
     return text.encode("utf-8")
 
 
-def payload(agents):
+def payload(agents, registry=None):
+    registry = registry or clients()
     files = {}
     for src in (ROOT / "mcp_server").iterdir():
         if src.suffix == ".py" or src.name in ("requirements.txt", "README.md", "review.html"):
             files[SERVER.parent / src.name] = src.read_bytes()
     for agent in agents:
-        dest = (CODEX if agent == "codex" else CLAUDE) / "skills/google-flow"
+        skills = registry[agent].skills
+        if skills is None:
+            continue
+        dest = skills / "google-flow"
         files[dest / "SKILL.md"] = skill(agent)
         for name in ["APRENDIZADOS.md", "FINDINGS.md"]:
             files[dest / "references" / name] = (ROOT / name).read_bytes()
     return files
 
 
-def plan_files(agents):
+def plan_files(agents, registry=None):
     previous = read(RECEIPT)
     receipt = json.loads(previous or b"{}")
     hashes = dict(receipt.get("files", {}))
     changes = {}
-    for path, new in payload(agents).items():
+    for path, new in payload(agents, registry).items():
         old = read(path)
         if old is not None and digest(old) == digest(new):
             continue
@@ -104,10 +118,15 @@ def codex_plan():
     if entry is not None:
         if (not isinstance(entry, dict) or not entry.get("enabled", True)
                 or entry.get("args") not in ([str(SERVER)], ["-B", str(SERVER)])
-                or not entry.get("command") or entry.get("tool_timeout_sec", 0) < 900):
+                or not isinstance(entry.get("command"), str) or not entry["command"]
+                or not isinstance(entry.get("tool_timeout_sec", 0), (int, float))
+                or entry.get("tool_timeout_sec", 0) < 900):
             raise Problem("Registro google-flow diferente, desativado ou sem tool_timeout_sec = 900. "
                           "Preservei sua configuração do Codex. Confira a seção antes de continuar.")
-        return None, entry["command"]
+        exe = entry["command"]
+        if Path(exe) not in (PYTHON, Path(sys.executable)) and exe not in ("python", "python.exe", "python3"):
+            raise Problem("O Codex usa outro interpretador. Mantive o comando existente.")
+        return None, exe
     addition = ('\n[mcp_servers.google-flow]\ncommand = ' + json.dumps(str(PYTHON), ensure_ascii=False)
                 + '\nargs = ["-B", ' + json.dumps(str(SERVER), ensure_ascii=False)
                 + ']\nstartup_timeout_sec = 60\ntool_timeout_sec = 900\n')
@@ -207,50 +226,145 @@ def prerequisites():
         print("Aviso: para edição de vídeo, instale FFmpeg e FFprobe. Exemplo: winget install -e --id Gyan.FFmpeg")
 
 
-def main():
+def json_plan(client):
+    path = client.config
+    try:
+        old = read(path)
+        result = merge(old, client.style, PYTHON, SERVER)
+    except (ValueError, UnicodeError, RecursionError):
+        raise Problem(f"JSON/JSONC inválido ou ambíguo em {path}. Arquivo preservado.") from None
+    except Problem as exc:
+        raise Problem(f"{path}: {exc}") from None
+    return (old, result) if result is not None else None
+
+
+def parse_args(registry):
     p = argparse.ArgumentParser(prog="google-flow-mcp", allow_abbrev=False)
-    p.add_argument("action", choices=["install", "doctor"])
-    p.add_argument("--agent", choices=["codex", "claude", "both"], default="codex")
+    p.add_argument("action", choices=["install", "doctor", "detect", "config", "serve"])
+    p.add_argument("--agent", choices=["auto", "both", *registry], action="append")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--fonts", action="store_true")
+    p.add_argument("--config", type=Path)
+    p.add_argument("--format", choices=["mcpServers", "servers", "opencode", "copilot"])
     args = p.parse_args()
-    agents = ["codex", "claude"] if args.agent == "both" else [args.agent]
+    if args.action != "install" and (args.fonts or args.dry_run):
+        p.error("--fonts e --dry-run só se aplicam à instalação")
+    if args.action not in ("install", "doctor") and (args.agent or args.config):
+        p.error("--agent e --config são opções de install e doctor")
+    if args.format and not (args.config or args.action == "config"):
+        p.error("--format requer config ou --config")
+    if args.config:
+        if args.agent or args.config.suffix.lower() not in (".json", ".jsonc"):
+            p.error("use --config com um arquivo .json ou .jsonc, sem --agent")
+        path = args.config.expanduser().resolve()
+        if path == BASE or BASE in path.parents:
+            p.error("escolha o arquivo do cliente, fora da pasta interna do servidor")
+        registry["generic"] = Client(path, BASE / "skills", args.format or "mcpServers")
+        args.agent = ["generic"]
+    return args
+
+
+def show_config(style):
+    print(json.dumps(snippet(style or "mcpServers", PYTHON, SERVER), ensure_ascii=False, indent=2))
+
+
+def main():
+    registry = clients()
+    args = parse_args(registry)
+    if args.action == "config":
+        show_config(args.format)
+        return
+    if args.action == "serve":
+        if not PYTHON.is_file() or not SERVER.is_file():
+            raise Problem("Instale antes com npx @hadukem/google-flow-mcp install --agent generic")
+        # stdout is reserved exclusively for protocol messages.
+        sys.exit(subprocess.call([str(PYTHON), "-B", str(SERVER)]))
+    agents = choose(registry, args.agent)
+    if args.action == "detect":
+        for name in agents:
+            client = registry[name]
+            print(f"{name}: {client.config or ('claude mcp' if name == 'claude' else 'configuração manual')}")
+        return
+
+    auto = not args.agent or args.agent == ["auto"]
     doctor = args.action == "doctor"
-    if doctor and (args.fonts or args.dry_run):
-        p.error("doctor aceita apenas --agent")
     print(f"Google Flow MCP {VERSION} • Windows • {', '.join(agents)}", flush=True)
-    prerequisites()
-    changes = plan_files(agents)
-    config, interpreter = codex_plan() if "codex" in agents else (None, str(PYTHON))
-    if config:
-        changes[CONFIG] = config
+    if not args.dry_run:
+        prerequisites()
+    registrations = {}
+    active, skipped, interpreters = [], [], set()
+    register = None
+    # A modified shared server blocks the whole operation. Client conflicts are local.
+    plan_files([], registry)
+    for name in agents:
+        client = registry[name]
+        config, exe, cli = None, str(PYTHON), None
+        try:
+            plan_files([name], registry)
+            if name == "codex":
+                config, exe = codex_plan()
+            elif name == "claude":
+                if not args.dry_run:
+                    cli = claude_plan()
+            elif client.config:
+                config = json_plan(client)
+            if config:
+                if client.config in registrations:
+                    raise Problem("Dois destinos usam o mesmo arquivo. Selecione um agente.")
+                registrations[client.config] = config
+            if doctor and (config or cli):
+                raise Problem("Registro ausente. Execute install para configurar.")
+        except (Problem, OSError, subprocess.TimeoutExpired) as exc:
+            if not auto or isinstance(exc, OSError) and not isinstance(exc, PermissionError):
+                raise
+            skipped.append(name)
+            detail = str(exc) if isinstance(exc, Problem) else "não consegui consultar este cliente"
+            print(f"Ignorado ({name}): {detail}", file=sys.stderr)
+            continue
+        if cli:
+            register = cli
+        active.append(name)
+        interpreters.add(exe)
+        label = client.config or ("CLI do Claude Code" if name == "claude" else "registro manual")
+        print(f"  {name}: {label}")
+    if not active:
+        raise Problem("Nenhum cliente pôde ser configurado. Use --agent generic para obter o JSON.")
+    changes = plan_files(active, registry)
+    if set(changes).intersection(registrations):
+        raise Problem("O destino da configuração conflita com os arquivos do instalador.")
+    changes.update(registrations)
     if args.dry_run:
         print(f"Simulação: {len(changes)} arquivo(s) a gravar. Servidor em {SERVER}.")
-        if "claude" in agents:
+        if "claude" in active:
             print("O registro do Claude Code será verificado durante a instalação.")
         return
-    register = claude_plan() if "claude" in agents else None
-    if doctor and (config or register or not SERVER.exists()
-                   or any(not f.is_file() for f in payload(agents))):
-        raise Problem("Instalação incompleta. Rode install com o mesmo --agent.")
     if doctor:
-        if changes:
-            print("Há uma versão diferente da distribuída neste pacote.")
-        verify(interpreter, SERVER)
+        if changes or skipped:
+            raise Problem("Há arquivos pendentes ou registros incompatíveis. Confira os destinos acima.")
+        for exe in sorted(interpreters):
+            verify(exe, SERVER)
         print("Arquivos e registro local conferidos. Login e créditos não foram consultados.")
         return
-    if Path(interpreter) == PYTHON or register:
+
+    if str(PYTHON) in interpreters:
         prepare_python()
     with transaction(changes):
-        verify(interpreter, SERVER)
+        for exe in sorted(interpreters):
+            verify(exe, SERVER)
         if register:
             result = run([register, "mcp", "add", "--scope", "user", "google-flow", "--",
                           str(PYTHON), "-B", str(SERVER)])
             if result.returncode:
                 raise Problem("O Claude Code não aceitou o registro. Confira 'claude mcp get google-flow'.")
     if args.fonts:
-        subprocess.run([interpreter, "-B", str(SERVER.parent / "fonts.py")], check=True)
-    print("Instalação concluída." if changes or register else "Instalação já atualizada.")
+        subprocess.run([sorted(interpreters)[0], "-B", str(SERVER.parent / "fonts.py")], check=True)
+    if skipped:
+        print("Instalação parcial. Confira os clientes ignorados: " + ", ".join(skipped))
+    else:
+        print("Instalação concluída." if changes or register else "Instalação já atualizada.")
+    if "generic" in active and not args.config:
+        print("Adicione este servidor ao seu cliente MCP local (stdio).")
+        show_config(args.format)
     print("Abra uma nova sessão no agente. Peça 'use google-flow e faça login no Flow'.")
     print("Entre pessoalmente no Edge que abrir. Para o Muse, peça o login no Muse.")
 

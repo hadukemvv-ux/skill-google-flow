@@ -1,5 +1,7 @@
 """Offline tests for the installer. Only writes to a temporary tree."""
-from contextlib import ExitStack
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+from io import StringIO
+import os
 import json
 from pathlib import Path
 import sys
@@ -16,6 +18,8 @@ class TestInstaller(unittest.TestCase):
     def setUp(self):
         stack = self.enterContext(ExitStack())
         home = Path(stack.enter_context(tempfile.TemporaryDirectory())) / "meu perfil ç"
+        stack.enter_context(patch.dict(os.environ, {}, clear=True))
+        stack.enter_context(patch("clients.shutil.which", return_value=None))
         base = home / ".google-flow-mcp"
         codex = home / ".codex"
         stack.enter_context(patch.multiple(
@@ -78,10 +82,106 @@ class TestInstaller(unittest.TestCase):
             app.replace(app.CONFIG, b"stale", b"replacement")
         self.assertEqual(app.CONFIG.read_bytes(), b"original")
 
+
+    def invoke(self, *args):
+        out, err = StringIO(), StringIO()
+        with patch.object(sys, "argv", ["google-flow-mcp", *args]), \
+                redirect_stdout(out), redirect_stderr(err), patch.object(app, "prerequisites"), \
+                patch.object(app, "prepare_python"), patch.object(app, "verify"):
+            app.main()
+        return out.getvalue(), err.getvalue()
+
+    def test_detect_profiles_and_choose(self):
+        self.assertEqual(app.choose(app.clients(), None), ["generic"])
+        self.assertIn("generic", self.invoke("detect")[0])
+        for name in (".cursor", ".kiro", ".codeium/windsurf", ".gemini/antigravity",
+                     ".copilot", ".codex/sessions", "AppData/Roaming/Claude"):
+            (app.HOME / name).mkdir(parents=True)
+        for f in ("AppData/Roaming/Code/User/settings.json", ".gemini/settings.json",
+                  ".config/opencode/opencode.jsonc"):
+            path = app.HOME / f
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"{}")
+        with patch("clients.shutil.which", side_effect=lambda x: x == "claude"):
+            reg = app.clients()
+            self.assertEqual(set(app.choose(reg, ["auto"])), set(reg) - {"generic"})
+            self.assertEqual(app.choose(reg, ["both", "codex", "cursor"]), ["codex", "claude", "cursor"])
+            with self.assertRaises(app.Problem):
+                app.choose(reg, ["auto", "claude"])
+
+    def test_vscode_copilot_shared_config(self):
+        (app.HOME / ".vscode/extensions/github.copilot-chat-1.0.0").mkdir(parents=True)
+        with patch("clients.shutil.which", side_effect=lambda x: x == "code"):
+            self.assertEqual(app.choose(app.clients(), None), ["copilot"])
+
+    def test_no_agent_and_stdio_export(self):
+        output, _ = self.invoke("install")
+        config = json.loads(self.invoke("config")[0])
+        self.assertIn(json.dumps(config, ensure_ascii=False, indent=2), output)
+        self.assertEqual(config["mcpServers"]["google-flow"]["command"], str(app.PYTHON))
+        self.assertTrue((app.BASE / "skills/google-flow/SKILL.md").exists())
+        self.assertFalse(app.CONFIG.exists())
+        self.assertNotIn("SendUserFile", app.skill("generic").decode())
+
+    def test_jsonc_roundtrip(self):
+        orig = b'\xef\xbb\xbf{\r\n// untouched\r\n"url":"https://x/a,}/*b*/", "mcpServers":{' \
+               b'/* keep */ "other":{"args":["a\\\"b",]},},}'
+        new = app.merge(orig, "mcpServers", app.PYTHON, app.SERVER)
+        self.assertTrue(new.startswith(orig.split(b"/* keep */")[0]))
+        self.assertTrue(new.endswith(b"/* keep */" + orig.split(b"/* keep */")[1]))
+        self.assertNotIn(b"\n", new.replace(b"\r\n", b""))
+        self.assertIsNone(app.merge(new, "mcpServers", app.PYTHON, app.SERVER))
+
+    def test_formats(self):
+        for style in ("copilot", "servers", "mcpServers", "opencode", "gemini"):
+            raw = app.merge(None, style, app.PYTHON, app.SERVER)
+            self.assertEqual(json.loads(raw), app.snippet(style, app.PYTHON, app.SERVER))
+            self.assertIsNone(app.merge(raw, style, app.PYTHON, app.SERVER))
+        old = b'{"mcp":{"other":{"type":"local"}}}'
+        self.assertIn("google-flow", json.loads(app.merge(old, "opencode", app.PYTHON, app.SERVER))["mcp"])
+        self.assertEqual(json.loads(self.invoke("config", "--format", "servers")[0])
+                         ["servers"]["google-flow"]["type"], "stdio")
+
+    def test_bad_files(self):
+        client = app.clients()["cursor"]
+        client.config.parent.mkdir(parents=True)
+        for original in (b'[]', b'{', b'{"mcpServers":[]}', b'{"a":0,"a":0}',
+                         b'{"mcpServers":{"google-flow":{"disabled":true}}}'):
+            client.config.write_bytes(original)
+            with self.assertRaises(app.Problem):
+                app.json_plan(client)
+            self.assertEqual(client.config.read_bytes(), original)
+
+    def test_custom_path(self):
+        path = app.HOME / "meu cliente.jsonc"
+        args = ["--config", str(path), "--format", "servers"]
+        self.invoke("install", *args, "--dry-run")
+        self.assertFalse(app.HOME.exists())
+        self.invoke("install", *args)
+        self.assertIn("google-flow", json.loads(path.read_bytes())["servers"])
+        self.invoke("doctor", *args)
+        self.assertIn("já atualizada", self.invoke("install", *args)[0])
+
+    def test_conflicts_are_local_in_auto(self):
+        reg = app.clients()
+        cursor = reg["cursor"].config
+        cursor.parent.mkdir(parents=True)
+        cursor.write_bytes(b'{"mcpServers":{"google-flow":{"url":"https://other"}}}')
+        (app.HOME / ".kiro").mkdir()
+        self.assertIn("Ignorado (cursor)", self.invoke("install")[1])
+        self.assertIn("https://other", cursor.read_text())
+        self.assertTrue(reg["kiro"].config.exists())
+        self.assertFalse((reg["cursor"].skills / "google-flow").exists())
+        with self.assertRaises(app.Problem):
+            self.invoke("install", "--agent", "cursor")
+        with self.assertRaises(app.Problem):
+            self.invoke("doctor")
+
     def test_package_metadata(self):
         pkg = json.loads((app.ROOT / "package.json").read_text("utf-8"))
         self.assertTrue((app.ROOT / pkg["bin"]["google-flow-mcp"]).is_file())
         self.assertFalse({"install", "postinstall", "preinstall"} & set(pkg.get("scripts", {})))
+        self.assertIn("installer/clients.py", pkg["files"])
         self.assertNotIn("tests", pkg["files"])
 
 

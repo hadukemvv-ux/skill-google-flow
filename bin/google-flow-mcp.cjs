@@ -10,13 +10,19 @@ if (['--version', '-v'].includes(args[0])) {
 }
 if (!args.length || args.some(x => ['--help', '-h', 'help'].includes(x))) {
   console.log(`Google Flow MCP ${version} • Windows
-  npx @hadukem/google-flow-mcp install                    Codex
-  npx @hadukem/google-flow-mcp install --agent claude     Claude Code
-  npx @hadukem/google-flow-mcp install --agent both       Ambos
-  npx @hadukem/google-flow-mcp install --dry-run          Simular sem alterar arquivos
-  npx @hadukem/google-flow-mcp doctor                     Conferir a instalação
-  --fonts   Baixar as fontes opcionais do Google Fonts na instalação
-  --agent   codex (padrão), claude ou both
+  npx @hadukem/google-flow-mcp install       Instalar nos agentes detectados
+  npx @hadukem/google-flow-mcp detect        Ver destinos sem instalar
+  npx @hadukem/google-flow-mcp doctor        Conferir arquivos, registro e MCP
+  npx @hadukem/google-flow-mcp config        Imprimir somente o JSON para stdio
+  npx @hadukem/google-flow-mcp serve         Iniciar MCP local após instalar
+
+  --agent   auto (padrão), codex, claude, both (Codex e Claude Code),
+            claude-desktop, cursor, windsurf, gemini, antigravity, kiro,
+            copilot, opencode, vscode ou generic. Pode repetir --agent.
+  --config  Arquivo JSON/JSONC do cliente (em vez de --agent)
+  --format  mcpServers (padrão), servers, opencode ou copilot
+  --dry-run Simular a instalação sem alterar os arquivos
+  --fonts   Baixar as fontes opcionais do Google Fonts
 
 Requer Python 3.11+ e Edge. O login é feito depois pelo usuário.
 Documentação: https://github.com/hadukemvv-ux/skill-google-flow`);

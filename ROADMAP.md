@@ -4,6 +4,13 @@ Uso diário pelo autor: quando algo quebrar, investigamos e corrigimos. Toda mud
 GitHub junto com a atualização deste arquivo. O histórico detalhado está no `git log`; as lições
 de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em [FINDINGS.md](FINDINGS.md).
 
+## Detecção automática no Windows · 13/12/2026
+
+- Versão 1.1.0 com instalação nos perfis detectados por padrão. A seleção por nome aceita vários agentes e mantém `--agent both` para Codex e Claude Code.
+- Onze destinos de registro, além do modo genérico para clientes MCP locais. O comando `detect` mostra os destinos, `config` exporta JSON e `serve` inicia o servidor instalado por stdio.
+- Mesclagem de JSON e JSONC com preservação de comentários e servidores existentes. Conflitos locais ficam identificados por cliente.
+- Testados registros em perfis isolados, repetição da instalação e descoberta de ferramentas por MCP. A validação da interface de cada aplicativo fica pendente.
+
 ## Instalador para Windows · 13/12/2026
 
 - Versão 1.0.0 com o nome @hadukem/google-flow-mcp para distinguir o instalador de outro pacote com grafia semelhante no npm.

@@ -15,30 +15,64 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 
 ## Instale pelo terminal do Windows
 
-Para instalar a skill e o servidor MCP no **Codex**, execute no PowerShell ou no Prompt de Comando, sem permissões de administrador.
-
 ```powershell
 npx @hadukem/google-flow-mcp install
 ```
 
-O [pacote no npm](https://www.npmjs.com/package/@hadukem/google-flow-mcp) distribui a versão publicada. Para instalar diretamente da branch principal, use `npx github:hadukemvv-ux/skill-google-flow install`.
+A partir da versão 1.1.0, o comando configura **todos os agentes detectados** no perfil do Windows. Se preferir escolher um só, acrescente `--agent cursor`, por exemplo. Para conferir os destinos antes de instalar, rode `npx @hadukem/google-flow-mcp detect`.
 
-Para o **Claude Code**, use `npx @hadukem/google-flow-mcp install --agent claude`. Para configurar os dois de uma vez, use `npx @hadukem/google-flow-mcp install --agent both`.
+1. Tenha Node.js 20+ com npm, Python 3.11+ com pip e venv, Microsoft Edge e acesso à internet. Use o PowerShell ou Prompt de Comando como usuário comum.
+2. Aceite a instalação pelo npx. O instalador cria um ambiente Python isolado, registra o servidor MCP local e copia a skill nos destinos indicados abaixo. Ele testa o protocolo sem gerar mídia.
+3. Reabra o agente, confira se o servidor `google-flow` está habilitado e peça **“Use google-flow e faça login no Flow”**. Entre pessoalmente no Edge e feche a janela de login. Para o Muse, peça também o login no Muse.
+4. Consulte as cotas antes de gerar. Cada agente pode pedir autorização para iniciar o MCP ou usar ferramentas.
 
-1. Tenha Node.js 20 ou mais recente com npm, Python 3.11+ com pip e venv, Microsoft Edge e o agente escolhido. Para o Claude Code, o comando `claude` precisa estar no PATH.
-2. Aceite a instalação do pacote pelo npx. Na primeira execução o instalador cria um ambiente Python isolado, instala as dependências, testa o servidor e configura a skill e o MCP. É preciso internet. O comando não pede a senha do Google.
-3. Abra uma sessão nova no agente e peça **“Use google-flow e faça login no Flow”**. Entre pessoalmente na janela do Edge e feche-a. Para usar o Muse, peça também o login no Muse.
-4. Peça para consultar as cotas antes de gerar. A instalação e o diagnóstico não geram mídia.
+### Agentes reconhecidos
+
+A detecção consulta comandos no PATH e arquivos ou pastas conhecidos do usuário. Pode identificar um perfil antigo ou deixar de encontrar uma instalação portátil. A tabela usa `~` para a pasta do usuário. A coluna final indica onde o instalador coloca a pasta `google-flow` da skill.
+
+| Agente | `--agent` | Registro do MCP | Pasta de skills |
+|---|---|---|---|
+| Codex | `codex` | `~/.codex/config.toml` | `~/.codex/skills` |
+| Claude Code | `claude` | `claude mcp` no PATH, escopo do usuário | `~/.claude/skills` |
+| [Claude Desktop](https://py.sdk.modelcontextprotocol.io/get-started/real-host/) | `claude-desktop` | `%APPDATA%/Claude/claude_desktop_config.json` | Só MCP |
+| [Cursor](https://cursor.com/guides/coding-agent-mcp) | `cursor` | `~/.cursor/mcp.json` | `~/.cursor/skills` |
+| [Windsurf](https://grafana.com/docs/grafana/latest/ai-tools/mcp/clients/windsurf/) | `windsurf` | `~/.codeium/windsurf/mcp_config.json` | `~/.codeium/windsurf/skills` |
+| [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) | `gemini` | `~/.gemini/settings.json` | `~/.gemini/skills` |
+| [Antigravity](https://antigravity.google/docs/mcp/) | `antigravity` | `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` |
+| [Kiro](https://kiro.dev/docs/mcp/configuration/) | `kiro` | `~/.kiro/settings/mcp.json` | `~/.kiro/skills` |
+| GitHub Copilot | `copilot` | `~/.copilot/mcp-config.json` | `~/.copilot/skills` |
+| [OpenCode](https://opencode.ai/docs/mcp-servers/) | `opencode` | `~/.config/opencode/opencode.json` ou `.jsonc` | `~/.config/opencode/skills` |
+| [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) | `vscode` | `%APPDATA%/Code/User/mcp.json` | Só MCP |
+
+Com a extensão do Copilot detectada, o modo automático escolhe o registro compartilhado do Copilot para evitar duplicação no VS Code. O Antigravity mantém o diretório antigo `~/.gemini/antigravity` se só houver registro ali. O instalador respeita `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `COPILOT_HOME` e `XDG_CONFIG_HOME`. O carregamento de skills depende da versão do cliente.
+
+### Outros clientes MCP
+
+Se nenhum agente for reconhecido, o comando instala o servidor e exibe um JSON para copiar. Para usar esse modo mesmo quando há outros agentes instalados, rode `npx @hadukem/google-flow-mcp install --agent generic`. A skill fica em `~/.google-flow-mcp/skills/google-flow`.
+
+No cliente, adicione um servidor **local (stdio)** chamado `google-flow`. Importe o JSON ou copie o valor de `command` e cada item de `args` nos campos correspondentes. O comando `npx @hadukem/google-flow-mcp config` imprime novamente o JSON com os caminhos deste computador. Também é possível iniciar o servidor instalado com `npx -y @hadukem/google-flow-mcp serve`. Clientes que exigem uma URL remota precisam de outro tipo de conexão.
+
+Para gravar em um arquivo específico, substitua o caminho pelo arquivo do cliente. Use `--format servers` se a chave esperada for `servers`. O padrão é `mcpServers`. Também há formatos `opencode` e `copilot`.
+
+```powershell
+npx @hadukem/google-flow-mcp install --config "C:\MeuAgente\mcp.json" --format servers
+```
+
+### Verificação e atualização
 
 | Comando | Quando usar |
 |---|---|
-| `npx @hadukem/google-flow-mcp doctor` | Conferir os arquivos, o registro no Codex e a resposta do servidor sem abrir o Edge |
-| `npx @hadukem/google-flow-mcp doctor --agent both` | Conferir Codex e Claude Code |
-| `npx @hadukem/google-flow-mcp install --dry-run` | Ver o destino e quantos arquivos seriam gravados sem instalar |
+| `npx @hadukem/google-flow-mcp install --dry-run` | Simular a instalação sem gravar arquivos dos agentes |
+| `npx @hadukem/google-flow-mcp install --agent codex --agent cursor` | Escolher mais de um destino |
+| `npx @hadukem/google-flow-mcp install --agent both` | Selecionar Codex e Claude Code |
+| `npx @hadukem/google-flow-mcp doctor` | Conferir arquivos, registros detectados e resposta do servidor sem abrir o Edge |
 | `npx @hadukem/google-flow-mcp install --fonts` | Incluir fontes do Google Fonts para as legendas |
-| `npx @hadukem/google-flow-mcp@latest install` | Atualizar os arquivos gerenciados, preservando edições locais |
+| `npx @hadukem/google-flow-mcp@latest install` | Atualizar pelo [npm](https://www.npmjs.com/package/@hadukem/google-flow-mcp) |
+| `npx github:hadukemvv-ux/skill-google-flow install` | Instalar diretamente da branch principal do GitHub |
 
-O servidor fica em `~/.google-flow-mcp/mcp_server`. O Codex usa `~/.codex/skills/google-flow` e o registro em `~/.codex/config.toml` com 900 segundos por chamada. O instalador respeita `CODEX_HOME` e `CLAUDE_CONFIG_DIR`. O Claude Code recebe o registro no escopo do usuário. Se encontrar um arquivo diferente sem histórico de instalação ou uma configuração incompatível, o instalador interrompe a atualização e identifica o conflito. Preserve as alterações locais antes de continuar.
+Para conferir uma seleção específica, repita as opções de destino com `doctor`. O diagnóstico verifica o protocolo e os arquivos locais. Confirme a conexão na interface do agente, especialmente no modo manual.
+
+O servidor compartilhado fica em `~/.google-flow-mcp/mcp_server`. Uma alteração local nele interrompe a instalação. No modo automático, um registro incompatível ou uma skill modificada faz o instalador pular aquele cliente e avisar. Os demais seguem normalmente. A configuração preserva outros servidores e comentários JSONC.
 
 Para edição local de vídeo, instale FFmpeg com FFprobe no PATH. A montagem requer NVIDIA com NVENC. A chave opcional para voz e análise de vídeo é configurada separadamente. Consulte o [guia do servidor](mcp_server/README.md) para os detalhes e o procedimento manual.
 
