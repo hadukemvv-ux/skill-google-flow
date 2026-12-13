@@ -66,7 +66,12 @@ linha e cite a data.
 - **Tempo de espera estourado (13/12):** em dois chats o Frames passou de 420 s; os créditos já
   tinham ido e o vídeo estava pronto no projeto. Com vários chats na mesma conta, o saldo e o
   `last_item_id` não serviam para achar o vídeo, e os `data-media-id` da página eram de imagens.
-  Agora o erro traz o `item_id` (vem na resposta do envio); baixe com `flow_download_video`.
+  Os chats acabaram pedindo ao usuário login no Chrome dele para achar o vídeo, o que não é a
+  ideia do MCP. Agora o MCP guarda o `item_id` da resposta do envio, espera mais 90 s e baixa
+  sozinho; se ainda faltar, `flow_download_video()` sem argumentos baixa os pendentes depois.
+- **Vários chats = fila no perfil do Edge (13/12).** Cada chat roda seu MCP, mas só um navegador
+  usa o perfil por vez (`profile.lock`). Enquanto um chat espera um vídeo de 7 min, os outros
+  esperam a vez. Próximo passo: enviar o vídeo e soltar o perfil, e baixar depois.
 - **Nunca emende duas gerações da mesma ação**: a emenda aparece. Para alongar, use câmera lenta
   (grátis) ou Prolongar.
 - **Prolongar** (3 créditos/s) continua do último quadro sem emenda visível (8 s + 4 s, 12/12).

@@ -813,7 +813,8 @@ class Flow:
         submitted = mine.group(3) if mine else None
         if submitted:
             state = _load_state()
-            state.setdefault("pending_videos", {})[submitted] = time.strftime("%Y-%m-%d %H:%M:%S")
+            state.setdefault("pending_videos", {})[submitted] = {
+                "at": time.strftime("%Y-%m-%d %H:%M:%S"), "prompt": prompt[:80]}
             _save_state(state)
         deadline = time.monotonic() + timeout_s
         item_id, status = None, None
@@ -839,15 +840,23 @@ class Flow:
             why = f"terminou com estado {status}" if status else f"não ficou pronto em {timeout_s}s"
             got = item_id or submitted
             if got:
-                raise FlowError(f"O vídeo {why} (créditos debitados: {cost}). item_id={got}: "
-                                f"quando ficar pronto, baixe de graça com flow_download_video(\"{got}\"). "
-                                "Não gere de novo.")
-            raise FlowError(f"O vídeo {why} (créditos debitados: {cost}). Abra o projeto do Flow, "
-                            "abra o vídeo e pegue o id da URL /edit/<id> para flow_download_video.")
-        if submitted:
-            state = _load_state()
-            state.get("pending_videos", {}).pop(submitted, None)
-            _save_state(state)
+                # The video keeps rendering in the project: wait on its own page, in this same Edge
+                # profile, instead of making anyone open Flow in another browser.
+                try:
+                    files = await self.download_video(got, prompt, wait_s=90)
+                except FlowError:
+                    raise FlowError(f"O vídeo {why} e ainda não apareceu no projeto (créditos debitados: "
+                                    f"{cost}; item_id={got}). Não gere de novo nem abra outro navegador: "
+                                    "chame flow_download_video() sem argumentos daqui a alguns minutos; "
+                                    "ele baixa pelo Edge do MCP os vídeos pendentes.") from None
+                _remember(files, got)
+                self._drop_pending(got)
+                return {"files": files, "credits_cost": cost, "credits_left": credits_left,
+                        "item_id": got, "note": f"Passou de {timeout_s}s; baixado depois, do projeto."}
+            raise FlowError(f"O vídeo {why} (créditos debitados: {cost}) e o Flow não devolveu o id. "
+                            "Não gere de novo nem peça login em outro navegador: o vídeo fica no projeto "
+                            "do MCP; passe o item_id (URL /edit/<id>) ao flow_download_video se o usuário tiver.")
+        self._drop_pending(submitted)
         files = await self.download_video(item_id, prompt)
         _remember(files, item_id)
         return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}
@@ -1018,6 +1027,7 @@ class Flow:
                     ids = [u for u in re.findall(UUID, b[max(0, i - 4000):i]) if u != project]
                     cands += list(reversed(ids))[:3]
             for cid in dict.fromkeys(cands):
+                tried.add(cid)
                 try:
                     files = await self.download_video(cid, prompt)
                 except FlowError:
@@ -1026,8 +1036,15 @@ class Flow:
                 _set_last_item(cid)
                 return {"files": files, "credits_cost": cost, "item_id": cid}
             await page.wait_for_timeout(15000)
-        raise FlowError(f"O vídeo foi pedido (créditos: {cost}) mas não achei o arquivo em {timeout_s}s. "
-                        "Confira no projeto do Flow e use flow_download_video.")
+        if tried:  # found by its prompt but still rendering: flow_download_video() picks them up later
+            state = _load_state()
+            for cid in tried:
+                state.setdefault("pending_videos", {})[cid] = {
+                    "at": time.strftime("%Y-%m-%d %H:%M:%S"), "prompt": prompt[:80]}
+            _save_state(state)
+        raise FlowError(f"O vídeo foi pedido (créditos: {cost}) mas não ficou pronto em {timeout_s}s. "
+                        "Não gere de novo nem abra outro navegador: chame flow_download_video() sem "
+                        "argumentos daqui a alguns minutos; ele baixa pelo Edge do MCP os pendentes.")
 
     async def extend_video(self, prompt: str, item_id: str, seconds: int = 4, max_credits: int = 30,
                            dry_run: bool = False, timeout_s: int = 420) -> dict:
@@ -1341,13 +1358,41 @@ class Flow:
         return {**out, "files": [spliced] + clip["files"], "item_id": clip.get("item_id"),
                 "credits_left": clip.get("credits_left")}
 
-    async def download_video(self, item_id: str, name: str = "flow_video") -> list[str]:
-        """Download a finished video item from its player (original 720p file; costs nothing)."""
+    @staticmethod
+    def _drop_pending(item_id: str | None) -> None:
+        if item_id:
+            state = _load_state()
+            if state.get("pending_videos", {}).pop(item_id, None) is not None:
+                _save_state(state)
+
+    async def download_pending(self) -> dict:
+        """Download every video that was paid for but timed out (newest first), in this profile."""
+        pending = _load_state().get("pending_videos", {})
+        if not pending:
+            raise FlowError("Nenhum vídeo pendente. Passe o item_id (o id da URL /edit/<id> no Flow).")
+        files, still = [], []
+        for item_id, info in sorted(pending.items(), key=lambda kv: str(kv[1]), reverse=True):
+            name = info.get("prompt", "flow_video") if isinstance(info, dict) else "flow_video"
+            try:
+                got = await self.download_video(item_id, name, wait_s=20)
+            except FlowError:
+                still.append(item_id)
+                continue
+            _remember(got, item_id)
+            self._drop_pending(item_id)
+            files += got
+        return {"files": files, "still_pending": still}
+
+    async def download_video(self, item_id: str, name: str = "flow_video", wait_s: int = 30) -> list[str]:
+        """Download a finished video item from its player (original 720p file; costs nothing).
+        wait_s: how long to wait for the player (a video still rendering shows up when done)."""
         page = self.page
         base = (await self.open_project()).split("/edit/")[0]
         await page.goto(f"{base}/edit/{item_id}", wait_until="domcontentloaded")
         src = None
-        for _ in range(30):
+        for i in range(wait_s):
+            if i and i % 60 == 0:  # the item page does not always refresh itself when rendering ends
+                await page.reload(wait_until="domcontentloaded")
             src = await page.evaluate(
                 "() => { const v = document.querySelector('video'); return v ? (v.currentSrc || v.src) : null }")
             if src and "flow-content.google/video/" in src:

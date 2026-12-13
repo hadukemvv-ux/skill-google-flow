@@ -63,9 +63,11 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
    **Líquido que escorre** (cheddar, calda, leite condensado) vai para o Frames com a gota já no
    quadro final: no Gemini, "escorrer" virou "despejar de cima" e "por dentro do copo" escorreu
    por fora, mesmo com negativas (13/12).
-   **Se o vídeo passar do tempo de espera**, os créditos já foram e ele continua no projeto: o
-   erro traz o `item_id`; baixe de graça com `flow_download_video`. Nunca gere de novo. Sem id,
-   o id é o da URL `/edit/<id>` do vídeo no Flow. Com vários chats na mesma conta, saldo e
+   **Se o vídeo passar do tempo de espera**, os créditos já foram e ele continua no projeto do
+   MCP. O MCP espera mais um pouco e baixa sozinho; se ainda não estiver pronto, guarda o vídeo
+   como pendente: chame `flow_download_video()` sem argumentos minutos depois (grátis, pelo Edge
+   do MCP). Nunca gere de novo e **nunca peça para o usuário logar no Flow em outro navegador**
+   (Chrome, painel do app) só para achar o vídeo. Com vários chats na mesma conta, saldo e
    `last_item_id` não identificam o seu vídeo.
 7. **Com foto, o comando descreve só movimento, física, câmera e som**, nunca a aparência
    (descrever faz o modelo redesenhar). **Câmera parada**: estática, zoom in ou zoom out até o

@@ -565,10 +565,11 @@ async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_p
 
 
 @mcp.tool()
-async def flow_download_video(item_id: str) -> list:
+async def flow_download_video(item_id: str = "") -> list:
     """Download a finished Flow video (original 720p MP4) by its item_id. Costs nothing.
-    Use it when flow_animate_image timed out but the video finished later."""
-    r = await _run(Flow, "download_video", item_id)
+    Without item_id: downloads every video that was paid for but timed out (kept by the MCP).
+    It runs in the MCP's own Edge profile: never ask the user to open Flow in another browser."""
+    r = await _run(Flow, "download_video", item_id) if item_id else await _run(Flow, "download_pending")
     return _with_previews(r if isinstance(r, dict) else {"files": r})
 
 

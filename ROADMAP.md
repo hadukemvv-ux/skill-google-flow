@@ -47,6 +47,8 @@ de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em 
 - [x] Vídeo que passa do tempo de espera: o erro traz o `item_id` para baixar sem gerar de novo
 - [ ] `flow_generate_images` com referências (o lote recusa; hoje é uma por vez)
 - [ ] Teto de créditos por chat quando há vários chats na mesma conta
+- [ ] Vídeo assíncrono: enviar, soltar o perfil do Edge e baixar depois (hoje um chat que espera
+      um vídeo segura o perfil e os outros chats fazem fila)
 - [ ] `flow_apply_video_notes`: falta um teste real até o fim
 - [ ] Testar ao vivo, depois da mudança de 11/12, Animar, Ingredientes e vídeo pelo Gemini
 - [ ] Roteiro do Muse (problema de 3 s, câmera parada, rótulos certos): confirmar numa geração
