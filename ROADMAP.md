@@ -4,13 +4,23 @@ Uso diário pelo autor: quando algo quebrar, investigamos e corrigimos. Toda mud
 GitHub junto com a atualização deste arquivo. O histórico detalhado está no `git log`; as lições
 de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em [FINDINGS.md](FINDINGS.md).
 
+## Atualização de 13/12/2026
+
+- Frames, Animar e Ingredientes aceitam envio assíncrono opcional. Consulte a fila local com
+  `flow_queue` e recupere pelo identificador exato. O modo síncrono continua disponível.
+- Orçamento acumulado por campanha nas operações pagas do Flow. Reserva local antes do clique,
+  inclusive quando o retorno fica incerto. Informe o mesmo orçamento em todas as chamadas.
+- O download só sai da fila após gravação. O Gemini considera o custo projetado nas duas janelas.
+- Validação local com respostas simuladas e processos concorrentes em `tests/test_queue.py`.
+  Falta verificar o envio assíncrono e a coleta na próxima produção autorizada pelo usuário.
+
 ## Decisões
 
 - **Tudo no Edge**, num perfil dedicado (`~/.google-flow-mcp/edge-profile`), invisível. Um
   login Google vale para Flow e Gemini.
 - **Uma assinatura, duas cotas** (créditos do Flow e janelas do Gemini). O agente escolhe onde
   gerar pelo custo e pelo saldo. Gerações em paralelo, nunca em fila.
-- **A central é o Claude**: ele pergunta formato, orçamento e estilo, e executa pelo MCP.
+- **Coordenação pelo agente escolhido**. O Codex pode cuidar das gerações e repassar os arquivos e tempos ao Claude para a montagem.
 - **Vídeo padrão: Omni 1.2 Flash, 720p, 1 vídeo (24 créditos).** Veo Lite só quando pedido.
 - **Imagem resolve, vídeo só anima.** Ingredientes, layout e quadros inicial e final se acertam
   na imagem (grátis); o vídeo (Frames) só inventa o movimento entre elas.
@@ -46,9 +56,8 @@ de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em 
       regra de começar as camadas longe do lugar final
 - [x] Vídeo que passa do tempo de espera: o erro traz o `item_id` para baixar sem gerar de novo
 - [ ] `flow_generate_images` com referências (o lote recusa; hoje é uma por vez)
-- [ ] Teto de créditos por chat quando há vários chats na mesma conta
-- [ ] Vídeo assíncrono: enviar, soltar o perfil do Edge e baixar depois (hoje um chat que espera
-      um vídeo segura o perfil e os outros chats fazem fila)
+- [x] Teto opcional por campanha compartilhado por vários chats
+- [x] Vídeo assíncrono para Frames, Animar e Ingredientes quando o Flow retorna o identificador
 - [ ] `flow_apply_video_notes`: falta um teste real até o fim
 - [ ] Testar ao vivo, depois da mudança de 11/12, Animar, Ingredientes e vídeo pelo Gemini
 - [ ] Roteiro do Muse (problema de 3 s, câmera parada, rótulos certos): confirmar numa geração

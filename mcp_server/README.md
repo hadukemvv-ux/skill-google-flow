@@ -27,6 +27,31 @@ palavras.
 Variáveis: `GOOGLE_FLOW_MCP_SHOW=1` mostra a janela (depurar), `GOOGLE_FLOW_MCP_OUT` muda a pasta
 de saída.
 
+## Fila e orçamento
+
+Use `budget={"id":"lote-01","limit":48}` em todas as chamadas do mesmo trabalho, inclusive na
+simulação. Use um identificador opaco diferente por campanha, com letras minúsculas sem acento,
+dígitos, hífen ou sublinhado. O limite fica fixo a partir da primeira reserva. `max_credits`
+continua limitando uma chamada. O orçamento é opcional para compatibilidade. Chamadas sem o campo
+e despesas de outros aplicativos não entram no cálculo. Não use o saldo geral para atribuir gastos.
+
+1. Consulte `google_quota`. Para vídeo no Gemini, a projeção inclui 16 pontos na janela de cinco
+   horas e um ponto na semanal. É uma estimativa e o consumo real pode variar.
+2. Em Frames, Ingredientes ou Animar, passe `defer=true` e `dry_run=true`. Confira rota e preço.
+   O envio adiado também está disponível em `google_generate_video` com `service="flow"` e
+   `criar_midia` para motion pelo Flow. Fixe o serviço aprovado para a execução.
+3. Após autorização, repita a mesma chamada com `dry_run=false`. O custo é reservado antes do
+   clique. O resultado `status="pending"` traz o `item_id`. O Edge é liberado no fim da chamada.
+   Em Frames, a pasta de destino acompanha a pendência. Nenhum processo fica baixando em segundo plano.
+4. `flow_queue(budget_id="lote-01")` mostra as reservas e os itens locais, sem abrir o Edge. Para
+   baixar, use `flow_download_video(item_id=..., budget_id="lote-01")` ou só o filtro de campanha.
+   Se ainda estiver processando, consulte depois. Sem argumentos, a coleta abrange todas as campanhas.
+5. Se não houver identificador confirmado, não reenvie. Verifique o projeto no perfil do MCP.
+   As reservas são conservadoras, persistem em caso de dúvida e não comprovam cobrança. Não há
+   estorno automático. Uma nova campanha usa outro identificador após conferir o gasto anterior.
+
+Para testar offline rode `python -B tests/test_queue.py` na raiz do repositório.
+
 ## Ferramentas
 
 | Ferramenta | O que faz |
@@ -45,7 +70,8 @@ de saída.
 | `flow_extend_video` | Prolongar 3–10 s com continuidade (3 créditos/s) |
 | `flow_edit_video` | Edita o vídeo inteiro por texto (noite, fundo, luz): custa pela duração, 24 em 8 s, 42 em 12 s |
 | `flow_fix_segment` · `flow_apply_video_notes` | Editar só um trecho (3 créditos/s; 3 s = 9; recusa vídeo com Prolongar) · refazer a partir de um segundo marcado (**experimental**) |
-| `flow_download_video` | Baixa um vídeo pronto pelo `item_id`; sem argumentos, baixa os vídeos pagos que passaram do tempo de espera (pendentes) |
+| `flow_queue` | Lista pendências e reservas locais. Filtro opcional por `budget_id` |
+| `flow_download_video` | Baixa por `item_id`, por `budget_id` ou todas as pendências |
 | `gemini_tts` | Voz com emoção por etiquetas (`[excited]`, `[whispers]`, `[laughs]`...), 30 vozes, diálogo; WAV + tempo de cada palavra |
 | `video_compose` | Montagem local grátis: cenas, transições, câmera em foto (zoom, pan, `path` por pontos), câmera lenta, cor, legendas (24 fontes, 7 efeitos, 9 animações, setas), voz, música com ducking, logo animada. 1080p, 60 fps, encode só na GPU NVIDIA (NVENC), −14 LUFS; interpolação só se pedida (CPU) |
 | `criar_midia` | Uma porta só: lê o pedido e escolhe Muse (UGC) ou Flow (motion e imagem, ilimitada no PRO); Gemini de reserva. `dry_run` mostra a escolha e os campos |

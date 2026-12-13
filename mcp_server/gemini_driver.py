@@ -43,6 +43,21 @@ def _parse_usage(txt: str) -> dict:
     return out
 
 
+GEMINI_LIMIT_PCT = 85
+GEMINI_VIDEO_PCT_5H = 16
+GEMINI_VIDEO_PCT_WEEK = 1
+
+
+def videos_left(usage):
+    """Conservative projection. Unknown usage blocks a video."""
+    cur = (usage.get("current_5h") or {}).get("used_pct")
+    week = (usage.get("weekly") or {}).get("used_pct")
+    if any(type(n) is not int or not 0 <= n <= 100 for n in (cur, week)):
+        return 0
+    return max(0, min((GEMINI_LIMIT_PCT - cur) // GEMINI_VIDEO_PCT_5H,
+                      (GEMINI_LIMIT_PCT - week) // GEMINI_VIDEO_PCT_WEEK))
+
+
 class Gemini(Flow):
     """Same browser/profile as Flow; adds Gemini actions."""
 
@@ -136,6 +151,9 @@ class Gemini(Flow):
             raise FlowError("Vídeo no Gemini só aceita 16:9 ou 9:16.")
         page = self.page
         before = await self.quota()
+        if not videos_left(before.get("gemini", {})):
+            raise FlowError(f"Sem margem para um vídeo no Gemini até {GEMINI_LIMIT_PCT}% "
+                            "ou cota incompleta. Nada enviado.")
         await self._open_chat()
         await page.get_by_role("button", name=RX_TOOLS).first.click()
         await page.wait_for_timeout(1000)

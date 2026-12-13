@@ -8,6 +8,9 @@ browser; nothing here tries to hide automation or get around that check.
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
+import tempfile
+import shutil
 import json
 import os
 import re
@@ -66,18 +69,61 @@ class FlowError(RuntimeError):
 def _load_state() -> dict:
     try:
         return json.loads(STATE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as exc:
+        raise FlowError("Estado local indisponível. Preserve o arquivo antes de retomar.") from exc
+
+
+@contextmanager
+def _update():
+    """Serialize short read/modify/write cycles, including copies made outside profile.lock."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    with (HOME / "state.lock").open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        state = _load_state()
+        yield state
+        _save_state(state)
+
+
+def budget_info(budget: dict, cost: int = 0, reserve: bool = False) -> dict:
+    """A reservation precedes the paid click. An ambiguous response never refunds it."""
+    key, limit = budget.get("id"), budget.get("limit")
+    if (not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_-]{1,80}", key)
+            or type(limit) is not int or limit < 0 or type(cost) is not int or cost < 0):
+        raise FlowError('Use budget={"id":"campanha-01","limit":48} com valores inteiros não negativos.')
+
+    def check(state):
+        entry = state.get("budgets", {}).get(key, {"limit": limit, "reserved": 0})
+        if entry["limit"] != limit:
+            raise FlowError(f"Teto já definido para {key}: {entry['limit']}. Não alterei o valor.")
+        free = limit - entry["reserved"]
+        if cost > free:
+            raise FlowError(f"Teto de {key}: restam {free} créditos, pedido de {cost}. Nada enviado.")
+        used = entry["reserved"] + (cost if reserve else 0)
+        return {"id": key, "limit": limit, "reserved": used, "remaining": limit - used}
+
+    if not reserve:
+        return check(_load_state())
+    with _update() as state:
+        result = check(state)
+        state.setdefault("budgets", {})[key] = result
+    return result
 
 
 def _remember(files: list[str], item_id: str | None) -> list[str]:
     """Map downloaded files to their Flow item, so a file can be reviewed/edited later."""
     if item_id:
-        state = _load_state()
-        known = state.setdefault("files", {})
-        for f in files:
-            known[str(f)] = item_id
-        _save_state(state)
+        with _update() as state:
+            known = state.setdefault("files", {})
+            for f in files:
+                known[str(f)] = item_id
     return files
 
 
@@ -171,9 +217,8 @@ def _jobs_in(body: str) -> list[tuple[str, str]]:
 
 def _set_last_item(item_id: str | None) -> None:
     if item_id:
-        state = _load_state()
-        state["last_item_id"] = item_id
-        _save_state(state)
+        with _update() as state:
+            state["last_item_id"] = item_id
 
 
 def item_for_file(path: str) -> str | None:
@@ -182,7 +227,9 @@ def item_for_file(path: str) -> str | None:
 
 def _save_state(state: dict) -> None:
     HOME.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    with tempfile.NamedTemporaryFile(dir=HOME, mode="w", encoding="utf8", delete=False) as buf:
+        json.dump(state, buf, indent=2)
+    os.replace(buf.name, STATE)
 
 
 def _edge() -> Path:
@@ -225,6 +272,9 @@ class Flow:
         # Headless by default (no window, no taskbar icon). GOOGLE_FLOW_MCP_HEADLESS=0 shows a
         # browser kept off-screen; GOOGLE_FLOW_MCP_SHOW=1 on top of that puts it on screen.
         self.headless = headless if headless is not None else os.environ.get("GOOGLE_FLOW_MCP_HEADLESS", "1") != "0"
+        self.budget = None
+        self.defer = False
+        self.destination = None
         self._pw = None
         self.ctx: BrowserContext | None = None
         self.page: Page | None = None
@@ -332,8 +382,8 @@ class Flow:
             await page.get_by_text(RX_NEW_PROJECT).first.click()
             await page.wait_for_url(re.compile(r"/project/[0-9a-f-]{36}"), timeout=30000)
             pid = re.search(r"/project/([0-9a-f-]{36})", page.url).group(1)
-            state["project_id"] = pid
-            _save_state(state)
+            with _update() as current:
+                current["project_id"] = pid
         await page.get_by_role("textbox", name=RX_PROMPT).wait_for(timeout=30000)
         return page.url
 
@@ -674,9 +724,8 @@ class Flow:
         got = await self._submit_images(target.click, 1, timeout_s, exclude=tuple(i for i in old if i))
         urls, new_id = got[0]
         if new_id:
-            state = _load_state()
-            state["last_item_id"] = new_id
-            _save_state(state)
+            with _update() as state:
+                state["last_item_id"] = new_id
         name = "edit_" + (instruction or " ".join(str(m["comment"]) for m in marks))
         files = _remember(await self._download(urls, name, "jpg"), new_id)
         return {"files": files, "credits_cost": 0, "item_id": new_id}
@@ -779,6 +828,17 @@ class Flow:
 
         return await self._submit_video(box, prompt, cost, timeout_s)
 
+    def _reserve(self, cost):
+        if self.budget is not None:
+            budget_info(self.budget, cost, reserve=True)
+
+    def _queue(self, item_id, prompt, cost):
+        with _update() as state:
+            state.setdefault("pending_videos", {})[item_id] = {
+                "at": time.strftime("%Y-%m-%d %H:%M:%S"), "prompt": prompt[:80],
+                "credits_cost": cost, "budget_id": (self.budget or {}).get("id"),
+                "pasta": self.destination if self.defer else None}
+
     async def _submit_video(self, box, prompt: str, cost: int, timeout_s: int,
                             type_prompt: bool = True) -> dict:
         page = self.page
@@ -795,11 +855,12 @@ class Flow:
         if type_prompt:
             await box.click()
             await page.keyboard.type(prompt)
+        self._reserve(cost)
         async with page.expect_response(lambda r: "rpcids=eb1hJf" in r.url, timeout=60000) as info:
             await page.locator("button[type=submit]").last.click()
         body = await (await info.value).text()
         if "eb1hJf" not in body or "wrb.fr" not in body:
-            raise FlowError("O Flow recusou o pedido de vídeo: " + re.sub(r"\s+", " ", body)[:300])
+            raise FlowError("Resposta eb1hJf inesperada. Confira o projeto antes de repetir.")
         m = re.search(r'"eb1hJf","\[null,(\d+)', body)
         credits_left = int(m.group(1)) if m else None
         # Status polls carry [jobId, projectId, itemId, ...] and a state: 2 running, 3 done. The
@@ -812,10 +873,13 @@ class Flow:
         # (with several chats on one account the balance and last_item_id do not identify it).
         submitted = mine.group(3) if mine else None
         if submitted:
-            state = _load_state()
-            state.setdefault("pending_videos", {})[submitted] = {
-                "at": time.strftime("%Y-%m-%d %H:%M:%S"), "prompt": prompt[:80]}
-            _save_state(state)
+            self._queue(submitted, prompt, cost)
+        if self.defer:
+            page.remove_listener("response", collect)
+            if not submitted:
+                raise FlowError("Envio sem item_id confirmado. Confira o projeto e a reserva. Não reenvie.")
+            return {"status": "pending", "item_id": submitted, "credits_cost": cost,
+                    "credits_left": credits_left, "files": [], "deferred": True}
         deadline = time.monotonic() + timeout_s
         item_id, status = None, None
         while time.monotonic() < deadline:
@@ -825,8 +889,13 @@ class Flow:
                     continue
                 if job and job not in text:
                     continue
-                ids = rx_poll.search(text)
-                st = re.findall(r"null,\[(\d)\],1", text)
+                matches = list(rx_poll.finditer(text))
+                ids = next((m for m in matches if (not job or m.group(1) == job)
+                            and (not submitted or m.group(3) == submitted)), None)
+                if not ids:
+                    continue
+                end = next((m.start() for m in matches if m.start() > ids.start()), len(text))
+                st = re.findall(r"null,\[(\d)\],1", text[ids.end():end])
                 if ids and st:
                     item_id, status = ids.group(3), int(st[-1])
                 break
@@ -836,29 +905,28 @@ class Flow:
                 break
         page.remove_listener("response", collect)
         if status != 3 or not item_id:
-            (HOME / "last_video_debug.txt").write_text("\n\n".join(seen), encoding="utf-8")
             why = f"terminou com estado {status}" if status else f"não ficou pronto em {timeout_s}s"
             got = item_id or submitted
             if got:
                 # The video keeps rendering in the project: wait on its own page, in this same Edge
                 # profile, instead of making anyone open Flow in another browser.
+                if not submitted:
+                    self._queue(got, prompt, cost)
                 try:
-                    files = await self.download_video(got, prompt, wait_s=90)
+                    files = await self.collect_video(got, wait_s=90)
                 except FlowError:
                     raise FlowError(f"O vídeo {why} e ainda não apareceu no projeto (créditos debitados: "
                                     f"{cost}; item_id={got}). Não gere de novo nem abra outro navegador: "
                                     "chame flow_download_video() sem argumentos daqui a alguns minutos; "
                                     "ele baixa pelo Edge do MCP os vídeos pendentes.") from None
-                _remember(files, got)
-                self._drop_pending(got)
                 return {"files": files, "credits_cost": cost, "credits_left": credits_left,
                         "item_id": got, "note": f"Passou de {timeout_s}s; baixado depois, do projeto."}
             raise FlowError(f"O vídeo {why} (créditos debitados: {cost}) e o Flow não devolveu o id. "
                             "Não gere de novo nem peça login em outro navegador: o vídeo fica no projeto "
                             "do MCP; passe o item_id (URL /edit/<id>) ao flow_download_video se o usuário tiver.")
-        self._drop_pending(submitted)
-        files = await self.download_video(item_id, prompt)
-        _remember(files, item_id)
+        if not submitted:
+            self._queue(item_id, prompt, cost)
+        files = await self.collect_video(item_id)
         return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}
 
     async def _video_settings(self, submode: str, aspect: str, model: str, resolution: str) -> None:
@@ -956,6 +1024,10 @@ class Flow:
         try:
             r = await self._submit_video(box, prompt, cost, timeout_s, type_prompt=False)
         except Exception as e:
+            if self.defer and isinstance(e, FlowError):
+                raise
+            if self.defer:
+                raise FlowError("Envio sem confirmação. Confira o projeto e o orçamento. Não reenvie.") from e
             if "eb1hJf" not in str(e) and "Timeout" not in e.__class__.__name__ and "Timeout" not in str(e):
                 raise
             r = await self._find_video_by_prompt(prompt, cost, timeout_s)
@@ -995,6 +1067,10 @@ class Flow:
         try:
             return await self._submit_video(box, prompt, cost, timeout_s, type_prompt=False)
         except Exception as e:
+            if self.defer and isinstance(e, FlowError):
+                raise
+            if self.defer:
+                raise FlowError("Envio sem confirmação. Confira o projeto e o orçamento. Não reenvie.") from e
             if "eb1hJf" not in str(e) and "Timeout" not in e.__class__.__name__ and "Timeout" not in str(e):
                 raise
         # Frames sometimes answers with another RPC: find the new item by its prompt and wait for it.
@@ -1037,11 +1113,8 @@ class Flow:
                 return {"files": files, "credits_cost": cost, "item_id": cid}
             await page.wait_for_timeout(15000)
         if tried:  # found by its prompt but still rendering: flow_download_video() picks them up later
-            state = _load_state()
             for cid in tried:
-                state.setdefault("pending_videos", {})[cid] = {
-                    "at": time.strftime("%Y-%m-%d %H:%M:%S"), "prompt": prompt[:80]}
-            _save_state(state)
+                self._queue(cid, prompt, cost)
         raise FlowError(f"O vídeo foi pedido (créditos: {cost}) mas não ficou pronto em {timeout_s}s. "
                         "Não gere de novo nem abra outro navegador: chame flow_download_video() sem "
                         "argumentos daqui a alguns minutos; ele baixa pelo Edge do MCP os pendentes.")
@@ -1101,6 +1174,7 @@ class Flow:
         old_src, _ = await self._video_now()
         await box.click()
         await page.keyboard.type(prompt)
+        self._reserve(cost)
         await page.locator("button[type=submit]").last.click()
         await page.wait_for_timeout(5000)
         deadline = time.monotonic() + timeout_s
@@ -1293,6 +1367,7 @@ class Flow:
         if dry_run:
             await box.fill("")
             return {"dry_run": True, **out}
+        self._reserve(cost)
         await page.locator("button[type=submit]").last.click()
         await page.wait_for_timeout(8000)
         deadline = time.monotonic() + timeout_s
@@ -1358,30 +1433,44 @@ class Flow:
         return {**out, "files": [spliced] + clip["files"], "item_id": clip.get("item_id"),
                 "credits_left": clip.get("credits_left")}
 
-    @staticmethod
-    def _drop_pending(item_id: str | None) -> None:
-        if item_id:
-            state = _load_state()
-            if state.get("pending_videos", {}).pop(item_id, None) is not None:
-                _save_state(state)
+    async def collect_video(self, item_id: str, wait_s: int = 5, budget_id: str = "") -> list[str]:
+        info = _load_state().get("pending_videos", {}).get(item_id) or {}
+        if budget_id and info.get("budget_id") != budget_id:
+            raise FlowError("Este item não está pendente neste orçamento.")
+        files = await self.download_video(item_id, info.get("prompt") or "flow_video", wait_s=wait_s)
+        if not files or any(not Path(f).is_file() or not Path(f).stat().st_size for f in files):
+            raise FlowError("Download vazio ou incompleto. Tente baixar novamente sem regenerar.")
+        saved = list(files)
+        if info.get("pasta"):
+            dest = Path(info["pasta"])
+            dest.mkdir(parents=True, exist_ok=True)
+            for i, f in enumerate(files):
+                dst = dest / Path(f).name
+                if dst.resolve() != Path(f).resolve():
+                    with open(f, "rb") as src, dst.open("xb") as target:
+                        shutil.copyfileobj(src, target)
+                    saved[i] = str(dst)
+        with _update() as state:
+            for f in files + saved:
+                state.setdefault("files", {})[f] = item_id
+            state.get("pending_videos", {}).pop(item_id, None)
+        return saved
 
-    async def download_pending(self) -> dict:
-        """Download every video that was paid for but timed out (newest first), in this profile."""
+    async def download_pending(self, budget_id: str = "") -> dict:
+        """Only collect this campaign when a budget_id is supplied."""
         pending = _load_state().get("pending_videos", {})
-        if not pending:
-            raise FlowError("Nenhum vídeo pendente. Passe o item_id (o id da URL /edit/<id> no Flow).")
-        files, still = [], []
-        for item_id, info in sorted(pending.items(), key=lambda kv: str(kv[1]), reverse=True):
-            name = info.get("prompt", "flow_video") if isinstance(info, dict) else "flow_video"
+        files, still, items = [], [], []
+        for item_id, info in sorted(pending.items(), key=lambda kv: kv[1].get("at", ""), reverse=True):
+            if budget_id and info.get("budget_id") != budget_id:
+                continue
             try:
-                got = await self.download_video(item_id, name, wait_s=20)
-            except FlowError:
+                got = await self.collect_video(item_id, wait_s=5, budget_id=budget_id)
+            except (FlowError, OSError, TimeoutError):
                 still.append(item_id)
                 continue
-            _remember(got, item_id)
-            self._drop_pending(item_id)
+            items.append({"item_id": item_id, "files": got})
             files += got
-        return {"files": files, "still_pending": still}
+        return {"files": files, "items": items, "still_pending": still}
 
     async def download_video(self, item_id: str, name: str = "flow_video", wait_s: int = 30) -> list[str]:
         """Download a finished video item from its player (original 720p file; costs nothing).
@@ -1424,7 +1513,12 @@ class Flow:
             if not r.ok:
                 raise FlowError(f"Falha ao baixar o arquivo gerado (HTTP {r.status}).")
             path = OUT / f"{stamp}_{slug}_{i}.{ext}"
-            path.write_bytes(await r.body())
+            data = await r.body()
+            if ext == "mp4":
+                if b"ftyp" not in data[:64] or b"mdat" not in data or b"moov" not in data:
+                    raise FlowError("Resposta sem vídeo MP4 válido. Tente baixar de novo.")
+                path = OUT / f"{stamp}_{slug}_{i}_{time.time_ns()}.mp4"
+            path.write_bytes(data)
             saved.append(str(path))
         return saved
 

@@ -27,7 +27,8 @@ except ImportError:  # mcp 1.x
 
 sys.path.insert(0, str(Path(__file__).parent))
 from flow_driver import IMAGE_ASPECTS, Flow, FlowError, _remember, item_for_file, open_login_window  # noqa: E402
-from gemini_driver import Gemini  # noqa: E402
+from flow_driver import budget_info, _load_state  # noqa: E402
+from gemini_driver import Gemini, videos_left, GEMINI_LIMIT_PCT, GEMINI_VIDEO_PCT_5H  # noqa: E402
 from muse_driver import MUSE, UGC_FIELDS, UGC_REQUIRED, Muse, attachment_plan, ugc_prompt  # noqa: E402
 import frames  # noqa: E402
 import router  # noqa: E402
@@ -57,7 +58,10 @@ Videos (spend credits or Gemini quota: dry_run and confirm first; always pass it
 - with a photo the camera stays still (zoom in, or back out to the original framing): moving
   it makes the model invent the room; the product moves instead (float, turn, assemble);
 - longer with continuity: flow_extend_video; change a finished video: flow_edit_video.
-Check both quotas with google_quota. Finish with video_compose (ffmpeg, free).
+Check both quotas with google_quota. For parallel Flow videos supply defer=True (Frames,
+Ingredients, Animate) and budget={"id":"batch-01","limit":48} on every call for the same batch.
+Always dry_run and confirm first. Check flow_queue and use flow_download_video by item_id.
+Do not submit again if a response times out. Finish with video_compose (ffmpeg, free).
 Muse (muse.ai, Meta's agent, same Edge profile, Meta login once with muse_login): UGC for
 affiliates (a person with the product, "phone video"), spends the user's free Muse plan, not
 Google. muse_generate_video / muse_generate_image; muse_quota.
@@ -90,7 +94,7 @@ def _refine(prompt: str | None, spec: dict | None, kind: str,
 def _to_folder(r, pasta: str | None):
     """Copy the saved files to the user's folder (pasta) and point the result at the copies.
     The copies keep their Flow item, so they can be edited or animated later."""
-    if not pasta or not isinstance(r, dict) or "error" in r:
+    if not pasta or not isinstance(r, dict) or "error" in r or r.get("deferred"):
         return r
     import shutil
     dest = Path(pasta).expanduser()
@@ -174,11 +178,23 @@ def _with_previews(result: dict) -> list:
     return out
 
 
-async def _run(cls, method: str, *args, **kwargs):
+async def _run(cls, method: str, *args, budget=None, defer=False, destination=None, **kwargs):
     async with _lock:
         try:
+            if budget is not None:
+                budget_info(budget)
             async with cls() as obj:
-                return await getattr(obj, method)(*args, **kwargs)
+                obj.budget, obj.defer = budget, defer
+                if defer and destination:
+                    obj.destination = str(Path(destination).expanduser().resolve())
+                result = await getattr(obj, method)(*args, **kwargs)
+                if isinstance(result, dict):
+                    if budget is not None:
+                        cost = result.get("credits_cost", 0) if result.get("dry_run") else 0
+                        result["budget"] = budget_info(budget, cost)
+                    if defer and result.get("dry_run"):
+                        result["deferred"] = True
+                return result
         except FlowError as e:
             return {"error": str(e)}
         except Exception as e:  # browser/page failures: report them instead of an opaque tool error
@@ -375,7 +391,8 @@ async def flow_zoom_out(file: str, amount: float = 0.7, instruction: str = "",
 async def flow_ingredients_video(references: list[str] | None = None, voice: str | None = None,
                                  prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
                                  model: str = "omni", resolution: str = "720p", max_credits: int = 30,
-                                 dry_run: bool = False) -> list:
+                                 dry_run: bool = False,
+                                 budget: dict | None = None, defer: bool = False) -> list:
     """Video built from INGREDIENTS (Flow "Ingredientes", ~8 s, 24 credits on Omni 720p): the
     user's reference images (product, person, place, style) and optionally a VOICE that speaks a
     narration or a line of dialogue. Use it for a spokesperson or a scene that must contain the
@@ -392,12 +409,15 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
       in Brazilian Portuguese, warm and confident: "Lá de Casa Burger. Feito na hora."
       Max ~20 words for 8 s. Tested: the words come out exactly as written, in Portuguese.
     The references are ingredients, not the first frame: describe the scene (start allowed) and
-    use spec.keep to lock the product and logo exactly as in the reference."""
+    use spec.keep to lock the product and logo exactly as in the reference.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request.
+    defer=True on Flow returns a pending item_id. Collect with flow_download_video."""
     final, err = _refine(prompt, spec, "video")
     if err:
         return err
     r = await _run(Flow, "ingredients_video", final, references, voice, aspect=aspect, model=model,
-                   resolution=resolution, max_credits=max_credits, dry_run=dry_run)
+                   resolution=resolution, max_credits=max_credits, dry_run=dry_run,
+                   budget=budget, defer=defer)
     return _done(r, final)
 
 
@@ -407,7 +427,8 @@ VIDEO_EDIT_LOCK = ("Keep the same motion, camera move, timing, product, logos, v
 
 @mcp.tool()
 async def flow_edit_video(item_id: str, instruction: str = "", spec: dict | None = None,
-                          max_credits: int = 30, dry_run: bool = False) -> list:
+                          max_credits: int = 30, dry_run: bool = False,
+                          budget: dict | None = None) -> list:
     """Edit a whole Flow VIDEO by text (Omni; the cost grows with the length: 8 s = 24 credits,
     12 s after one Prolongar = 42; always dry_run first): time of day, lighting, background,
     weather, add or remove an element, change a colour. Motion, timing, voice and music stay.
@@ -416,19 +437,22 @@ async def flow_edit_video(item_id: str, instruction: str = "", spec: dict | None
 
     item_id: the VIDEO item (the result stays the same item_id, as a new version in its history).
     Pass spec (change*, where, keep, avoid) or a precise instruction (6+ words). For a change at
-    one moment of the video, use flow_apply_video_notes instead."""
+    one moment of the video, use flow_apply_video_notes instead.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request."""
     final, err = _refine(instruction, spec, "edit")
     if err:
         return err
     final = f"{final} {VIDEO_EDIT_LOCK}"
-    r = await _run(Flow, "edit_video", final, item_id, max_credits=max_credits, dry_run=dry_run)
+    r = await _run(Flow, "edit_video", final, item_id, max_credits=max_credits, dry_run=dry_run,
+                   budget=budget)
     return _done(r, final)
 
 
 @mcp.tool()
 async def flow_fix_segment(item_id: str, start: float, end: float, instruction: str = "",
                            spec: dict | None = None, original_file: str | None = None,
-                           max_credits: int = 30, dry_run: bool = True) -> list:
+                           max_credits: int = 30, dry_run: bool = True,
+                           budget: dict | None = None) -> list:
     """Fix ONLY seconds start..end of a Flow video, not the whole thing: splits the clip there
     in Flow's scene editor (free), edits just that piece by text (3 credits per second: a 3 s
     piece = 9, instead of 24 for the whole video) and splices it back between the untouched
@@ -436,19 +460,22 @@ async def flow_fix_segment(item_id: str, start: float, end: float, instruction: 
 
     EXPERIMENTAL: dry_run defaults to true (splits and reads the cost, generates nothing). Never
     use it on a video that has a Prolongar attached: splitting makes Flow redo the extension and
-    charge for it (it refuses). Confirm the cost with the user before dry_run=false."""
+    charge for it (it refuses). Confirm the cost with the user before dry_run=false.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request."""
     final, err = _refine(instruction, spec, "edit")
     if err:
         return err
     final = f"{final} {VIDEO_EDIT_LOCK}"
     r = await _run(Flow, "fix_segment", item_id, start, end, final, original_file=original_file,
-                   max_credits=max_credits, dry_run=dry_run)
+                   max_credits=max_credits, dry_run=dry_run,
+                   budget=budget)
     return _done(r, final)
 
 
 @mcp.tool()
 async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = None,
-                            seconds: int = 4, max_credits: int = 30, dry_run: bool = False) -> list:
+                            seconds: int = 4, max_credits: int = 30, dry_run: bool = False,
+                            budget: dict | None = None) -> list:
     """Make a Flow video LONGER with real continuity (Flow's "Prolongar"): the model continues
     from the video's last frame and returns ONE clip = original + `seconds` new (3-10 s).
     Cost: 3 credits per second on Omni (4 s = 12, 10 s = 30). Confirm with the user first;
@@ -457,12 +484,14 @@ async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = 
     item_id: the VIDEO item (from flow_animate_image / flow_frames_video / a previous extend;
       the result keeps the same item_id, as a new version in its history).
     The command describes only what happens NEXT (motion, physics, camera, sound), continuing
-    the previous clip's pace and music; never re-describe the product (the image rules)."""
+    the previous clip's pace and music; never re-describe the product (the image rules).
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request."""
     final, err = _refine(prompt, spec, "video", anchored=True)
     if err:
         return err
     r = await _run(Flow, "extend_video", final, item_id, seconds=seconds,
-                   max_credits=max_credits, dry_run=dry_run)
+                   max_credits=max_credits, dry_run=dry_run,
+                   budget=budget)
     return _done(r, final)
 
 
@@ -470,7 +499,8 @@ async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = 
 async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None = None,
                              aspect: str | None = None, model: str = "omni",
                              resolution: str = "720p", max_credits: int = 30,
-                             dry_run: bool = False) -> list:
+                             dry_run: bool = False,
+                             budget: dict | None = None, defer: bool = False) -> list:
     """Turn a Flow image into an ~8 s video with sound (Flow's "Animar") and save the MP4 to
     Downloads/google-flow, with a preview strip of frames. THIS SPENDS CREDITS: confirm with
     the user first.
@@ -495,13 +525,16 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
     resolution: "720p" (default) or "360p".
     Always ONE video per call (Flow's Animar has no 1x-4x count).
     max_credits: refuse if Flow says it would cost more (default 30).
-    dry_run: go up to reading the cost and stop, spending nothing. Takes ~1-3 minutes."""
+    dry_run: go up to reading the cost and stop, spending nothing. Takes ~1-3 minutes.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request.
+    defer=True on Flow returns a pending item_id. Collect with flow_download_video."""
     final, err = _refine(prompt, spec, "video", anchored=True)
     if err:
         return err
     r = await _run(Flow, "animate", final, item_id=item_id, max_credits=max_credits,
                    model=model, resolution=resolution,
-                   dry_run=dry_run, aspect=aspect)
+                   dry_run=dry_run, aspect=aspect,
+                   budget=budget, defer=defer)
     return _done(r, final)
 
 
@@ -509,7 +542,8 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
 async def flow_frames_video(start_file: str, end_file: str | None = None, prompt: str = "",
                             spec: dict | None = None, aspect: str = "9:16", model: str = "omni",
                             resolution: str = "720p", max_credits: int = 30,
-                            dry_run: bool = False, pasta: str | None = None) -> list:
+                            dry_run: bool = False, pasta: str | None = None,
+                            budget: dict | None = None, defer: bool = False) -> list:
     """Video between a START image and an END image (Flow "Frames"): the model only invents the
     motion between two fixed pictures, so the product is guaranteed to look right at both ends.
     THE BEST CHOICE WHEN THE USER HAS A REAL PRODUCT PHOTO: use the user's photo as end_file — the
@@ -529,12 +563,15 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
       slice. Before spending, check the full outline of what moves is inside both frames.
     camera_move is the only field read as camera: "no pan, never tilts" is fine, and "the slice
       tilts" in motion is the product moving.
-    pasta: folder to save the video in too."""
+    pasta: folder to save the video in too.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request.
+    defer=True on Flow returns a pending item_id. Collect with flow_download_video."""
     final, err = _refine(prompt, spec, "video", anchored=True)
     if err:
         return err
     r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, model=model,
-                   resolution=resolution, max_credits=max_credits, dry_run=dry_run)
+                   resolution=resolution, max_credits=max_credits, dry_run=dry_run,
+                   budget=budget, defer=defer, destination=pasta)
     return _done(r, final, pasta)
 
 
@@ -542,7 +579,8 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
 async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_prompt: str = "",
                                  motion_spec: dict | None = None, instruction: str = "",
                                  max_credits: int = 30, dry_run: bool = True,
-                                 aspect: str | None = None) -> list:
+                                 aspect: str | None = None,
+                                 budget: dict | None = None) -> list:
     """EXPERIMENTAL (not validated end to end yet). Apply the user's review notes (from
     review_result on a Flow video) to that video:
     1) save the frame at the first note's second ("Guardar frame"), 2) edit that frame with the
@@ -553,30 +591,42 @@ async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_p
       (rewrite each comment into a precise instruction). Later notes go into the motion prompt.
     motion_prompt / motion_spec: how the new clip moves — enforced like flow_animate_image.
     dry_run defaults to True: it saves and edits the frame (free) and reports the animation
-      cost without spending. Show the user the edited frame and cost; only then dry_run=False."""
+      cost without spending. Show the user the edited frame and cost; only then dry_run=False.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request."""
     final, err = _refine(motion_prompt, motion_spec, "video", anchored=True)
     if err:
         return err
     r = await _run(Flow, "apply_video_notes", video_item_id, final, marks, instruction=instruction,
-                   max_credits=max_credits, dry_run=dry_run, aspect=aspect)
+                   max_credits=max_credits, dry_run=dry_run, aspect=aspect,
+                   budget=budget)
     if isinstance(r, dict) and r.get("dry_run"):
         return _with_previews({**r, "files": r.get("edited_frame", [])})
     return _with_previews(r)
 
 
 @mcp.tool()
-async def flow_download_video(item_id: str = "") -> list:
-    """Download a finished Flow video (original 720p MP4) by its item_id. Costs nothing.
-    Without item_id: downloads every video that was paid for but timed out (kept by the MCP).
-    It runs in the MCP's own Edge profile: never ask the user to open Flow in another browser."""
-    r = await _run(Flow, "download_video", item_id) if item_id else await _run(Flow, "download_pending")
-    return _with_previews(r if isinstance(r, dict) else {"files": r})
+async def flow_download_video(item_id: str = "", budget_id: str = "") -> list:
+    """Collect a submitted video by item_id or collect pendings, optionally by budget_id.
+    Free. If still rendering, try the same ID later. Do not resubmit the generation."""
+    if item_id:
+        r = await _run(Flow, "collect_video", item_id, budget_id=budget_id)
+        if isinstance(r, list):
+            r = {"files": r, "item_id": item_id}
+    else:
+        r = await _run(Flow, "download_pending", budget_id=budget_id)
+    return _with_previews(r)
 
 
-GEMINI_LIMIT_PCT = 85  # leave a margin in the Gemini windows for the user's own chats
-# Measured 2026-12-09: one 8-10 s Gemini video moved the ~5 h window 19% -> 35% and weekly 3% -> 4%.
-GEMINI_VIDEO_PCT_5H = 16
-GEMINI_VIDEO_PCT_WEEK = 1
+@mcp.tool()
+def flow_queue(budget_id: str = "") -> dict:
+    """Local pending IDs and reserved Flow credits. No Edge, no prompts, no remote status check."""
+    state = _load_state()
+    pending = [{"item_id": k, "at": v.get("at"), "budget_id": v.get("budget_id"),
+                "credits_cost": v.get("credits_cost")}
+               for k, v in state.get("pending_videos", {}).items()
+               if not budget_id or v.get("budget_id") == budget_id]
+    budgets = [v for k, v in state.get("budgets", {}).items() if not budget_id or k == budget_id]
+    return {"pending": pending, "budgets": budgets}
 
 
 async def _both_quotas() -> dict:
@@ -586,19 +636,21 @@ async def _both_quotas() -> dict:
     g = out["gemini"] if isinstance(out["gemini"], dict) else {}
     cur = (g.get("current_5h") or {}).get("used_pct")
     week = (g.get("weekly") or {}).get("used_pct")
-    gem_ok = cur is not None and week is not None and cur < GEMINI_LIMIT_PCT and week < GEMINI_LIMIT_PCT
+    image_ok = cur is not None and week is not None and cur < GEMINI_LIMIT_PCT and week < GEMINI_LIMIT_PCT
+    available = videos_left(g)
+    gem_ok = available > 0
+    out["gemini_image_has_room"] = image_ok
+    out["gemini_videos_left_now"] = available
     flow_left = flow.get("credits") if isinstance(flow, dict) else None
     out["video_plan"] = (
         "Gemini primeiro (não gasta créditos do Flow), menos Frames, prolongar e editar vídeo, que só "
         "existem no Flow" if gem_ok else
-        f"Flow (Gemini acima de {GEMINI_LIMIT_PCT}% ou indisponível)")
+        f"Flow (Gemini sem margem projetada até {GEMINI_LIMIT_PCT}% ou indisponível)")
     out["gemini_has_room"] = gem_ok
     out["image_plan"] = ("Flow: imagem ilimitada e grátis no PRO (0 créditos). Gemini só se o Flow falhar "
-                         "e ele tiver cota" + ("" if gem_ok else " (agora está sem folga)") + ".")
+                         "e ele tiver cota" + ("" if image_ok else " (agora está sem folga)") + ".")
     out["flow_videos_left_omni"] = (flow_left // 24) if isinstance(flow_left, int) else None
     if cur is not None and week is not None:
-        out["gemini_videos_left_now"] = max(0, min((GEMINI_LIMIT_PCT - cur) // GEMINI_VIDEO_PCT_5H,
-                                                   (GEMINI_LIMIT_PCT - week) // GEMINI_VIDEO_PCT_WEEK))
         out["gemini_estimate_note"] = (f"estimativa: ~{GEMINI_VIDEO_PCT_5H}% da janela de 5 h por vídeo "
                                        f"(medido); a janela repõe às {(g.get('current_5h') or {}).get('resets')}")
     return out
@@ -635,13 +687,16 @@ async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspe
 @mcp.tool()
 async def google_generate_video(start_file: str, prompt: str = "", spec: dict | None = None,
                                 end_file: str | None = None, aspect: str = "9:16",
-                                service: str = "auto", dry_run: bool = False) -> list:
+                                service: str = "auto", dry_run: bool = False,
+                                budget: dict | None = None, defer: bool = False) -> list:
     """Make one video from the user's image using the BEST PLACE of the subscription:
     service="auto" (default): with end_file -> Flow Frames (exact final shot, 24 credits);
     otherwise Gemini if its usage windows have room (no Flow credits), else Flow Frames from
     the start image (24 credits). service="gemini" or "flow" forces one. The command describes
     only motion/physics/camera/sound (the image rules). Confirm with the user before spending;
-    dry_run reports the choice and the cost without generating."""
+    dry_run reports the choice and the cost without generating.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request.
+    defer=True on Flow returns a pending item_id. Collect with flow_download_video."""
     final, err = _refine(prompt, spec, "video", anchored=True)
     if err:
         return err
@@ -655,10 +710,13 @@ async def google_generate_video(start_file: str, prompt: str = "", spec: dict | 
             q = await _both_quotas()
             choice = "gemini" if q.get("gemini_has_room") else "flow"
             why = q["video_plan"]
+    if choice == "gemini" and defer:
+        return _err("O envio assíncrono é exclusivo do Flow. Selecione o serviço e simule novamente.")
     if choice == "gemini":
         r = await _run(Gemini, "generate_video", final, aspect=aspect, references=[start_file], dry_run=dry_run)
     else:
-        r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, dry_run=dry_run)
+        r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, dry_run=dry_run,
+                       budget=budget, defer=defer)
     if isinstance(r, dict):
         r.setdefault("service", choice)
         r["why"] = why
@@ -879,7 +937,8 @@ async def muse_generate_image(prompt: str = "", spec: dict | None = None, aspect
 async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
                       references: list[str | dict] | None = None, formato: str = "9:16",
                       ferramenta: str = "auto", fallback: bool = True, dry_run: bool = False,
-                      imagem_inicial: str | None = None) -> list:
+                      imagem_inicial: str | None = None,
+                      budget: dict | None = None, defer: bool = False) -> list:
     """ONE door for every bot. Reads `pedido` (what the person asked, in their words) and picks:
     - UGC for affiliates (person with the product, phone video, review, Shopee/TikTok) -> Muse
     - motion for an ad (cinematic, logo animation, layers, launch) -> Google Flow (needs a start
@@ -898,12 +957,16 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
     each role in the request; Flow/Gemini get the plain paths). imagem_inicial: the video's
     first frame (Muse: attached first + checked afterwards in `emenda`; Flow/Gemini: the start
     image). spec.partes splits the script between chained clips (see muse_generate_video).
-    Afterwards send every path in `anexar` to the user with your client's file-sending tool."""
+    Afterwards send every path in `anexar` to the user with your client's file-sending tool.
+    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request.
+    defer=True on Flow returns a pending item_id. Collect with flow_download_video."""
     try:
         choice = router.route(pedido, ferramenta)
     except ValueError as e:
         return _err(str(e))
     tool, kind = choice["tool"], choice["kind"]
+    if defer and (tool != "flow" or kind != "video"):
+        return _err("defer só se aplica a vídeo pelo Flow.")
     if dry_run and not (prompt or spec):
         need = ({"fields": UGC_FIELDS, "required": list(UGC_REQUIRED)} if tool == "muse"
                 else {"fields": refiner.fields(kind), "required": list(refiner.required(kind))})
@@ -935,7 +998,7 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
                 # only if its usage window still has room
                 first = r["error"]
                 q = await _both_quotas()
-                if q.get("gemini_has_room"):
+                if q.get("gemini_image_has_room"):
                     r = await _run(Gemini, "generate_image", final, aspect=formato, references=references)
                     if isinstance(r, dict):
                         r["fallback_from_flow"] = first
@@ -951,7 +1014,8 @@ async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
             if err:
                 return err
             r = await _run(Flow, "frames_video", final, references[0],
-                           references[1] if len(references) > 1 else None, aspect=formato, dry_run=dry_run)
+                           references[1] if len(references) > 1 else None, aspect=formato, dry_run=dry_run,
+                           budget=budget, defer=defer)
     else:
         references = _ref_files(references, imagem_inicial if kind == "video" else None)
         final, err = _refine(prompt, spec, kind, anchored=kind == "video" and bool(references))

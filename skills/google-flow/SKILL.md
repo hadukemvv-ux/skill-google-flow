@@ -14,6 +14,20 @@ Ferramenta **não oficial**: o MCP `google-flow` dirige o Flow, o Gemini e o Mus
 invisível com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta dele.
 O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 
+## Trabalhos simultâneos
+
+- Antes de produzir, consulte `google_quota`. A margem projetada do Gemini considera ambas as janelas.
+  Fixe o serviço aprovado na execução para que uma mudança de cota não altere o custo.
+- Se houver teto, informe em todas as chamadas pagas do Flow, inclusive nas simulações,
+  `budget={"id":"lote-01","limit":48}` com o identificador da campanha e o valor autorizado.
+  Use o mesmo identificador nos chats da campanha. Sem esse campo não há teto acumulado.
+- Para enviar Frames, Animar ou Ingredientes sem prender o Edge durante a renderização, passe
+  `defer=true`. Simule, mostre o comando e o preço e espere o OK. Execute mantendo os parâmetros
+  aprovados e registre o `item_id`. Ausência de arquivo com `status="pending"` é esperada.
+- Confira `flow_queue(budget_id="lote-01")` e colete com `flow_download_video(item_id=..., budget_id="lote-01")`.
+  Sem filtro a coleta é global. Um erro de envio pode manter uma reserva sem comprovar cobrança.
+  Não repita a geração nem troque de orçamento para contornar o teto. Confira o projeto primeiro.
+
 ## Regras
 
 1. **Pergunte antes de chutar.** Comercial, produto e tudo que depende de informação exata:
@@ -199,8 +213,7 @@ O vídeo roda o tempo todo; legenda e seta entram por cima, no momento de cada q
 1. **Imagens (grátis):** a foto final melhorada e, a partir dela, as **camadas separadas**
    (mesmo fundo e câmera, espaço entre as camadas, só os ingredientes reais, com o objeto
    inteiro no quadro). Mostre as duas e espere o ok.
-2. **`flow_frames_video`** (24 créditos): início = camadas, fim = foto final; as camadas caem
-   de baixo para cima, câmera travada. Confira (regra 8) e anote onde cortar.
+2. **`flow_frames_video`**. Para várias camadas, derive também o quadro do meio e faça dois trechos com câmera travada. Simule ambos e confirme o total antes de gerar (referência de 2 × 24 créditos). Confira a emenda e anote onde cortar.
 3. **`video_compose`** (a `duration` de cada cena é o tempo de SAÍDA; com `speed` ela usa
    `duration × speed` do original, e o `plan_only` mostra esse trecho em `source`):
    - abertura: o começo do clipe com o título;
