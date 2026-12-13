@@ -59,6 +59,15 @@ def test_free_text_needs_camera_and_pace():
                              "soft sizzle sound, no music, the pizza stays the same, warm and appetizing", "video")
 
 
+def test_free_text_needs_purpose():
+    raw = "Faça uma imagem de gato na praia olhando o pôr do sol"
+    assert "purpose" in r.check(raw, "image")
+    ok = ("Cinematic realistic photo for a phone wallpaper: the viewer should feel calm. An orange cat "
+          "sits on a sandy beach at sunset, wide shot, cat small on the left third, 24mm lens at 4 m, "
+          "f/8, warm 2500K backlight from the low sun, golden rim light, pink sky, gentle waves")
+    assert "purpose" not in r.check(ok, "image"), r.check(ok, "image")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

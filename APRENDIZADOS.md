@@ -18,6 +18,15 @@ linha e cite a data.
 
 ## Imagem
 
+- **Na imagem, o refinamento dá controle, não qualidade.** "Gato na praia olhando o pôr do sol"
+  cru, no Gemini, já sai bonito. O comando completo serve para acertar o que você quer: tamanho,
+  posição, luz. No vídeo ele pesa muito mais: o que não é dito vira câmera girando, ritmo errado,
+  som inventado (12/12).
+- **Enquadramento em números.** "Wide shot" e "small silhouette" deram um gato grande no centro.
+  Com "12% da altura, na linha do terço esquerdo, lente 24 mm a 4 m" o gato ficou pequeno e no
+  terço, e o sol no terço direito; o modelo ainda deixou o gato com ~25% e o horizonte no meio
+  em vez do terço de baixo. Números aproximam, não garantem: confira e refaça se importar (12/12).
+
 | Situação | O que acontece | Faça assim |
 |---|---|---|
 | Pedir "zoom out" no `flow_generate_image` | devolve a mesma foto | `flow_zoom_out` (borda cinza local + outpaint) |

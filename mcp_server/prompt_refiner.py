@@ -84,6 +84,11 @@ SIGNALS = {
                r"estica|escorr|derret|balan|quica|treme|respinga|migalh|fiapo|vapor|amass|dobra",
     "camera": r"\d+ ?mm|lens|f/\d|aperture|depth of field|bokeh|macro|focus|lente|foco|profundidade",
     "pace": r"\d+(\.\d+)?\s*-\s*\d+(\.\d+)?\s*s\b|\bseconds?\b|slow[- ]?motion|beat|hold|segundo|câmera lenta|ritmo",
+    "purpose": r"\bpurpose\b|\bgoal\b|\baim\b|should feel|must feel|the viewer|to make (people|the viewer)|"
+               r"\bfor (a|an|the|my) [\w -]{0,40}(menu|post|ad|advert|banner|thumbnail|wallpaper|reels?|site|"
+               r"story|cover|campaign|poster|feed|landing)|objetivo|finalidade|quem v[eê]|deve sentir|"
+               r"\bpara (o|a|um|uma|meu|minha) [\w -]{0,40}(card[aá]pio|post|an[uú]ncio|banner|capa|site|reels?|"
+               r"story|feed|campanha|papel de parede|thumbnail)",
     "keep": r"keep|unchanged|same|untouched|identical|mant|igual|intact",
     "sound": r"music|sound|audio|ambience|ambient|sfx|silent|no music|jazz|beat|música|musica|som|trilha",
 }
@@ -229,8 +234,8 @@ def check(prompt: str, kind: str) -> list[str]:
     words = len(re.findall(r"\w+", text))
     if words < MIN_WORDS[kind]:
         gaps.append(f"detalhe (tem {words} palavras; mínimo {MIN_WORDS[kind]})")
-    dims = {"image": ("style", "setting", "composition", "camera", "lighting"),
-            "video": ("motion", "physics", "camera_move", "pace", "sound"),
+    dims = {"image": ("purpose", "style", "setting", "composition", "camera", "lighting"),
+            "video": ("purpose", "motion", "physics", "camera_move", "pace", "sound"),
             "edit": ("keep",)}[kind]
     for d in dims:
         if not re.search(SIGNALS[d], text, re.I):
