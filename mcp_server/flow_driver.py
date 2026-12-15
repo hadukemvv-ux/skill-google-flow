@@ -23,7 +23,9 @@ from playwright.async_api import BrowserContext, Page, Response, async_playwrigh
 HOME = Path(os.environ.get("GOOGLE_FLOW_MCP_HOME", Path.home() / ".google-flow-mcp"))
 PROFILE = HOME / "edge-profile"
 STATE = HOME / "state.json"
-OUT = Path(os.environ.get("GOOGLE_FLOW_MCP_OUT", Path.home() / "Downloads" / "google-flow"))
+import pastas
+
+OUT = pastas.BASE  # root only: files go to pastas.out_dir(kind), <projeto>/<tipo>
 FLOW = "https://flow.google.com"
 EDGE_PATHS = [
     Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft/Edge/Application/msedge.exe",
@@ -1383,8 +1385,7 @@ class Flow:
         zero, px, y = await self._ruler()
         await page.mouse.click(zero + px * (start + end) / 2, y + 75, button="right")
         await page.wait_for_timeout(1000)
-        OUT.mkdir(parents=True, exist_ok=True)
-        fixed = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_trecho_consertado.mp4"
+        fixed = pastas.out_dir("video") / f"{time.strftime('%Y%m%d-%H%M%S')}_trecho_consertado.mp4"
         async with page.expect_download(timeout=120000) as info:
             await page.get_by_role("menuitem", name=re.compile(r"transferir|download", re.I)).first.click()
         await (await info.value).save_as(fixed)
@@ -1502,7 +1503,7 @@ class Flow:
         return await self._download([src], name, "mp4")
 
     async def _download(self, urls: list[str], prompt: str, ext: str) -> list[str]:
-        OUT.mkdir(parents=True, exist_ok=True)
+        folder = pastas.out_dir(pastas.kind_for_ext(ext))
         slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "flow"
         stamp = time.strftime("%Y%m%d-%H%M%S")
         saved = []
@@ -1512,12 +1513,12 @@ class Flow:
             r = await self.ctx.request.get(url)
             if not r.ok:
                 raise FlowError(f"Falha ao baixar o arquivo gerado (HTTP {r.status}).")
-            path = OUT / f"{stamp}_{slug}_{i}.{ext}"
+            path = folder / f"{stamp}_{slug}_{i}.{ext}"
             data = await r.body()
             if ext == "mp4":
                 if b"ftyp" not in data[:64] or b"mdat" not in data or b"moov" not in data:
                     raise FlowError("Resposta sem vídeo MP4 válido. Tente baixar de novo.")
-                path = OUT / f"{stamp}_{slug}_{i}_{time.time_ns()}.mp4"
+                path = folder / f"{stamp}_{slug}_{i}_{time.time_ns()}.mp4"
             path.write_bytes(data)
             saved.append(str(path))
         return saved

@@ -37,6 +37,7 @@ import post  # noqa: E402
 import tts  # noqa: E402
 import watch  # noqa: E402
 import review  # noqa: E402
+import pastas  # noqa: E402
 
 INSTRUCTIONS = """Google Flow + Gemini studio driven with the user's own Google login (one
 subscription, two quotas). Workflow: understand what the user wants (for ads and products, first ask in ONE message for
@@ -237,6 +238,22 @@ def flow_login() -> str:
 
 
 @mcp.tool()
+def pasta_projeto(nome: str = "") -> dict:
+    """Choose the folder where everything of this chat is saved: Downloads/google-flow/<projeto>/<tipo>/<projeto>/
+    with imagens/, videos/, montagens/, audio/, quadros/ and conferencia/. Call it FIRST in any work
+    for a client or project, with the client or project name from the conversation (e.g.
+    "Pizzas Lá de Casa"); ask the user only if it is not clear. Without nome: shows the current
+    folder and the existing projects. Only this chat is affected (parallel chats keep their own)."""
+    if nome.strip():
+        pastas.set_project(nome)
+    atual = pastas.project()
+    return {"projeto": atual, "pasta": str(pastas.BASE / atual),
+            "subpastas": list(pastas.KINDS.values()), "projetos_existentes": pastas.projects(),
+            **({"aviso": "Sem projeto: os arquivos vão para _sem-projeto. Passe o nome do cliente."}
+               if atual == pastas.NO_PROJECT else {})}
+
+
+@mcp.tool()
 async def flow_quota() -> dict:
     """Read the Google Flow credit balance and when it refills. Images and image edits cost 0
     credits; video costs credits (Omni 1.2 Flash 720p = 24, the default; Veo 3.1 Lite = 10)."""
@@ -248,7 +265,7 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
                               count: int = 1, resolution: str = "2K",
                               references: list[str] | None = None, pasta: str | None = None) -> list:
     """Generate image(s) in Google Flow with Nano Banana 3 (free on the PRO plan), save them to
-    Downloads/google-flow and show a preview. Returns files, item_id and the prompt used.
+    Downloads/google-flow/<projeto>/<tipo> and show a preview. Returns files, item_id and the prompt used.
 
     COMMAND QUALITY IS ENFORCED: pass `spec` (preferred; see refine_prompt for fields) or a
     detailed `prompt` covering style, subject, setting, composition and lighting. Vague prompts
@@ -502,7 +519,7 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
                              dry_run: bool = False,
                              budget: dict | None = None, defer: bool = False) -> list:
     """Turn a Flow image into an ~8 s video with sound (Flow's "Animar") and save the MP4 to
-    Downloads/google-flow, with a preview strip of frames. THIS SPENDS CREDITS: confirm with
+    Downloads/google-flow/<projeto>/<tipo>, with a preview strip of frames. THIS SPENDS CREDITS: confirm with
     the user first.
 
     item_id (required): the exact image to animate — the item_id returned by the generate/edit
@@ -729,7 +746,7 @@ async def google_generate_video(start_file: str, prompt: str = "", spec: dict | 
 async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
                                 references: list[str] | None = None) -> list:
     """Generate one image in the Gemini app (Nano Banana) with the user's Google login, and save
-    the original-size file to Downloads/google-flow. Uses the GEMINI usage windows (see
+    the original-size file to Downloads/google-flow/<projeto>/<tipo>. Uses the GEMINI usage windows (see
     google_quota), which are separate from Flow's credits; prefer flow_generate_image (free on PRO) and use this one when Flow is
     unavailable or the user asks for Gemini. Each call creates a chat in the user's Gemini
     history (chat_url). Same command rules as flow_generate_image. Takes ~30-60 s."""
@@ -744,7 +761,7 @@ async def video_compose(spec: dict, plan_only: bool = False) -> list:
     """Assemble a finished video locally with ffmpeg (free, no credits): Flow/Gemini clips and
     images in order, with transitions, camera motion, colour grade, captions (labels with
     arrows), voice-over, music with ducking, transition whooshes, logo and fades. Output 1080p MP4 in
-    Downloads/google-flow, normalised to -14 LUFS (social media standard).
+    Downloads/google-flow/<projeto>/<tipo>, normalised to -14 LUFS (social media standard).
 
     spec = {
       "aspect": "9:16" | "16:9" | "1:1" | "4:5",   "name": "short_name",   "fps": 60 (default) | 24/25/30/50,   # video is encoded on the NVIDIA GPU
@@ -880,7 +897,7 @@ async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect
                               references: list[str | dict] | None = None, imagem_inicial: str | None = None,
                               drive_folder: str | None = None, dry_run: bool = False) -> list:
     """One realistic UGC video (~8-10 s, with sound) made by Muse (Meta's agent at muse.ai),
-    in a NEW parallel conversation, downloaded to Downloads/google-flow. Spends the user's free
+    in a NEW parallel conversation, downloaded to Downloads/google-flow/<projeto>/<tipo>. Spends the user's free
     Muse plan (~2% per video), not Google credits. Best for affiliate videos: a person showing,
     using or talking about a product, filmed like a phone video. ~2 min.
 
@@ -1071,7 +1088,7 @@ async def video_beats(file: str, start: float = 0, end: float | None = None, eve
 
 @mcp.tool()
 async def video_frame(file: str, at: str = "fim") -> list:
-    """Save one frame of a video as PNG in Downloads/google-flow (free, local, ffmpeg).
+    """Save one frame of a video as PNG in Downloads/google-flow/<projeto>/<tipo> (free, local, ffmpeg).
     at: "fim" (the last frame, default), "inicio" or a number of seconds ("4.5").
     To chain Muse clips: video_frame(clip1) -> muse_generate_video(imagem_inicial=that PNG)."""
     try:

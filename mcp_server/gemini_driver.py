@@ -10,7 +10,8 @@ import time
 
 from pathlib import Path
 
-from flow_driver import OUT, Flow, FlowError
+import pastas
+from flow_driver import Flow, FlowError
 
 GEMINI = "https://gemini.google.com/app"
 RX_DOWNLOAD = re.compile(r"transferir imagem no tamanho original|baixar imagem em tamanho original|"
@@ -96,13 +97,12 @@ class Gemini(Flow):
                 raise FlowError("O Gemini não devolveu imagem" + (f". Resposta: {said}" if said else "."))
             await page.wait_for_timeout(2000)
         await page.wait_for_timeout(1500)
-        OUT.mkdir(parents=True, exist_ok=True)
         async with page.expect_download(timeout=60000) as info:
             await buttons.last.click()
         dl = await info.value
         ext = (dl.suggested_filename.rsplit(".", 1)[-1] or "png").lower()
         slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "gemini"
-        path = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_gemini_{slug}.{ext}"
+        path = pastas.out_dir(pastas.kind_for_ext(ext)) / f"{time.strftime('%Y%m%d-%H%M%S')}_gemini_{slug}.{ext}"
         await dl.save_as(path)
         return {"files": [str(path)], "chat_url": page.url.split("?")[0]}
 
@@ -198,9 +198,8 @@ class Gemini(Flow):
                 raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
         if not src:
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s; confira o chat.")
-        OUT.mkdir(parents=True, exist_ok=True)
         slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "gemini"
-        path = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_gemini_video_{slug}.mp4"
+        path = pastas.out_dir("video") / f"{time.strftime('%Y%m%d-%H%M%S')}_gemini_video_{slug}.mp4"
         dl_btn = page.locator("model-response").last.get_by_role("button", name=RX_VIDEO_DL)
         saved = False
         if await dl_btn.count():

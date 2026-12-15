@@ -15,7 +15,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from flow_driver import OUT
+import pastas
 
 VIDEO_EXT = {".mp4", ".mov", ".webm", ".mkv", ".m4v"}
 # SSIM on small (48 px wide), slightly blurred grey frames, so grain and compression do not count:
@@ -71,7 +71,7 @@ def frame(video: str, at: str | float = "fim", out: str | None = None) -> dict:
     """Save one frame of `video` as PNG. at: "fim" (last frame), "inicio" (first) or seconds."""
     src = _src(video)
     info = _probe(src)
-    dest = Path(out) if out else OUT / f"{src.stem}_{'fim' if at == 'fim' else 'inicio' if at == 'inicio' else str(at).replace('.', '_') + 's'}.png"
+    dest = Path(out) if out else pastas.out_dir("quadro") / f"{src.stem}_{'fim' if at == 'fim' else 'inicio' if at == 'inicio' else str(at).replace('.', '_') + 's'}.png"
     dest.parent.mkdir(parents=True, exist_ok=True)
     if at == "fim":
         # read the last second and keep overwriting: the file ends with the last decoded frame
@@ -139,7 +139,7 @@ def seam(a: str, b: str, name: str | None = None) -> dict:
     """Compare the end of A with the start of B. A video side uses its last (A) or first (B)
     frame; an image is used as it is. Also lists hard cuts inside B if B is a video."""
     fa, fb = _src(a), _src(b)
-    work = OUT / "emendas"
+    work = pastas.out_dir("conferencia")
     work.mkdir(parents=True, exist_ok=True)
     tag = name or f"{time.strftime('%Y%m%d-%H%M%S')}_{fa.stem[:24]}__{fb.stem[:24]}"
     base, k = tag, 2

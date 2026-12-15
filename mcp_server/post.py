@@ -30,7 +30,7 @@ from pathlib import Path
 
 import captions
 
-OUT = Path.home() / "Downloads" / "google-flow"
+import pastas
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 FPS = 60  # 60 by default: AI clips come at 24 fps and 24 -> 30 repeats 1 frame in 4 (judder)
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -590,9 +590,8 @@ def compose(spec: dict) -> dict:
             mixes.append("[ca]anull[aout]" if silent else "[ca]loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
         graph += mixes
 
-        OUT.mkdir(parents=True, exist_ok=True)
         name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in spec.get("name", "montagem"))[:40]
-        final = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}_{aspect.replace(':', 'x')}.mp4"
+        final = pastas.out_dir("montagem") / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}_{aspect.replace(':', 'x')}.mp4"
         args += ["-filter_complex", ";".join(graph), "-map", vlabel, "-map", "[aout]", "-t", f"{L:.3f}",
                  *VENC,
                  "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final)]

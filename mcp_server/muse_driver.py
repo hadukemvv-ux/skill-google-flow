@@ -15,7 +15,8 @@ import re
 import time
 from pathlib import Path
 
-from flow_driver import OUT, Flow, FlowError
+import pastas
+from flow_driver import Flow, FlowError
 
 MUSE = "https://muse.ai/"
 LIBRARY_VIDEO = "https://muse.ai/library/media?view=video"
@@ -444,7 +445,6 @@ class Muse(Flow):
         """In the open media viewer: ... (Mais opções) → Salvar, and catch the download."""
         page = self.page
         ext_default = "mp4" if kind == "video" else "png"
-        OUT.mkdir(parents=True, exist_ok=True)
         more = page.get_by_role("button", name=RX_MORE)
         await more.last.wait_for(timeout=20000)
         async with page.expect_download(timeout=120000) as info:
@@ -456,7 +456,7 @@ class Muse(Flow):
             await item.first.click()
         dl = await info.value
         ext = (dl.suggested_filename.rsplit(".", 1)[-1] if "." in dl.suggested_filename else ext_default).lower()
-        path = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_muse_{kind}_{slug}.{ext}"
+        path = pastas.out_dir(pastas.kind_for_ext(ext)) / f"{time.strftime('%Y%m%d-%H%M%S')}_muse_{kind}_{slug}.{ext}"
         await dl.save_as(path)
         await page.keyboard.press("Escape")
         return str(path)

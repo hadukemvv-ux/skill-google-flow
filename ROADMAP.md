@@ -66,6 +66,8 @@ de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em 
 
 ## Em aberto
 
+- [x] Organização: cada chat salva em `google-flow/<projeto>/<tipo>` (`pasta_projeto`, 15/12)
+
 - [x] Comercial em camadas no Frames: dois trechos com quadro do meio grátis (13/12). Fica a
       regra de começar as camadas longe do lugar final
 - [x] Vídeo que passa do tempo de espera: o erro traz o `item_id` para baixar sem gerar de novo

@@ -56,6 +56,7 @@ Para testar offline rode `python -B tests/test_queue.py` na raiz do repositório
 
 | Ferramenta | O que faz |
 |---|---|
+| `pasta_projeto` | Escolhe a pasta do chat: `Downloads/google-flow/<projeto>/` com `imagens`, `videos`, `montagens`, `audio`, `quadros`, `conferencia`. Chame primeiro, com o nome do cliente |
 | `flow_login` · `flow_quota` · `google_quota` | Login (uma vez) · créditos do Flow · as duas cotas lado a lado |
 | `refine_prompt` | Mostra o comando final sem gerar. Toda geração recusa comando vago e aceita um `spec` estruturado |
 | `flow_generate_image` · `flow_generate_images` | Imagens (grátis), com `references`; várias diferentes em paralelo |

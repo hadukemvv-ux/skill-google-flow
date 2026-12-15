@@ -24,7 +24,7 @@ import urllib.request
 from pathlib import Path
 
 KEY_FILE = Path.home() / ".google-flow-mcp" / "gemini_api_key"
-OUT = Path.home() / "Downloads" / "google-flow"
+import pastas
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 MODELS = ("gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")  # newest first; falls back
 VOICES = ("Achernar Achird Algenib Algieba Alnilam Aoede Autonoe Callirrhoe Charon Despina "
@@ -143,9 +143,8 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
         raise TTSError("A resposta não trouxe áudio: " + json.dumps(data)[:300])
     pcm = base64.b64decode(part["data"])
     rate = int((re.search(r"rate=(\d+)", part.get("mimeType", "")) or [0, 24000])[1])
-    OUT.mkdir(parents=True, exist_ok=True)
     slug = re.sub(r"[^a-z0-9]+", "_", re.sub(r"\[[^\]]*\]", "", text.lower()))[:30].strip("_") or name
-    wav = OUT / f"{time.strftime('%Y%m%d-%H%M%S')}_tts_{slug}.wav"
+    wav = pastas.out_dir("audio") / f"{time.strftime('%Y%m%d-%H%M%S')}_tts_{slug}.wav"
     p = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
                         "-i", "-", str(wav)], input=pcm, capture_output=True)
     if p.returncode:

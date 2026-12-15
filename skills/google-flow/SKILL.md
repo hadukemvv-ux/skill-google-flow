@@ -14,6 +14,17 @@ Ferramenta **não oficial**: o MCP `google-flow` dirige o Flow, o Gemini e o Mus
 invisível com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta dele.
 O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 
+## Onde salvar (organização)
+
+- **Primeira chamada de todo trabalho:** `pasta_projeto(nome="<cliente ou projeto>")`, com o nome
+  tirado da conversa ("Pizzas Lá de Casa", "Levi's", "Carregador iPhone"). Pergunte só se não
+  der para saber. A partir daí tudo cai em `Downloads/google-flow/<projeto>/`:
+  `imagens/`, `videos/` (brutos gerados), `montagens/` (finais do `video_compose`), `audio/`,
+  `quadros/` e `conferencia/`. Vale só para este chat; chats em paralelo têm cada um o seu.
+- Sem projeto os arquivos vão para `_sem-projeto/<tipo>/`: evite.
+- Ao entregar, diga o caminho da pasta do projeto e qual arquivo é o final.
+- Não crie pastas soltas em `Downloads` nem salve na raiz de `google-flow`.
+
 ## Trabalhos simultâneos
 
 - Antes de produzir, consulte `google_quota`. A margem projetada do Gemini considera ambas as janelas.
