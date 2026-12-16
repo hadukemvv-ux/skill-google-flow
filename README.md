@@ -13,7 +13,26 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 > Meta mudarem algo, gasta a cota do seu plano e pode ir contra os termos desses serviços. Use
 > só na sua conta, por sua conta e risco. Não é afiliado ao Google, à Meta nem à Anthropic.
 
-## Instale pelo terminal do Windows
+## Instalar ou atualizar para a versão 1.2.0 pelo GitHub
+
+No Windows com Git e os requisitos abaixo, use o mesmo comando para instalar e atualizar.
+
+```powershell
+npx -y github:hadukemvv-ux/skill-google-flow#v1.2.0 install
+```
+
+Se configurou apenas um cliente, repita a opção usada antes, por exemplo `--agent codex`. Para conferir a atualização, substitua `install` por `doctor`. Se houver conflito com arquivos editados manualmente, confira o aviso e preserve suas alterações. Reinicie o agente e abra uma conversa nova.
+
+Peça ao agente para chamar `pasta_projeto` com o nome do projeto e mostrar `caminhos`. Flow, Gemini e Muse passam a salvar os novos arquivos nestas pastas do perfil de usuário.
+
+| Pasta | Conteúdo |
+|---|---|
+| `~/Pictures/Google Flow/<projeto>/` | `imagens`, `quadros`, `conferencia` |
+| `~/Videos/Google Flow/<projeto>/` | `brutos`, `montagens`, `audio` |
+
+O acervo anterior permanece no lugar. Sem cliente definido, a pasta é `_sem-projeto`. A variável opcional `GOOGLE_FLOW_MCP_OUT` mantém a estrutura de pasta única. Novos vídeos pendentes do Flow guardam o projeto de origem mesmo quando outro chat faz a coleta.
+
+## Instalar a versão publicada no npm
 
 ```powershell
 npx @hadukem/google-flow-mcp install

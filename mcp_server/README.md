@@ -1,7 +1,7 @@
 # Servidor MCP do Google Flow
 
 Roda **sem janela** (Edge headless) num perfil próprio, `~/.google-flow-mcp/edge-profile`,
-separado do seu Edge do dia a dia. Resultados vão para `Downloads/google-flow` e voltam com
+separado do seu Edge do dia a dia. Resultados vão para `~/Pictures/Google Flow` e `~/Videos/Google Flow` e voltam com
 prévia na conversa.
 
 ## Instalar (Windows)
@@ -56,7 +56,7 @@ Para testar offline rode `python -B tests/test_queue.py` na raiz do repositório
 
 | Ferramenta | O que faz |
 |---|---|
-| `pasta_projeto` | Escolhe a pasta do chat: `Downloads/google-flow/<projeto>/` com `imagens`, `videos`, `montagens`, `audio`, `quadros`, `conferencia`. Chame primeiro, com o nome do cliente |
+| `pasta_projeto` | Seleciona o projeto e devolve as pastas de imagem e vídeo em `caminhos`. Chame primeiro, com o nome do cliente |
 | `flow_login` · `flow_quota` · `google_quota` | Login (uma vez) · créditos do Flow · as duas cotas lado a lado |
 | `refine_prompt` | Mostra o comando final sem gerar. Toda geração recusa comando vago e aceita um `spec` estruturado |
 | `flow_generate_image` · `flow_generate_images` | Imagens (grátis), com `references`; várias diferentes em paralelo |

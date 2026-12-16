@@ -20,6 +20,18 @@ class T(unittest.TestCase):
         self.assertEqual(pastas.out_dir("montagem").name, "montagens")
         self.assertIn("trindade-food", pastas.projects())
 
+    def test_split(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            photos, clips = Path(tmp) / "Pictures", Path(tmp) / "Videos"
+            with patch.multiple(pastas, SPLIT=True, PICTURES=photos, VIDEOS=clips):
+                with pastas.downloading("Example"):
+                    for kind, folder in pastas.KINDS.items():
+                        root = photos if kind in ("imagem", "quadro", "conferencia") else clips
+                        expected = "brutos" if kind == "video" else folder
+                        self.assertEqual(pastas.out_dir(kind), root / "example" / expected)
+                    self.assertIn("example", pastas.projects())
+
     def test_kind_for_ext(self):
         self.assertEqual(pastas.kind_for_ext("mp4"), "video")
         self.assertEqual(pastas.kind_for_ext(".png"), "imagem")

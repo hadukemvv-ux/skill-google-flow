@@ -51,6 +51,19 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
         self.f.download_video = AsyncMock(return_value=[str(f)])
         return f
 
+    async def test_collect_original_project(self):
+        self.enterContext(patch.dict(d.pastas._current, name="alpha"))
+        self.f._queue(ITEM, "example", 0)
+        d.pastas.set_project("beta")
+        async def download(*args, **kwargs):
+            self.assertEqual(d.pastas.project(), "alpha")
+            target = self.root / "clip.mp4"
+            target.write_bytes(b"video")
+            return [str(target)]
+        self.f.download_video = download
+        await self.f.collect_video(ITEM)
+        self.assertEqual(d.pastas.project(), "beta")
+
     async def test_defer_collect_by_budget(self):
         self.f.defer, self.f.budget = True, BUDGET
         self.f.destination = str(self.root / "copy")

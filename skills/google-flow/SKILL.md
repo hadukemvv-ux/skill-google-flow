@@ -16,14 +16,9 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 
 ## Onde salvar (organização)
 
-- **Primeira chamada de todo trabalho:** `pasta_projeto(nome="<cliente ou projeto>")`, com o nome
-  tirado da conversa ("Pizzas Lá de Casa", "Levi's", "Carregador iPhone"). Pergunte só se não
-  der para saber. A partir daí tudo cai em `Downloads/google-flow/<projeto>/`:
-  `imagens/`, `videos/` (brutos gerados), `montagens/` (finais do `video_compose`), `audio/`,
-  `quadros/` e `conferencia/`. Vale só para este chat; chats em paralelo têm cada um o seu.
-- Sem projeto os arquivos vão para `_sem-projeto/<tipo>/`: evite.
-- Ao entregar, diga o caminho da pasta do projeto e qual arquivo é o final.
-- Não crie pastas soltas em `Downloads` nem salve na raiz de `google-flow`.
+- Primeiro chame `pasta_projeto(nome="<projeto>")` com o cliente da conversa. Reutilize o mesmo nome em cada chat ou tarefa desse cliente. Ao trocar de cliente, selecione novamente. Confirme o nome se houver dúvida.
+- Confira `caminhos` na resposta. Flow, Gemini e Muse usam `~/Pictures/Google Flow/<projeto>/` para imagens, quadros e conferências. Em `~/Videos/Google Flow/<projeto>/` ficam brutos, montagens e áudio. Sem projeto, a pasta é `_sem-projeto`.
+- Use `pasta` somente para uma cópia extra solicitada. Informe os caminhos reais ao entregar. Para tarefas em fila, preserve o identificador e o orçamento.
 
 ## Trabalhos simultâneos
 
@@ -60,7 +55,7 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
    3200 K, 0–2 s). Antes de gerar, mostre o comando final ao usuário quando houver custo.
 4. **Imagem é grátis** (`flow_generate_image(s)`, `flow_edit_image`, `flow_zoom_out`). Resolva
    tudo o que der na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
-   Salve na pasta do usuário com `pasta`. Para afastar a câmera use `flow_zoom_out` (pedir
+   Use o salvamento automático. Para afastar a câmera use `flow_zoom_out` (pedir
    "zoom out" no `flow_generate_image` devolve a mesma foto). Foto local que não veio do Flow:
    `flow_edit_image` com `file` + `instruction` (sem marcações). A marcação vale para todos os
    objetos iguais (marcar uma azeitona troca todas): diga qual no comentário.

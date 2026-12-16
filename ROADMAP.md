@@ -4,6 +4,12 @@ Uso diário pelo autor: quando algo quebrar, investigamos e corrigimos. Toda mud
 GitHub junto com a atualização deste arquivo. O histórico detalhado está no `git log`; as lições
 de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em [FINDINGS.md](FINDINGS.md).
 
+## Organização por mídia · 1.2.0
+
+- Flow, Gemini e Muse separam arquivos em Imagens e Vídeos por projeto. O servidor informa as seis pastas em `caminhos` e respeita a raiz personalizada.
+- Novas tarefas na fila do Flow registram o projeto de origem, com restauração do contexto após a coleta.
+- Atualização pelo GitHub documentada no README. O histórico de downloads permanece intacto.
+
 ## Detecção automática no Windows · 13/12/2026
 
 - Versão 1.1.0 com instalação nos perfis detectados por padrão. A seleção por nome aceita vários agentes e mantém `--agent both` para Codex e Claude Code.

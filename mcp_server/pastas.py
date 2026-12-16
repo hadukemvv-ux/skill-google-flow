@@ -1,19 +1,8 @@
-"""Where each generated file is saved: one folder per client or project, one subfolder per kind.
-
-    Downloads/google-flow/<projeto>/imagens      images (Flow, Gemini, Muse)
-                                  /videos       raw generated videos
-                                  /montagens    finished edits (video_compose)
-                                  /audio        voices (gemini_tts)
-                                  /quadros      frames saved from videos (video_frame)
-                                  /conferencia  check sheets (video_seam)
-    Downloads/google-flow/_sem-projeto/...      when no project was set
-
-The project lives in this process only: each chat runs its own MCP server, so parallel chats for
-different clients never write into each other's folder. Set it with set_project() (tool
-`pasta_projeto`) at the start of the work, or with GOOGLE_FLOW_MCP_PROJECT.
-"""
+"""Local Windows output routing for Google Flow, Gemini and Muse."""
 from __future__ import annotations
 
+from contextvars import ContextVar
+from contextlib import contextmanager
 import os
 import re
 import unicodedata
@@ -44,7 +33,7 @@ def set_project(name: str) -> str:
 
 
 def project() -> str:
-    return _current["name"] or slug(os.environ.get("GOOGLE_FLOW_MCP_PROJECT", "")) or NO_PROJECT
+    return _override.get() or _current["name"] or slug(os.environ.get("GOOGLE_FLOW_MCP_PROJECT", "")) or NO_PROJECT
 
 
 def kind_for_ext(ext: str) -> str:
@@ -52,15 +41,48 @@ def kind_for_ext(ext: str) -> str:
     return "video" if ext in VIDEO_EXT else "audio" if ext in AUDIO_EXT else "imagem"
 
 
-def out_dir(kind: str) -> Path:
-    """Folder for a file of this kind in the current project (created if missing)."""
-    d = BASE / project() / KINDS[kind]
+
+_override = ContextVar("download_project", default=None)
+PICTURES = Path.home() / "Pictures" / "Google Flow"
+VIDEOS = Path.home() / "Videos" / "Google Flow"
+SPLIT = not os.environ.get("GOOGLE_FLOW_MCP_OUT")
+
+
+@contextmanager
+def downloading(name):
+    if not name:
+        yield
+        return
+    chosen = NO_PROJECT if name == NO_PROJECT else slug(name)
+    if not chosen:
+        raise ValueError("Projeto de download inválido")
+    token = _override.set(chosen)
+    try:
+        yield
+    finally:
+        _override.reset(token)
+
+
+def paths():
+    name = project()
+    if not SPLIT:
+        return {kind: BASE / name / folder for kind, folder in KINDS.items()}
+    pic, vid = PICTURES / name, VIDEOS / name
+    return {"imagem": pic / "imagens", "quadro": pic / "quadros",
+            "conferencia": pic / "conferencia", "video": vid / "brutos",
+            "montagem": vid / "montagens", "audio": vid / "audio"}
+
+
+def out_dir(kind):
+    d = paths()[kind]
     d.mkdir(parents=True, exist_ok=True)
     return d
 
 
-def projects() -> list[str]:
-    if not BASE.exists():
-        return []
-    return sorted(p.name for p in BASE.iterdir()
-                  if p.is_dir() and any((p / k).is_dir() for k in KINDS.values()))
+def projects():
+    found = set()
+    for base in ([BASE, PICTURES, VIDEOS] if SPLIT else [BASE]):
+        if base.is_dir():
+            found.update(p.name for p in base.iterdir() if p.is_dir() and
+                         any((p / k).is_dir() for k in [*KINDS.values(), "brutos"]))
+    return sorted(found)

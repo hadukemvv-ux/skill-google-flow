@@ -839,7 +839,7 @@ class Flow:
             state.setdefault("pending_videos", {})[item_id] = {
                 "at": time.strftime("%Y-%m-%d %H:%M:%S"), "prompt": prompt[:80],
                 "credits_cost": cost, "budget_id": (self.budget or {}).get("id"),
-                "pasta": self.destination if self.defer else None}
+                "projeto": pastas.project(), "pasta": self.destination if self.defer else None}
 
     async def _submit_video(self, box, prompt: str, cost: int, timeout_s: int,
                             type_prompt: bool = True) -> dict:
@@ -1438,7 +1438,8 @@ class Flow:
         info = _load_state().get("pending_videos", {}).get(item_id) or {}
         if budget_id and info.get("budget_id") != budget_id:
             raise FlowError("Este item não está pendente neste orçamento.")
-        files = await self.download_video(item_id, info.get("prompt") or "flow_video", wait_s=wait_s)
+        with pastas.downloading(info.get("projeto")):
+            files = await self.download_video(item_id, info.get("prompt") or "flow_video", wait_s=wait_s)
         if not files or any(not Path(f).is_file() or not Path(f).stat().st_size for f in files):
             raise FlowError("Download vazio ou incompleto. Tente baixar novamente sem regenerar.")
         saved = list(files)
