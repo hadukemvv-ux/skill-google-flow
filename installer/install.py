@@ -47,7 +47,7 @@ def skill(agent):
         text = text.replace("../../" + doc, "references/" + doc)
     if agent == "codex":
         text = re.sub(r"description:.*?\n---", """description: >
-  Opera o MCP google-flow no Edge dedicado para Google Flow, AI Studio Playground, Gemini, Google Vids, Muse, Pomelli, Stitch, NotebookLM e Flow Music. Use para
+  Instala e atualiza o Google Flow MCP. Opera o MCP google-flow no Edge dedicado para Google Flow, AI Studio Playground, Gemini, Google Vids, Muse, Pomelli, Stitch, NotebookLM e Flow Music. Use para
   gerar peças nessas plataformas quando selecionadas, controlar cotas, filas, custos,
   recuperar vídeos e dar continuidade à produção de propostas nesse fluxo.
 ---""", text, count=1, flags=re.S)

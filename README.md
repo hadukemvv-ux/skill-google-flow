@@ -1,5 +1,15 @@
 # Google Flow MCP · central de produção
 
+## Atualizar o Google Flow MCP
+
+Quando a pessoa pedir explicitamente “atualize o Google Flow MCP”, use o terminal local do Windows para atualizar o servidor, a skill e os registros dos clientes compatíveis detectados. Execute no PowerShell, sem fixar um cliente, salvo quando a pessoa restringir o destino.
+
+```powershell
+npx -y github:hadukemvv-ux/skill-google-flow#main install
+```
+
+O comando acompanha a branch main do repositório oficial do projeto. A escolha do atalho é da pessoa. Em execução sem interface, use --shortcut no. Preserve arquivos modificados e informe conflitos ou instalação parcial. Confira o resultado com `npx -y github:hadukemvv-ux/skill-google-flow#main doctor`. Relate versão, clientes atualizados ou ignorados e quantidade de ferramentas confirmada. Avise para reiniciar os clientes. Não gere conteúdo, não altere cotas nem inicie login durante a atualização. Se não houver terminal local, entregue o comando para o usuário executar.
+
 [Pomelli, Stitch, NotebookLM e Flow Music](skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio conta nos limites locais e exige autorização individual ou por lote fechado. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
 
 Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo, controlar cotas e editar vídeos. Use **google_central()** para editar tetos diários e mensais, orçamentos por projeto e atualizar as barras. A [central de controle](skills/google-flow/references/LIMITES.md) explica aprovações individuais e lotes fechados com google_lote.
