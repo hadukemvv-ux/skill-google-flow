@@ -42,6 +42,8 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 > Meta mudarem algo, gasta a cota do seu plano e pode ir contra os termos desses serviços. Use
 > só na sua conta, por sua conta e risco. Não é afiliado ao Google, à Meta nem à Anthropic.
 
+A aba **Consumo real** resume Google Flow, Flow Music, Gemini, Stitch e NotebookLM. Para detalhes por modelo, peça à LLM para consultar `google_barras`.
+
 ## Instalar e abrir no Windows
 
 Com Node.js 20+, Python 3.11+ e Microsoft Edge, execute no PowerShell para instalar ou atualizar os clientes detectados.

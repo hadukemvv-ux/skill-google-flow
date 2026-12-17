@@ -2,6 +2,8 @@
 
 [Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio conta nos limites locais e exige autorização individual ou por lote fechado. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
 
+A aba **Consumo real** resume Google Flow, Flow Music, Gemini, Stitch e NotebookLM. Para detalhes por modelo, peça à LLM para consultar `google_barras`.
+
 ## Instalar e abrir no Windows
 
 Com Node.js 20+, Python 3.11+ e Microsoft Edge, execute no PowerShell para instalar ou atualizar os clientes detectados.

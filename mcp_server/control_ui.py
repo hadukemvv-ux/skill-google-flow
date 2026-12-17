@@ -640,47 +640,55 @@ class Console(QWidget):
 
     def remote(self):
         page = self.pages_box[1]
-        label(
-            page,
-            "Última consulta  ·  "
-            + self.when
-            + "     /     Picos da API indicam uso na janela consultada.",
-            13,
-            DIM,
-            wrap=True,
-        )
-        search = QLineEdit()
-        search.setPlaceholderText("Buscar serviço ou modelo")
-        search.setClearButtonEnabled(True)
-        page.addWidget(search)
+        if self.data:
+            label(page, "Leitura de " + self.when, 13, DIM)
         results = scroll(page)
+        results.setSpacing(16)
+        values = {key: (value, pct) for key, value, pct in self.metrics}
+        balances = group(results, True, 14)
+        for i, name in enumerate(("Flow", "Flow Music")):
+            raw, _ = values.get(name + " • créditos", ("", None))
+            value = f"{int(raw):,}".replace(",", ".") if raw.isdigit() else "—"
+            bg = Surface(i)
+            balances.addWidget(bg, 1)
+            card = layout(bg, gap=0, pad=(22, 16, 0, 18))
+            label(card, "Google Flow" if not i else name, 15, (IRIS, MINT)[i], 600)
+            card.addStretch()
+            label(card, value, 34, INK, 650)
+            label(
+                card,
+                "créditos disponíveis" if raw.isdigit() else "saldo indisponível",
+                13,
+                DIM,
+            )
 
-        def draw():
-            wipe(results)
-            query = search.text().casefold().strip()
-            for name, v, n in self.metrics:
-                if query not in name.casefold():
+        box = group(results, gap=16, pad=22, kind="block")
+        label(box, "Uso da cota", 18, INK, 600)
+        for service, color, windows in [
+            ("Gemini", IRIS, [("uso 5h", "5 horas"), ("uso semana", "Semana")]),
+            ("Stitch", MINT, [("uso diário", "Hoje")]),
+            ("NotebookLM", BLUE, [("atual", "Atual"), ("semanal", "Semana")]),
+        ]:
+            rule(box)
+            line = group(box, True, 14)
+            label(line, service, 15, INK, 600).setFixedWidth(128)
+            tracks = group(line, gap=12, stretch=1)
+            for key, title in windows:
+                raw, pct = values.get(service + " • " + key, ("", None))
+                row = group(tracks, True, 14)
+                label(row, title, 13, DIM).setFixedWidth(68)
+                if not isinstance(pct, (int, float)):
+                    label(row, "Indisponível", 13, DIM, 1)
                     continue
-                row = group(results, True, 18, (16, 12, 16, 12), "block")
-                label(row, name, 14, INK, 600, 4, True)
-                value = re.sub("[░█]+", "", v).strip()
-                if n is None and ("█" in v or "░" in v):
-                    m = re.search(r"([0-9.]+)%", value)
-                    n = (
-                        float(m[1])
-                        if m
-                        else 100 * v.count("█") / max(1, v.count("█") + v.count("░"))
-                    )
-                right = group(row, gap=8, stretch=5)
-                label(right, value, 13, DIM, wrap=True)
-                if n is not None:
-                    meter(right, n, MINT if "restantes" in value else IRIS)
-            if not results.count():
-                label(results, "Sem leituras para exibir.", 14, DIM)
-            results.addStretch()
-
-        search.textChanged.connect(draw)
-        draw()
+                meter(row, pct, AMBER if pct >= 80 else color)
+                amount = (
+                    re.sub("[░█]+", "", raw).strip()
+                    if service == "Stitch"
+                    else f"{pct:g}%"
+                )
+                label(row, amount, 14, INK, 600).setFixedWidth(76)
+                row.parentWidget().setToolTip(raw)
+        results.addStretch()
 
     def refresh(self):
         if self.proc:
