@@ -1,7 +1,7 @@
 {
   "name": "@hadukem/google-flow-mcp",
-  "version": "2.4.1",
-  "description": "Instalador não oficial da skill e do MCP Google Flow para Windows com detecção automática de agentes e configuração stdio.",
+  "version": "2.5.0",
+  "description": "Hub criativo não oficial para Windows com skill, MCP, acervo local, controle de cotas e integrações Google e Muse.",
   "license": "MIT",
   "author": "Hadukem",
   "repository": {

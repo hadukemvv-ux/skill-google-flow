@@ -340,4 +340,9 @@ def register(mcp, Image):
                 await p.get_by_role("menuitem",name=re.compile("^"+pattern)).click()
             path = pastas.out_dir("montagem") / ("vids-"+uuid.uuid4().hex+"."+formato)
             await (await dl.value).save_as(path)
+            try:
+                import creations
+                creations.capture("Google Vids","export",{},[str(path)],p.url)
+            except Exception:
+                pass  # A successful export must remain successful.
             return dict(arquivo=str(path),bytes=path.stat().st_size)

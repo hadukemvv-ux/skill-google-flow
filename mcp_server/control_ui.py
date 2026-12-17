@@ -48,6 +48,7 @@ BLUE = "#73b5ff"
 AMBER = "#ffc27a"
 PATHS = {
     "mark": "M3 7L12 2L21 7L12 12Z M3 12L12 17L21 12 M3 17L12 22L21 17",
+    "gallery": "M3 4h18v16H3z M3 16l6-6 5 5 3-3 4 4 M15 8h1",
     "home": "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
     "chart": "M3 20h18 M5 16v-5 M12 16V4 M19 16V8",
     "sliders": "M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8 M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z",
@@ -453,7 +454,7 @@ class Console(QWidget):
             self.profile.setCursor(Qt.PointingHandCursor)
             self.profile.setToolTip("Personalizar nome e imagem")
             self.profile.setAccessibleName("Personalizar nome e imagem")
-            self.profile.clicked.connect(lambda: self.go(4))
+            self.profile.clicked.connect(lambda: self.go(5))
             self.github = GitHubStar()
             header.addWidget(self.github)
         else:
@@ -468,6 +469,7 @@ class Console(QWidget):
                 ("Consumo real", "chart"),
                 ("Limites locais", "sliders"),
                 ("Projetos", "folder"),
+                ("Minhas criações", "gallery"),
                 ("Personalizar", "edit"),
             ]
             if not data
@@ -476,7 +478,7 @@ class Console(QWidget):
                 ("Consumo real", "chart"),
             ]
         )
-        for i, (name, key) in enumerate(self.pages[:4]):
+        for i, (name, key) in enumerate(self.pages[:5]):
             b = button(rail, "  " + name, lambda i=i: self.go(i), "nav", key)
             b.setCheckable(True)
             self.nav.append(b)
@@ -515,6 +517,10 @@ class Console(QWidget):
         if not data:
             self.editor(3)
             self.personal()
+            from gallery import Gallery
+
+            self.gallery = Gallery(self)
+            self.pages_box[4].addWidget(self.gallery)
         self.go(0)
 
     def tick(self):
@@ -526,7 +532,9 @@ class Console(QWidget):
     def go(self, i):
         self.current = i
         if not self.data:
-            self.profile.setChecked(i == 4)
+            self.profile.setChecked(i == 5)
+            if i == 4 and not self.gallery.loaded:
+                self.gallery.reload()
         for n, b in enumerate(self.nav):
             b.setChecked(i == n)
             b.setIcon(icon(self.pages[n][1], IRIS if i == n else DIM))
@@ -691,6 +699,9 @@ class Console(QWidget):
         results.addStretch()
 
     def refresh(self):
+        if self.current == 4:
+            self.gallery.reload()
+            return
         if self.proc:
             return
         self.refresh_btn.setDisabled(True)
@@ -724,7 +735,7 @@ class Console(QWidget):
         self.refresh_btn.setEnabled(True)
 
     def personal(self):
-        page = scroll(self.pages_box[4])
+        page = scroll(self.pages_box[5])
         box = group(page, gap=15, pad=22, kind="block")
         label(box, "Identidade da central", 18, INK, 600)
         label(box, "O nome e a imagem ficam neste computador.", 14, DIM)

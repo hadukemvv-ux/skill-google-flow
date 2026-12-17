@@ -1,5 +1,9 @@
 # Roadmap
 
+## 2.5.0 · Minhas criações
+
+Acervo local com origem, projetos, favoritos e retomada pela LLM.
+
 ## Central de controle · 2.4.0
 
 Interface Qt com visão geral, busca de modelos, limites e projetos separados. Atalho opcional, nome e foto configuráveis e comando panel.
