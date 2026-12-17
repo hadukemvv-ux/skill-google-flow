@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 from flow_driver import Flow
+import labs_quota
 
 RATE_URL="https://aistudio.google.com/rate-limit"
 PERIOD=re.compile(r"^(Intervalo de tempo|Time range)$",re.I)
@@ -165,12 +166,14 @@ def register(mcp):
 
 
 async def google_barras(fonte:str="todas",modelo:str="")->dict:
-    """Leitura sem geração. fonte todas, api, antigravity ou playground. modelo filtra a API.
+    """Leitura sem geração. fonte todas, api, antigravity, playground, labs, stitch, notebooklm, pomelli ou flow_music. modelo filtra a API.
     API mostra picos por projeto. Antigravity mostra saldo por grupo. Não somar os serviços.
     Para app Gemini e Flow, consulte também google_quota."""
-    if fonte not in ("todas","api","antigravity","playground"):
+    if fonte not in ("todas","api","antigravity","playground","labs",*labs_quota.URLS):
         raise ValueError("Fonte desconhecida")
     out=dict(envios=0,consultado_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    if fonte in ("todas","labs",*labs_quota.URLS):
+        out.update(await labs_quota.read(fonte))
     if fonte in ("todas","playground"):
         out["playground"]=PLAY
     if fonte in ("todas","antigravity"):

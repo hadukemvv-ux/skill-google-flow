@@ -2,7 +2,7 @@
 
 ## Estúdios · 2.1.0 · 17/12/2026
 
-[Pomelli, Stitch, NotebookLM e Flow Music](skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. A cota remota é desconhecida. Próxima etapa pendente de autorização específica para validar os envios reais.
+[Pomelli, Stitch, NotebookLM e Flow Music](skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado. Próxima etapa pendente de autorização específica para validar os envios reais.
 
 ## Central de produção · 2.0.0 · 17/12/2026
 

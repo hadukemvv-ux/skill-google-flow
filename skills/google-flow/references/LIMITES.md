@@ -1,6 +1,6 @@
 # Escolha e limites no Google Flow MCP
 
-[Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. A cota remota é desconhecida.
+[Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
 
 ## Antes de usar cota
 

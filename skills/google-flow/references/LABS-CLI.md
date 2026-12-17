@@ -1,6 +1,6 @@
 # Google Labs, AI Studio e ferramentas de terminal
 
-[Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. A cota remota é desconhecida.
+[Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
 
 Revisão de 17 de dezembro de 2026. Este guia separa as leituras disponíveis das integrações que ainda precisam de autorização. Consultar opções não autoriza subir arquivos, aceitar termos, instalar software ou chamar um modelo.
 
