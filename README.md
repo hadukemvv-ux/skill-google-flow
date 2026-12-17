@@ -37,15 +37,15 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 Com Node.js 20+, Python 3.11+ e Microsoft Edge, execute no PowerShell para instalar ou atualizar os clientes detectados.
 
 ```powershell
-npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.0/flow-mcp.tgz install
+npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.1/flow-mcp.tgz install
 ```
 
-O instalador pede permissão para criar o atalho **olha eu aquikkkkk**. Clicar em **Agora não** mantém a central instalada. Para pular a pergunta sem criar o atalho, acrescente `--shortcut no`. Em **Personalizar**, altere nome e imagem ou escolha **Criar atalho** mais tarde. A foto e as preferências ficam no computador. A opção de estrela abre o [GitHub do projeto](https://github.com/hadukemvv-ux/skill-google-flow) e deixa a decisão com você.
+O instalador pede permissão para criar o atalho **olha eu aquikkkkk**. Clicar em **Agora não** mantém a central instalada. Para pular a pergunta sem criar o atalho, acrescente `--shortcut no`. Clique no nome ou na foto no alto da barra lateral para personalizar. A estrela animada ao lado abre o GitHub. A foto também é o ícone da janela e do atalho. Após recusar, use **Adicionar à Área de Trabalho** na personalização. Altere nome e imagem ou escolha **Adicionar à Área de Trabalho** mais tarde. A foto e as preferências ficam no computador. A opção de estrela abre o [GitHub do projeto](https://github.com/hadukemvv-ux/skill-google-flow) e deixa a decisão com você.
 
 **Sem atalho**, reinicie o cliente e peça à LLM “Abra a central do Google Flow”. A ferramenta é `google_central()`. Também dá para abrir diretamente no PowerShell.
 
 ```powershell
-npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.0/flow-mcp.tgz panel
+npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.1/flow-mcp.tgz panel
 ```
 
 Para abrir sem conexão ou sem npx, use a instalação local.

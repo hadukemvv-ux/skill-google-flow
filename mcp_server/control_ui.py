@@ -143,7 +143,7 @@ def shortcut_dialog(name):
     prompt.setTextFormat(Qt.PlainText)
     prompt.setText(f"Criar o atalho “{name}” na Área de Trabalho?")
     prompt.setInformativeText(
-        "Você pode trocar o nome e a imagem em Personalizar. Sem atalho, peça à LLM “Abra a central do Google Flow” ou use o comando panel do instalador."
+        "Você pode trocar o nome e a imagem clicando no nome ou na foto. Sem atalho, peça à LLM “Abra a central do Google Flow” ou use o comando panel do instalador."
     )
     yes = prompt.addButton("Criar atalho", QMessageBox.AcceptRole)
     no = prompt.addButton("Agora não", QMessageBox.RejectRole)
@@ -193,7 +193,10 @@ def avatar_icon(avatar):
 def icon(key, color=IRIS):
     if key == "mark":
         for filename in ["central-custom.png", "central-avatar.jpg"]:
-            avatar = QPixmap(str(consent.DB.with_name(filename)))
+            avatar = QPixmap()
+            path = consent.DB.with_name(filename)
+            if path.is_file():
+                avatar.loadFromData(path.read_bytes())
             if not avatar.isNull():
                 return avatar_icon(avatar)
     img = QPixmap(256, 256)
@@ -341,6 +344,76 @@ class Surface(QWidget):
         p.end()
 
 
+class GitHubStar(QPushButton):
+    """Standalone link, separate from profile editing and all approvals."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(58, 58)
+        self.setAccessibleName("Dar uma estrela no GitHub")
+        self.setToolTip("Gostou? Dê uma estrela no GitHub")
+        self.setCursor(Qt.PointingHandCursor)
+        self.clicked.connect(star)
+        self.phase = 0
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.animate)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.timer.start(40)
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        super().hideEvent(event)
+
+    def animate(self):
+        self.phase = (self.phase + 1) % 75
+        self.update()
+
+    def paintEvent(self, event):
+        from PySide6.QtGui import QRadialGradient
+
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        pulse = (1 - math.cos(math.tau * self.phase / 75)) / 2
+        if self.underMouse():
+            pulse = 1
+        p.translate(29, 29)
+        p.scale(1.78, 1.78)
+        halo = QRadialGradient(0, 0, 16)
+        halo.setColorAt(0, QColor(255, 186, 36, int(75 + 105 * pulse)))
+        halo.setColorAt(1, QColor(255, 170, 15, 0))
+        p.setPen(Qt.NoPen)
+        p.setBrush(halo)
+        p.drawEllipse(QRectF(-20, -20, 40, 40))
+        p.setPen(QPen(QColor("#ffec9a"), 1.1))
+        p.setBrush(QColor(255, int(186 + 34 * pulse), 65))
+        path = QPainterPath()
+        for j in range(10):
+            angle = j * math.pi / 5 - math.pi / 2
+            r = (9 if self.isDown() else 11.5 + 1.2 * pulse) * (0.49 if j % 2 else 1)
+            (path.lineTo if j else path.moveTo)(
+                r * math.cos(angle), r * math.sin(angle)
+            )
+        path.closeSubpath()
+        p.drawPath(path)
+        p.setPen(
+            QPen(
+                QColor(255, 241, 182, int(60 + 190 * pulse)),
+                1.3,
+                Qt.SolidLine,
+                Qt.RoundCap,
+            )
+        )
+        p.drawLine(9, -11, 13, -11)
+        p.drawLine(11, -13, 11, -9)
+        if self.hasFocus():
+            p.setPen(QPen(QColor(IRIS), 1))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(-15, -15, 30, 30), 9, 9)
+        p.end()
+
+
 class Console(QWidget):
     def __init__(self, data=None, project=None):
         super().__init__()
@@ -359,11 +432,32 @@ class Console(QWidget):
         self.read_cache()
         main = layout(self, True, 0)
         rail = group(main, pad=(16, 26, 16, 22), kind="rail", gap=6)
-        rail.parentWidget().setFixedWidth(214)
-        brand = group(rail, True, 9, (9, 0, 0, 0))
+        rail.parentWidget().setFixedWidth(234)
+        header = group(rail, True, 2)
+        self.profile = QPushButton()
+        self.profile.setObjectName("profile")
+        self.profile.setStyleSheet(
+            "QPushButton#profile{background:transparent;border:none;padding:0px;} QPushButton#profile:hover,QPushButton#profile:focus,QPushButton#profile:checked{background:#312b48;}"
+        )
+        self.profile.setMinimumHeight(58)
+        self.profile.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
+        header.addWidget(self.profile, 1)
+        brand = layout(self.profile, True, 8, (4, 5, 3, 5))
         self.logo = label(brand, "")
-        self.logo.setPixmap(icon("mark").pixmap(44, 44))
-        self.brand = label(brand, preference()[0], 15, INK, 700, 1, True)
+        self.logo.setPixmap(icon("mark").pixmap(42, 42))
+        self.brand = label(brand, preference()[0], 14, INK, 700, 1, True)
+        for child in (self.brand, self.logo):
+            child.setAttribute(Qt.WA_TransparentForMouseEvents)
+        if not data:
+            self.profile.setCheckable(True)
+            self.profile.setCursor(Qt.PointingHandCursor)
+            self.profile.setToolTip("Personalizar nome e imagem")
+            self.profile.setAccessibleName("Personalizar nome e imagem")
+            self.profile.clicked.connect(lambda: self.go(4))
+            self.github = GitHubStar()
+            header.addWidget(self.github)
+        else:
+            self.profile.setEnabled(False)
         self.setWindowTitle(preference()[0] + " • Central de controle")
         rail.addSpacing(34)
         label(rail, "   CENTRAL DE CONTROLE", 11, DIM, 600)
@@ -382,7 +476,7 @@ class Console(QWidget):
                 ("Consumo real", "chart"),
             ]
         )
-        for i, (name, key) in enumerate(self.pages):
+        for i, (name, key) in enumerate(self.pages[:4]):
             b = button(rail, "  " + name, lambda i=i: self.go(i), "nav", key)
             b.setCheckable(True)
             self.nav.append(b)
@@ -431,6 +525,8 @@ class Console(QWidget):
 
     def go(self, i):
         self.current = i
+        if not self.data:
+            self.profile.setChecked(i == 4)
         for n, b in enumerate(self.nav):
             b.setChecked(i == n)
             b.setIcon(icon(self.pages[n][1], IRIS if i == n else DIM))
@@ -653,7 +749,7 @@ class Console(QWidget):
         button(row, "Trocar imagem", pick)
         tip = label(
             box,
-            "Escolha uma foto quadrada para o melhor enquadramento.",
+            "A foto aparece na central, na barra de tarefas e no atalho. Você pode adicionar o atalho mesmo após recusar na instalação.",
             13,
             DIM,
             wrap=True,
@@ -682,11 +778,16 @@ class Console(QWidget):
                         raise OSError()
                     tmp.replace(target)
                 remember(new, linked or create)
-                self.logo.setPixmap(icon("mark").pixmap(44, 44))
+                self.logo.setPixmap(icon("mark").pixmap(42, 42))
+                QApplication.instance().setWindowIcon(icon("mark"))
                 self.setWindowIcon(icon("mark"))
                 self.setWindowTitle(new + " • Central de controle")
                 self.brand.setText(new)
-                tip.setText("Alterações salvas neste computador.")
+                tip.setText(
+                    "Atalho salvo na Área de Trabalho."
+                    if create
+                    else "Alterações salvas neste computador."
+                )
             except ValueError as e:
                 self.alert("Nome inválido", str(e))
             except (OSError, subprocess.SubprocessError):
@@ -695,21 +796,8 @@ class Console(QWidget):
                     "Confira o nome, as permissões e se já existe outro atalho com esse nome.",
                 )
 
-        button(controls, "Criar atalho…", lambda: save(True))
+        button(controls, "Adicionar à Área de Trabalho…", lambda: save(True))
         button(controls, "Salvar alterações", save, "cta", "check")
-        info = group(page, gap=12, pad=22, kind="block")
-        label(info, "Gostou do projeto?", 18, INK, 600)
-        label(
-            info,
-            "Uma estrela no GitHub ajuda mais gente a encontrar o trabalho do Hadukem.",
-            14,
-            DIM,
-            wrap=True,
-        )
-        label(info, REPO, 13, IRIS)
-        line = group(info, True)
-        button(line, "☆   Dar uma estrela no GitHub", star)
-        line.addStretch()
         page.addStretch()
 
     def alert(self, title, msg, confirm=False):
@@ -959,9 +1047,21 @@ class Console(QWidget):
             super().keyPressEvent(event)
 
 
+def windows_identity():
+    # Use the window's own icon instead of grouping it under pythonw.exe.
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            ctypes.c_wchar_p("Hadukem.FlowMCP.Central.1")
+        )
+
+
 def show(data=None, project=None):
+    windows_identity()
     app = QApplication.instance() or QApplication([])
     app.setStyle("Fusion")
+    app.setWindowIcon(icon("mark"))
     window = Console(data, project)
     window.show()
     window.raise_()
@@ -976,6 +1076,7 @@ def install_shortcut(
     import struct
     from PySide6.QtCore import QStandardPaths, QBuffer, QIODevice
 
+    windows_identity()
     app = QApplication.instance() or QApplication([])
     app.setStyle("Fusion")
     logo = custom or icon("mark")
@@ -1028,14 +1129,14 @@ def install_shortcut(
 $w=New-Object -ComObject WScript.Shell
 if (Test-Path -LiteralPath $env:FLOW_OLD) {
     $prev=$w.CreateShortcut($env:FLOW_OLD)
-    if (!$prev.Arguments.Contains($env:FLOW_SCRIPT)) {exit 3}
+    if ($prev.Arguments.Replace('/',[char]92) -ne ('-B "'+$env:FLOW_SCRIPT+'"')) {exit 3}
     if ($env:FLOW_OLD -ne $env:FLOW_LINK) {
         if (Test-Path -LiteralPath $env:FLOW_LINK) {exit 3}
         Move-Item -LiteralPath $env:FLOW_OLD -Destination $env:FLOW_LINK -ErrorAction Stop
     }
 } elseif ($env:FLOW_CREATE -ne '1') {exit 0}
 $s=$w.CreateShortcut($env:FLOW_LINK)
-if ((Test-Path -LiteralPath $env:FLOW_LINK) -and !$s.Arguments.Contains($env:FLOW_SCRIPT)) {exit 3}
+if ((Test-Path -LiteralPath $env:FLOW_LINK) -and ($s.Arguments.Replace('/',[char]92) -ne ('-B "'+$env:FLOW_SCRIPT+'"'))) {exit 3}
 $s.TargetPath=$env:FLOW_PY
 $s.Arguments='-B "'+$env:FLOW_SCRIPT+'"'
 $s.WorkingDirectory=Split-Path -Parent $env:FLOW_SCRIPT
