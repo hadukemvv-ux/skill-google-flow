@@ -1,4 +1,5 @@
 """Verify the server using MCP stdio without launching a browser or reading the user's state."""
+from PySide6 import QtWidgets, QtSvg
 import asyncio
 import os
 import sys

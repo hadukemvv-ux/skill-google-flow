@@ -11,6 +11,8 @@ Consulte [Estúdios](references/ESTUDIOS.md) para Pomelli, Stitch, NotebookLM e 
 
 ## Central de controle
 
+Se o usuário pedir para abrir o painel, inclusive sem atalho, chame google_central(). Se a ferramenta ainda não estiver carregada, use no PowerShell `npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.0/flow-mcp.tgz panel` ou siga o comando local em [LIMITES.md](references/LIMITES.md). A criação do atalho olha eu aquikkkkk depende da escolha da pessoa. Nome, imagem e criação posterior ficam em Personalizar. Nunca confirme pelo usuário.
+
 Use google_central() quando a pessoa quiser ajustar limites. Somente ela opera a janela. Leia [LIMITES.md](references/LIMITES.md). Confira a data em Consumo real. Defina o projeto com pasta_projeto antes de reservar. Lotes somente por solicitação explícita, após simulação de google_lote com lista fechada de 2 a 10 pedidos distintos no Stitch, NotebookLM ou Flow Music. Nunca transforme um teto em autorização.
 
 ## Entrada única

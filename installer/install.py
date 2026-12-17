@@ -175,7 +175,7 @@ def prepare_python():
     stamp = ENV / "flow-deps.sha256"
     key = digest(requirements.read_bytes()).encode()
     if read(stamp) != key:
-        print("Instalando MCP, Playwright e Pillow no ambiente isolado...", flush=True)
+        print("Instalando MCP, Playwright, Pillow e Qt no ambiente isolado...", flush=True)
         subprocess.run([str(PYTHON), "-I", "-m", "pip", "--disable-pip-version-check", "--no-cache-dir",
                         "install", "--quiet", "--no-input", "--only-binary=:all:",
                         "-r", str(requirements)], check=True)
@@ -242,15 +242,16 @@ def json_plan(client):
 
 def parse_args(registry):
     p = argparse.ArgumentParser(prog="google-flow-mcp", allow_abbrev=False)
-    p.add_argument("action", choices=["install", "doctor", "detect", "config", "serve"])
+    p.add_argument("action", choices=["install", "doctor", "detect", "config", "serve", "panel"])
     p.add_argument("--agent", choices=["auto", "both", *registry], action="append")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--fonts", action="store_true")
+    p.add_argument("--shortcut",choices=("ask","no"))
     p.add_argument("--config", type=Path)
     p.add_argument("--format", choices=["mcpServers", "servers", "opencode", "copilot"])
     args = p.parse_args()
-    if args.action != "install" and (args.fonts or args.dry_run):
-        p.error("--fonts e --dry-run só se aplicam à instalação")
+    if args.action != "install" and (args.fonts or args.dry_run or args.shortcut):
+        p.error("--fonts, --shortcut e --dry-run só se aplicam à instalação")
     if args.action not in ("install", "doctor") and (args.agent or args.config):
         p.error("--agent e --config são opções de install e doctor")
     if args.format and not (args.config or args.action == "config"):
@@ -275,6 +276,17 @@ def main():
     args = parse_args(registry)
     if args.action == "config":
         show_config(args.format)
+        return
+    if args.action == "panel":
+        app=SERVER.parent/"control_center.py"
+        if not app.is_file():
+            raise Problem("Execute install antes de abrir a central.")
+        exe=PYTHON if PYTHON.is_file() else Path(sys.executable)
+        window=exe.with_name("pythonw.exe")
+        subprocess.Popen([str(window if window.is_file() else exe), "-B",str(app)],
+                         stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                         creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        print("Central iniciada.")
         return
     if args.action == "serve":
         if not PYTHON.is_file() or not SERVER.is_file():
@@ -358,6 +370,12 @@ def main():
                           str(PYTHON), "-B", str(SERVER)])
             if result.returncode:
                 raise Problem("O Claude Code não aceitou o registro. Confira 'claude mcp get google-flow'.")
+    if args.shortcut != "no":
+        try:
+            subprocess.run([sorted(interpreters)[0], "-B", str(SERVER.parent / "control_ui.py"),
+                            "--shortcut", args.shortcut or "ask"], check=True)
+        except (OSError, subprocess.SubprocessError):
+            print("Atalho indisponível. A instalação foi preservada. Confira o PySide6 e tente install --shortcut ask.", file=sys.stderr)
     if args.fonts:
         subprocess.run([sorted(interpreters)[0], "-B", str(SERVER.parent / "fonts.py")], check=True)
     if skipped:
@@ -367,6 +385,8 @@ def main():
     if "generic" in active and not args.config:
         print("Adicione este servidor ao seu cliente MCP local (stdio).")
         show_config(args.format)
+    print("Sem atalho, use panel ou peça à LLM 'Abra a central do Google Flow'.")
+    print("Gostou? Dê uma estrela em https://github.com/hadukemvv-ux/skill-google-flow")
     print("Abra uma nova sessão no agente. Peça 'use google-flow e faça login no Flow'.")
     print("Entre pessoalmente no Edge que abrir. Para o Muse, peça o login no Muse.")
 

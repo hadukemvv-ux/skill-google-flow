@@ -32,7 +32,32 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 > Meta mudarem algo, gasta a cota do seu plano e pode ir contra os termos desses serviços. Use
 > só na sua conta, por sua conta e risco. Não é afiliado ao Google, à Meta nem à Anthropic.
 
-## Instalar pelo GitHub no Windows
+## Instalar e abrir no Windows
+
+Com Node.js 20+, Python 3.11+ e Microsoft Edge, execute no PowerShell para instalar ou atualizar os clientes detectados.
+
+```powershell
+npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.0/flow-mcp.tgz install
+```
+
+O instalador pede permissão para criar o atalho **olha eu aquikkkkk**. Clicar em **Agora não** mantém a central instalada. Para pular a pergunta sem criar o atalho, acrescente `--shortcut no`. Em **Personalizar**, altere nome e imagem ou escolha **Criar atalho** mais tarde. A foto e as preferências ficam no computador. A opção de estrela abre o [GitHub do projeto](https://github.com/hadukemvv-ux/skill-google-flow) e deixa a decisão com você.
+
+**Sem atalho**, reinicie o cliente e peça à LLM “Abra a central do Google Flow”. A ferramenta é `google_central()`. Também dá para abrir diretamente no PowerShell.
+
+```powershell
+npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.0/flow-mcp.tgz panel
+```
+
+Para abrir sem conexão ou sem npx, use a instalação local.
+
+```powershell
+$base = Join-Path $HOME '.google-flow-mcp'
+$exe = Join-Path $base 'venv-npx\Scripts\pythonw.exe'
+if (!(Test-Path -LiteralPath $exe)) { $exe = (Get-Command pythonw.exe).Source }
+& $exe -B (Join-Path $base 'mcp_server\control_center.py')
+```
+
+## Alternativa pela branch do GitHub
 
 Esta versão está na branch principal. Para reproduzir uma revisão específica, substitua main pelo hash do commit conferido. O pacote no registro npm pode estar em outra versão.
 
@@ -42,7 +67,7 @@ npx -y github:hadukemvv-ux/skill-google-flow#main install --agent codex
 npx -y github:hadukemvv-ux/skill-google-flow#main doctor
 ```
 
-Use Python com Tk para a janela de aprovação. Sem interface gráfica ou sem aprovação, o MCP não libera a geração. Reinicie o cliente depois da atualização e confira a presença de `google_planejar`. Não use um processo antigo para contornar a proteção.
+Use o ambiente Python com PySide6 Essentials para a janela de aprovação. Sem interface gráfica ou sem aprovação, o MCP não libera a geração. Reinicie o cliente depois da atualização e confira a presença de `google_planejar`. Não use um processo antigo para contornar a proteção.
 
 Se configurou apenas um cliente, repita a opção usada antes, por exemplo `--agent codex`. Para conferir a atualização, substitua `install` por `doctor`. Se houver conflito com arquivos editados manualmente, confira o aviso e preserve suas alterações. Reinicie o agente e abra uma conversa nova.
 

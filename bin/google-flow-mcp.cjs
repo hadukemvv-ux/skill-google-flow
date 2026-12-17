@@ -14,6 +14,7 @@ if (!args.length || args.some(x => ['--help', '-h', 'help'].includes(x))) {
   npx @hadukem/google-flow-mcp detect        Ver destinos sem instalar
   npx @hadukem/google-flow-mcp doctor        Conferir arquivos, registro e MCP
   npx @hadukem/google-flow-mcp config        Imprimir somente o JSON para stdio
+  npx @hadukem/google-flow-mcp panel         Abrir a central sem atalho
   npx @hadukem/google-flow-mcp serve         Iniciar MCP local após instalar
 
   --agent   auto (padrão), codex, claude, both (Codex e Claude Code),
@@ -22,6 +23,7 @@ if (!args.length || args.some(x => ['--help', '-h', 'help'].includes(x))) {
   --config  Arquivo JSON/JSONC do cliente (em vez de --agent)
   --format  mcpServers (padrão), servers, opencode ou copilot
   --dry-run Simular a instalação sem alterar os arquivos
+  --shortcut ask|no  Perguntar (padrão) ou pular o atalho da central
   --fonts   Baixar as fontes opcionais do Google Fonts
 
 Requer Python 3.11+ e Edge. O login é feito depois pelo usuário.

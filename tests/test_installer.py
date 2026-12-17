@@ -90,9 +90,21 @@ class TestInstaller(unittest.TestCase):
         out, err = StringIO(), StringIO()
         with patch.object(sys, "argv", ["google-flow-mcp", *args]), \
                 redirect_stdout(out), redirect_stderr(err), patch.object(app, "prerequisites"), \
-                patch.object(app, "prepare_python"), patch.object(app, "verify"):
+                patch.object(app, "prepare_python"), patch.object(app, "verify"), patch.object(app.subprocess, "run") as launch:
             app.main()
+        self.launch=launch
         return out.getvalue(), err.getvalue()
+
+    def test_desktop_requires_dialog(self):
+        self.invoke("install","--agent","generic")
+        self.assertEqual(self.launch.call_args.args[0][-2:],["--shortcut","ask"])
+        self.invoke("install","--agent","generic","--shortcut","no")
+        self.launch.assert_not_called()
+        self.invoke("doctor","--agent","generic")
+        self.launch.assert_not_called()
+        with patch.object(app.subprocess,"Popen") as panel:
+            self.invoke("panel")
+            self.assertTrue(panel.call_args.args[0][-1].endswith("control_center.py"))
 
     def test_detect_profiles_and_choose(self):
         self.assertEqual(app.choose(app.clients(), None), ["generic"])

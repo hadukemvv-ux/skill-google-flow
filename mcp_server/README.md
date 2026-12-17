@@ -33,7 +33,7 @@ de saída.
 
 ## Aprovação
 
-Leia [limites](../skills/google-flow/references/LIMITES.md). Exige Python com Tk para confirmar uma geração localmente. Consulte google_opcoes, studio_inspecionar e studio_prompt. Para Vids veja [VIDS.md](../skills/google-flow/references/VIDS.md).
+Leia [limites](../skills/google-flow/references/LIMITES.md). Exige Python com PySide6 Essentials para confirmar uma geração localmente. Consulte google_opcoes, studio_inspecionar e studio_prompt. Para Vids veja [VIDS.md](../skills/google-flow/references/VIDS.md).
 
 ## Fila e orçamento
 

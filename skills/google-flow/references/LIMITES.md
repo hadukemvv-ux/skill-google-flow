@@ -2,14 +2,39 @@
 
 [Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio conta nos limites locais e exige autorização individual ou por lote fechado. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
 
-## Como abrir e editar a central
+## Instalar e abrir no Windows
 
-Peça “abra a central do Google Flow” para executar google_central(). No Windows, abra diretamente com `pythonw "$HOME\.google-flow-mcp\mcp_server\control_center.py"` no PowerShell. Um atalho para esse comando funciona mesmo sem o chat. A central fica no computador do usuário.
+Com Node.js 20+, Python 3.11+ e Microsoft Edge, execute no PowerShell para instalar ou atualizar os clientes detectados.
+
+```powershell
+npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.0/flow-mcp.tgz install
+```
+
+O instalador pede permissão para criar o atalho **olha eu aquikkkkk**. Clicar em **Agora não** mantém a central instalada. Para pular a pergunta sem criar o atalho, acrescente `--shortcut no`. Em **Personalizar**, altere nome e imagem ou escolha **Criar atalho** mais tarde. A foto e as preferências ficam no computador. A opção de estrela abre o [GitHub do projeto](https://github.com/hadukemvv-ux/skill-google-flow) e deixa a decisão com você.
+
+**Sem atalho**, reinicie o cliente e peça à LLM “Abra a central do Google Flow”. A ferramenta é `google_central()`. Também dá para abrir diretamente no PowerShell.
+
+```powershell
+npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.4.0/flow-mcp.tgz panel
+```
+
+Para abrir sem conexão ou sem npx, use a instalação local.
+
+```powershell
+$base = Join-Path $HOME '.google-flow-mcp'
+$exe = Join-Path $base 'venv-npx\Scripts\pythonw.exe'
+if (!(Test-Path -LiteralPath $exe)) { $exe = (Get-Command pythonw.exe).Source }
+& $exe -B (Join-Path $base 'mcp_server\control_center.py')
+```
+
+## Como editar a central
+
+O painel é local.
 
 1. Em **Limites locais**, escolha Total de envios ou um serviço. Digite o teto diário e o mensal em envios. Para editar novamente, carregue a mesma seleção, ajuste e clique em **Salvar limites**. Confirme aumentos. Salve antes de mudar de seleção.
-2. Para um projeto, selecione ou digite o identificador usado por pasta_projeto e clique em **Carregar**. O orçamento mensal em envios soma os serviços. A outra linha controla créditos mensais de vídeos Flow com preço confirmado. O saldo do Flow Music é separado. Selecionar um orçamento no painel não altera o projeto do chat.
+2. Em **Projetos**, selecione ou digite o identificador usado por pasta_projeto e clique em **Carregar**. O orçamento mensal em envios soma os serviços. A outra linha controla créditos mensais de vídeos Flow com preço confirmado. O saldo do Flow Music é separado. Selecionar um orçamento no painel não altera o projeto do chat.
 3. Zero bloqueia novas reservas. Reduzir um teto preserva o consumo. Campos ainda vazios devem ser definidos na primeira autorização. Dia e mês seguem o calendário do computador. Tetos definidos na nova versão se repetem a cada período. O teto do ciclo de créditos do Flow segue a renovação. O histórico mensal anterior é preservado. O registro por dia e projeto começa com a atualização.
-4. Em **Consumo real**, clique em **Atualizar pelo Edge**. Confira a data da leitura. O painel de aprovação usa a última consulta salva para evitar disputar o perfil do Edge. Use google_quota(incluir_barras=true) sem filtro para renovar antes de gerar. Um contador indisponível não significa saldo zero nem acesso gratuito.
+4. Em **Consumo real**, clique em **Atualizar**. Confira a data da leitura. O painel de aprovação usa a última consulta salva para evitar disputar o perfil do Edge. Use google_quota(incluir_barras=true) sem filtro para renovar antes de gerar. Um contador indisponível não significa saldo zero nem acesso gratuito.
 5. Reinicie os clientes MCP antigos. O SQLite local guarda também os tetos recorrentes, identificadores de projetos e lotes. O arquivo barras-central.json ao lado guarda os indicadores e o horário da última leitura. Não envie esses arquivos ao GitHub.
 
 ## Autorizar um lote fechado

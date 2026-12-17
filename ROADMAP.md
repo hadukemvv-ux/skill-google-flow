@@ -1,5 +1,9 @@
 # Roadmap
 
+## Central de controle · 2.4.0
+
+Interface Qt com visão geral, busca de modelos, limites e projetos separados. Atalho opcional, nome e foto configuráveis e comando panel.
+
 ## Central de controle · 2.3.0
 
 Tetos recorrentes e editáveis por serviço, orçamento mensal por projeto, consulta de barras e lotes de comandos definidos. Consulte [o guia](skills/google-flow/references/LIMITES.md).
