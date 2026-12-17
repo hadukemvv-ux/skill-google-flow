@@ -31,7 +31,6 @@ from flow_driver import budget_info, _load_state  # noqa: E402
 from gemini_driver import Gemini, videos_left, GEMINI_LIMIT_PCT, GEMINI_VIDEO_PCT_5H  # noqa: E402
 from muse_driver import MUSE, UGC_FIELDS, UGC_REQUIRED, Muse, attachment_plan, ugc_prompt  # noqa: E402
 import frames  # noqa: E402
-import router  # noqa: E402
 import prompt_refiner as refiner  # noqa: E402
 import post  # noqa: E402
 import tts  # noqa: E402
@@ -39,43 +38,14 @@ import watch  # noqa: E402
 import review  # noqa: E402
 import pastas  # noqa: E402
 
-INSTRUCTIONS = """Google Flow + Gemini studio driven with the user's own Google login (one
-subscription, two quotas). Workflow: understand what the user wants (for ads and products, first ask in ONE message for
-what you do not know for sure: product name, real ingredients, price, brand text; never guess
-them from a photo unless the user says it is a test) -> write a precise command
-(spec or detailed prompt; vague ones are refused: every command states its purpose and is specific
-about camera, light, pace in seconds and sound; for Muse UGC also ask the exact product type,
-its selling point and who appears) -> generate -> show the preview -> offer
-review_open so the user can circle and comment -> apply (flow_edit_image, flow_edit_video,
-flow_apply_video_notes).
-Images: flow_generate_image(s), free. Always pass the user's own photos in `references`.
-Videos (spend credits or Gemini quota: dry_run and confirm first; always pass item_id):
-- with a reference image, the image rules: the command describes only motion, physics, camera
-  and sound, never the product's look;
-- real product that must end exactly on a photo: flow_frames_video (end = the improved photo);
-- otherwise google_generate_video (service=auto spends the Gemini allowance first);
-- text in the video: CAPTIONS by default (video_compose), music only, no voice; a voice only
-  when the user asks: gemini_tts (emotion tags), then video_compose "voice";
-- with a photo the camera stays still (zoom in, or back out to the original framing): moving
-  it makes the model invent the room; the product moves instead (float, turn, assemble);
-- longer with continuity: flow_extend_video; change a finished video: flow_edit_video.
-Check both quotas with google_quota. For parallel Flow videos supply defer=True (Frames,
-Ingredients, Animate) and budget={"id":"batch-01","limit":48} on every call for the same batch.
-Always dry_run and confirm first. Check flow_queue and use flow_download_video by item_id.
-Do not submit again if a response times out. Finish with video_compose (ffmpeg, free).
-Muse (muse.ai, Meta's agent, same Edge profile, Meta login once with muse_login): UGC for
-affiliates (a person with the product, "phone video"), spends the user's free Muse plan, not
-Google. muse_generate_video / muse_generate_image; muse_quota.
-One door for bots: criar_midia reads the request and picks Muse (UGC) or Flow (ad motion and
-EVERY image: unlimited and free on PRO); Gemini images only when named or as the fallback when
-Flow fails and the Gemini window has room; a tool named in the request wins.
-Chaining Muse clips (same set and product): make the references free in Flow (product sheet,
-the set in each state), pass them with roles ({"arquivo", "papel"}), start clip 1 on the set
-image (imagem_inicial) with spec.partes ["gancho","problema"], take video_frame(clip1, "fim")
-as imagem_inicial of clip 2 with ["solucao","fecho"], then video_seam on every joint.
-Delivery: results list the saved files in `anexar`; send them to the user with the client's
-file-sending tool (e.g. SendUserFile) right away. An MCP result cannot attach a video itself."""
-
+import consent
+INSTRUCTIONS = """Comece com google_planejar para comparar opções sem rede. Antes de gerar, chame google_opcoes e apresente alternativas, saldo conhecido,
+custo ou incerteza, projeto, modelo, quantidade e teto. Aguarde escolha explícita. Nunca escolha
+ou troque de serviço sozinho. Prefira edição local para preservar cota. Cada envio exige confirmação
+humana na janela local. Nunca opere essa janela. Sem aprovação, use somente leitura ou plano local.
+Não repita após erro. Para Flow vídeo, simule e fixe budget e max_credits no preço aprovado.
+Use google_barras para API e Antigravity e google_recursos para Labs e CLI. AI Studio web sem chave é separado da API. Não use API paga por padrão. Vids para edição.
+Para comerciais, confirme produto, ingredientes, oferta, marca e formato. Use referências reais."""
 mcp = MCPServer("google-flow", instructions=INSTRUCTIONS)
 _lock = asyncio.Lock()  # one browser per server process; a file lock covers other sessions
 
@@ -184,7 +154,32 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
         try:
             if budget is not None:
                 budget_info(budget)
+            read = method in {"quota","collect_video","download_pending","download_video"}
+            video = cls is Flow and method in {"frames_video","ingredients_video","animate",
+                "extend_video","edit_video","fix_segment","apply_video_notes"}
+            info=dict(servico=cls.__name__,acao=method,projeto=pastas.project(),args=args,parametros=kwargs)
+            if method in {"generate_images","apply_video_notes"}:
+                return {"error":"Use etapas individuais. O modo composto pode fazer vários envios."}
+            if cls in (Gemini,Muse) and kwargs.get("dry_run"):
+                return {"dry_run":True,"envios":0,"plano":info,"sem_upload":True}
+            if method=="fix_segment" and kwargs.get("dry_run"):
+                return {"dry_run":True,"aviso":"Plano local. Dividir a cena alteraria o projeto."}
+            if not read and not kwargs.get("dry_run"):
+                if video:
+                    if not budget:
+                        return {"error":"Informe budget com id e limit para o lote."}
+                    if method=="fix_segment":
+                        await consent.ask("Flow divisão de cena",info)
+                else:
+                    if kwargs.get("count",1)!=1:
+                        return {"error":"Somente x1 por aprovação"}
+                    await consent.ask(cls.__name__+" "+method,info)
             async with cls() as obj:
+                obj.request_info=info
+                if video and not kwargs.get("dry_run"):
+                    balance=await obj.quota()
+                    if not balance.get("resets_at") or not balance.get("credits"):
+                        return {"error":"Saldo ou ciclo não confirmado."}
                 obj.budget, obj.defer = budget, defer
                 if defer and destination:
                     obj.destination = str(Path(destination).expanduser().resolve())
@@ -264,8 +259,8 @@ async def flow_quota() -> dict:
 @mcp.tool()
 async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
                               count: int = 1, resolution: str = "2K",
-                              references: list[str] | None = None, pasta: str | None = None) -> list:
-    """Generate image(s) in Google Flow with Nano Banana 3 (free on the PRO plan), save them to
+                              references: list[str] | None = None, pasta: str | None = None, executar: bool = False) -> list:
+    """Generate image(s) in Google Flow with Nano Banana 3 (check the UI cost), save them to
     the project folder reported by pasta_projeto and show a preview. Returns files, item_id and the prompt used.
 
     COMMAND QUALITY IS ENFORCED: pass `spec` (preferred; see refine_prompt for fields) or a
@@ -277,11 +272,13 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
     references: paths of the user's own images (product, logo, place, person, style). ALWAYS
       pass the photo when the user gives or mentions one, and state in spec.keep what must stay
       identical (brand, logo, packaging, shape, colours).
-    count: 1 to 4 variations. resolution: "1K" or "2K".
+    count: only 1 per confirmation. resolution: "1K" or "2K".
     pasta: folder to save the result in too (the user's project folder), e.g. the kit folder.
     To pull the camera back (zoom out / show more around the subject) use flow_zoom_out: asking
       for "zoom out" here returns the same picture.
     Afterwards offer review_open so the user can circle and comment on what to change."""
+    if not executar:
+        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
     if not 1 <= count <= 4:
         return _err("count deve ser de 1 a 4.")
     if resolution.upper() not in ("1K", "2K"):
@@ -297,30 +294,17 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
 @mcp.tool()
 async def flow_generate_images(prompts: list[str] | None = None, specs: list[dict] | None = None,
                                aspect: str = "16:9", resolution: str = "2K", pasta: str | None = None) -> list:
-    """Generate several DIFFERENT images at once: all are sent back to back and Flow runs them
-    in parallel (3 images take about as long as 1). Free on the PRO plan. Use it for
-    storyboards, keyframes, site/landing assets or variations. Returns one entry per image, in
-    order, with files and item_id. Give `specs` (one brief per image, preferred) or detailed
-    `prompts`; each one is checked like in flow_generate_image."""
-    items = specs or prompts or []
-    if not 1 <= len(items) <= 8:
-        return _err("Envie de 1 a 8 imagens por vez.")
-    finals = []
-    for i, it in enumerate(items, 1):
-        final, err = _refine(None if specs else it, it if specs else None, "image")
-        if err:
-            return _err(f"Imagem {i}: " + json.loads(err[0])["error"])
-        finals.append(final)
-    return _with_previews(_to_folder(await _run(Flow, "generate_images", finals, aspect=aspect,
-                                                resolution=resolution), pasta))
+    """Planejamento apenas. Escolha uma ferramenta específica em google_opcoes."""
+    return [json.dumps({"dry_run":True,"envios":0,"opcoes":google_opcoes(),
+            "aviso":"Use uma ferramenta específica por etapa. Sem lotes ou troca automática."},ensure_ascii=False)]
 
 
 @mcp.tool()
 async def flow_edit_image(marks: list[dict] | None = None, instruction: str = "",
                           item_id: str | None = None, file: str | None = None,
-                          references: list[str] | None = None, pasta: str | None = None) -> list:
+                          references: list[str] | None = None, pasta: str | None = None, executar: bool = False) -> list:
     """Edit a Flow image by commenting on points of it (Flow's Editar > Selecionar), all in one
-    generation. Free on the PRO plan. Returns the edited file (new item_id) with a preview.
+    generation. Confirm UI cost. Returns the edited file (new item_id) with a preview.
 
     marks: [{"x": 0-1, "y": 0-1, "comment": "what to change there"}] — x/y are fractions of the
       image width/height (0,0 = top-left). Flow recognises the object under each point and the
@@ -332,6 +316,8 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
       that did not come from Flow works with `instruction` only (no marks): it becomes a new
       generation with the file as the reference.
     pasta: folder to save the result in too."""
+    if not executar:
+        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
     marks = marks or []
     for i, m in enumerate(marks, 1):
         if len(str(m.get("comment", "")).split()) < 4:
@@ -370,8 +356,8 @@ ZOOM_OUT_PROMPT = (
 
 @mcp.tool()
 async def flow_zoom_out(file: str, amount: float = 0.7, instruction: str = "",
-                        pasta: str | None = None) -> list:
-    """Pull the camera back on a photo (outpaint), free on PRO. Use it when the subject is cut
+                        pasta: str | None = None, executar: bool = False) -> list:
+    """Pull the camera back on a photo (outpaint), check cost. Use it when the subject is cut
     by the frame: a product that will split or move in a Frames video (a pizza slice, burger
     layers) must show its WHOLE outline with margin, or the video model invents the missing edge.
     Asking flow_generate_image for "zoom out" returns the same picture; this shrinks the photo
@@ -379,6 +365,8 @@ async def flow_zoom_out(file: str, amount: float = 0.7, instruction: str = "",
     amount: size of the original inside the new frame (0.5-0.9; 0.7 = the photo fills 70%).
     instruction: optional detail for what the border should show (e.g. "the rest of the round
       pizza on the same wooden board"). Keeps the photo's aspect."""
+    if not executar:
+        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
     if not 0.4 <= amount <= 0.95:
         return _err("amount deve ficar entre 0.4 e 0.95 (0.7 = a foto ocupa 70% do quadro novo).")
     src = Path(file)
@@ -409,13 +397,13 @@ async def flow_zoom_out(file: str, amount: float = 0.7, instruction: str = "",
 async def flow_ingredients_video(references: list[str] | None = None, voice: str | None = None,
                                  prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
                                  model: str = "omni", resolution: str = "720p", max_credits: int = 30,
-                                 dry_run: bool = False,
+                                 dry_run: bool = True,
                                  budget: dict | None = None, defer: bool = False) -> list:
     """Video built from INGREDIENTS (Flow "Ingredientes", ~8 s, 24 credits on Omni 720p): the
     user's reference images (product, person, place, style) and optionally a VOICE that speaks a
     narration or a line of dialogue. Use it for a spokesperson or a scene that must contain the
     real product. Confirm with the user first; dry_run reads the cost. For a voice-over on a
-    finished video prefer gemini_tts (free, emotion tags) + video_compose "voice"; Flow voices
+    finished video prefer gemini_tts (API, possible charges) + video_compose "voice"; Flow voices
     only when the voice must be generated inside the clip.
 
     voice: one of Flow's voices: Achernar (F, soft, high), Achird (M, friendly, mid),
@@ -445,7 +433,7 @@ VIDEO_EDIT_LOCK = ("Keep the same motion, camera move, timing, product, logos, v
 
 @mcp.tool()
 async def flow_edit_video(item_id: str, instruction: str = "", spec: dict | None = None,
-                          max_credits: int = 30, dry_run: bool = False,
+                          max_credits: int = 30, dry_run: bool = True,
                           budget: dict | None = None) -> list:
     """Edit a whole Flow VIDEO by text (Omni; the cost grows with the length: 8 s = 24 credits,
     12 s after one Prolongar = 42; always dry_run first): time of day, lighting, background,
@@ -492,7 +480,7 @@ async def flow_fix_segment(item_id: str, start: float, end: float, instruction: 
 
 @mcp.tool()
 async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = None,
-                            seconds: int = 4, max_credits: int = 30, dry_run: bool = False,
+                            seconds: int = 4, max_credits: int = 30, dry_run: bool = True,
                             budget: dict | None = None) -> list:
     """Make a Flow video LONGER with real continuity (Flow's "Prolongar"): the model continues
     from the video's last frame and returns ONE clip = original + `seconds` new (3-10 s).
@@ -517,7 +505,7 @@ async def flow_extend_video(item_id: str, prompt: str = "", spec: dict | None = 
 async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None = None,
                              aspect: str | None = None, model: str = "omni",
                              resolution: str = "720p", max_credits: int = 30,
-                             dry_run: bool = False,
+                             dry_run: bool = True,
                              budget: dict | None = None, defer: bool = False) -> list:
     """Turn a Flow image into an ~8 s video with sound (Flow's "Animar") and save the MP4 to
     the project folder reported by pasta_projeto, with a preview strip of frames. THIS SPENDS CREDITS: confirm with
@@ -560,13 +548,13 @@ async def flow_animate_image(item_id: str, prompt: str = "", spec: dict | None =
 async def flow_frames_video(start_file: str, end_file: str | None = None, prompt: str = "",
                             spec: dict | None = None, aspect: str = "9:16", model: str = "omni",
                             resolution: str = "720p", max_credits: int = 30,
-                            dry_run: bool = False, pasta: str | None = None,
+                            dry_run: bool = True, pasta: str | None = None,
                             budget: dict | None = None, defer: bool = False) -> list:
     """Video between a START image and an END image (Flow "Frames"): the model only invents the
     motion between two fixed pictures, so the product is guaranteed to look right at both ends.
     THE BEST CHOICE WHEN THE USER HAS A REAL PRODUCT PHOTO: use the user's photo as end_file — the
     IMPROVED version if the user had it improved in this chat, otherwise the original (extended to
-    the video aspect with flow_generate_image + references if needed), and a free image
+    the video aspect with flow_generate_image + references if needed), and an image
     made from it (e.g. exploded view) as start_file. Spends credits (Omni 720p = 24): confirm
     with the user and dry_run first. Always ONE video (the tool forces x1).
 
@@ -599,27 +587,9 @@ async def flow_apply_video_notes(video_item_id: str, marks: list[dict], motion_p
                                  max_credits: int = 30, dry_run: bool = True,
                                  aspect: str | None = None,
                                  budget: dict | None = None) -> list:
-    """EXPERIMENTAL (not validated end to end yet). Apply the user's review notes (from
-    review_result on a Flow video) to that video:
-    1) save the frame at the first note's second ("Guardar frame"), 2) edit that frame with the
-    point comments (free), 3) animate from the edited frame (Omni 1.2 Flash, 24 credits),
-    4) splice: the original up to that second + the new clip, in one MP4.
-
-    marks: [{"t": seconds, "x": 0-1, "y": 0-1, "comment": "..."}] as review_result returns them
-      (rewrite each comment into a precise instruction). Later notes go into the motion prompt.
-    motion_prompt / motion_spec: how the new clip moves — enforced like flow_animate_image.
-    dry_run defaults to True: it saves and edits the frame (free) and reports the animation
-      cost without spending. Show the user the edited frame and cost; only then dry_run=False.
-    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request."""
-    final, err = _refine(motion_prompt, motion_spec, "video", anchored=True)
-    if err:
-        return err
-    r = await _run(Flow, "apply_video_notes", video_item_id, final, marks, instruction=instruction,
-                   max_credits=max_credits, dry_run=dry_run, aspect=aspect,
-                   budget=budget)
-    if isinstance(r, dict) and r.get("dry_run"):
-        return _with_previews({**r, "files": r.get("edited_frame", [])})
-    return _with_previews(r)
+    """Planejamento apenas. Escolha uma ferramenta específica em google_opcoes."""
+    return [json.dumps({"dry_run":True,"envios":0,"opcoes":google_opcoes(),
+            "aviso":"Use uma ferramenta específica por etapa. Sem lotes ou troca automática."},ensure_ascii=False)]
 
 
 @mcp.tool()
@@ -660,14 +630,13 @@ async def _both_quotas() -> dict:
     out["gemini_image_has_room"] = image_ok
     out["gemini_videos_left_now"] = available
     flow_left = flow.get("credits") if isinstance(flow, dict) else None
-    out["video_plan"] = (
-        "Gemini primeiro (não gasta créditos do Flow), menos Frames, prolongar e editar vídeo, que só "
-        "existem no Flow" if gem_ok else
-        f"Flow (Gemini sem margem projetada até {GEMINI_LIMIT_PCT}% ou indisponível)")
-    out["gemini_has_room"] = gem_ok
-    out["image_plan"] = ("Flow: imagem ilimitada e grátis no PRO (0 créditos). Gemini só se o Flow falhar "
-                         "e ele tiver cota" + ("" if image_ok else " (agora está sem folga)") + ".")
-    out["flow_videos_left_omni"] = (flow_left // 24) if isinstance(flow_left, int) else None
+    out["gemini_has_room"]=gem_ok
+    out["video_plan"]="Escolha necessária. Não trocar serviço."
+    out["image_plan"]="Confirme o custo mostrado em cada operação."
+    out["limites_locais"]=consent.status()
+    out["barras_uso"]={k:consent.bar(n,100) if isinstance(n,(int,float)) else "desconhecido"
+                        for k,n in [("5h",cur),("semana",week)]}
+    out["aviso"]="Créditos Flow são saldo. O custo depende da simulação atual. Cotas Gemini são estimativas."
     if cur is not None and week is not None:
         out["gemini_estimate_note"] = (f"estimativa: ~{GEMINI_VIDEO_PCT_5H}% da janela de 5 h por vídeo "
                                        f"(medido); a janela repõe às {(g.get('current_5h') or {}).get('resets')}")
@@ -675,20 +644,17 @@ async def _both_quotas() -> dict:
 
 
 @mcp.tool()
-async def google_quota() -> dict:
-    """Both quotas of the user's ONE Google subscription, side by side, and where the next video
-    should go. Flow: credits (Omni 720p = 24 per video; images free). Gemini: usage windows
-    (current ~5 h and weekly, % used; images and videos there do NOT spend Flow credits).
-    Images: always Flow (unlimited, free on PRO), see image_plan; Gemini images spend its window.
-    Call it before planning videos; prefer spending the Gemini allowance first, EXCEPT for what
-    only Flow does: Frames (start + end image), extend, edit video, ingredients. Those always go
-    to Flow, whatever video_plan says."""
-    return await _both_quotas()
+async def google_quota(incluir_barras: bool = False, modelo_api: str = "") -> dict:
+    """Flow e Gemini. incluir_barras adiciona Antigravity e picos da API, separados do Playground."""
+    data=await _both_quotas()
+    if incluir_barras:
+        data["outras_fontes"]=await quota_readers.google_barras("todas",modelo_api)
+    return data
 
 
 @mcp.tool()
 async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
-                                references: list[str] | None = None, dry_run: bool = False) -> list:
+                                references: list[str] | None = None, dry_run: bool = True) -> list:
     """One video in the Gemini app ("Criar vídeo", Gemini Omni), 16:9 or 9:16, with sound.
     Spends the GEMINI usage windows, NOT Flow credits: the way to use the part of the
     subscription that otherwise sits idle. references: the user's images (the video follows
@@ -705,52 +671,22 @@ async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspe
 @mcp.tool()
 async def google_generate_video(start_file: str, prompt: str = "", spec: dict | None = None,
                                 end_file: str | None = None, aspect: str = "9:16",
-                                service: str = "auto", dry_run: bool = False,
+                                service: str = "auto", dry_run: bool = True,
                                 budget: dict | None = None, defer: bool = False) -> list:
-    """Make one video from the user's image using the BEST PLACE of the subscription:
-    service="auto" (default): with end_file -> Flow Frames (exact final shot, 24 credits);
-    otherwise Gemini if its usage windows have room (no Flow credits), else Flow Frames from
-    the start image (24 credits). service="gemini" or "flow" forces one. The command describes
-    only motion/physics/camera/sound (the image rules). Confirm with the user before spending;
-    dry_run reports the choice and the cost without generating.
-    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request.
-    defer=True on Flow returns a pending item_id. Collect with flow_download_video."""
-    final, err = _refine(prompt, spec, "video", anchored=True)
-    if err:
-        return err
-    if service not in ("auto", "gemini", "flow"):
-        return _err("service deve ser auto, gemini ou flow.")
-    choice, why = service, "pedido"
-    if service == "auto":
-        if end_file:
-            choice, why = "flow", "tem quadro final: só o Flow Frames garante o produto no fim"
-        else:
-            q = await _both_quotas()
-            choice = "gemini" if q.get("gemini_has_room") else "flow"
-            why = q["video_plan"]
-    if choice == "gemini" and defer:
-        return _err("O envio assíncrono é exclusivo do Flow. Selecione o serviço e simule novamente.")
-    if choice == "gemini":
-        r = await _run(Gemini, "generate_video", final, aspect=aspect, references=[start_file], dry_run=dry_run)
-    else:
-        r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, dry_run=dry_run,
-                       budget=budget, defer=defer)
-    if isinstance(r, dict):
-        r.setdefault("service", choice)
-        r["why"] = why
-        if "error" not in r:
-            r["prompt_used"] = final
-    return _with_previews(r)
+    """Planejamento apenas. Escolha uma ferramenta específica em google_opcoes."""
+    return [json.dumps({"dry_run":True,"envios":0,"opcoes":google_opcoes(),
+            "aviso":"Use uma ferramenta específica por etapa. Sem lotes ou troca automática."},ensure_ascii=False)]
 
 
 @mcp.tool()
 async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
-                                references: list[str] | None = None) -> list:
+                                references: list[str] | None = None, executar: bool = False) -> list:
     """Generate one image in the Gemini app (Nano Banana) with the user's Google login, and save
     the original-size file to the project folder reported by pasta_projeto. Uses the GEMINI usage windows (see
-    google_quota), which are separate from Flow's credits; prefer flow_generate_image (free on PRO) and use this one when Flow is
-    unavailable or the user asks for Gemini. Each call creates a chat in the user's Gemini
+    google_quota), which are separate from Flow's credits; use only after explicit selection. Each call creates a chat in the user's Gemini
     history (chat_url). Same command rules as flow_generate_image. Takes ~30-60 s."""
+    if not executar:
+        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
     final, err = _refine(prompt, spec, "image")
     if err:
         return err
@@ -896,7 +832,7 @@ async def muse_quota() -> dict:
 @mcp.tool()
 async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
                               references: list[str | dict] | None = None, imagem_inicial: str | None = None,
-                              drive_folder: str | None = None, dry_run: bool = False) -> list:
+                              drive_folder: str | None = None, dry_run: bool = True) -> list:
     """One realistic UGC video (~8-10 s, with sound) made by Muse (Meta's agent at muse.ai),
     in a NEW parallel conversation, downloaded to the project folder reported by pasta_projeto. Spends the user's free
     Muse plan (~2% per video), not Google credits. Best for affiliate videos: a person showing,
@@ -939,7 +875,7 @@ async def muse_generate_video(prompt: str = "", spec: dict | None = None, aspect
 @mcp.tool()
 async def muse_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
                               references: list[str | dict] | None = None, drive_folder: str | None = None,
-                              dry_run: bool = False) -> list:
+                              dry_run: bool = True) -> list:
     """One realistic UGC-style image made by Muse, same rules and spec fields as
     muse_generate_video. Muse has no area selection: to change only part of an image, edit it
     with flow_edit_image (circles + text) and pass the result to Muse as a reference."""
@@ -954,116 +890,30 @@ async def muse_generate_image(prompt: str = "", spec: dict | None = None, aspect
 @mcp.tool()
 async def criar_midia(pedido: str, prompt: str = "", spec: dict | None = None,
                       references: list[str | dict] | None = None, formato: str = "9:16",
-                      ferramenta: str = "auto", fallback: bool = True, dry_run: bool = False,
+                      ferramenta: str = "auto", fallback: bool = False, dry_run: bool = True,
                       imagem_inicial: str | None = None,
                       budget: dict | None = None, defer: bool = False) -> list:
-    """ONE door for every bot. Reads `pedido` (what the person asked, in their words) and picks:
-    - UGC for affiliates (person with the product, phone video, review, Shopee/TikTok) -> Muse
-    - motion for an ad (cinematic, logo animation, layers, launch) -> Google Flow (needs a start
-      image in references; make it first for free with flow_generate_image)
-    - any image (brand image, thumbnail, cover, art) -> Google Flow: unlimited and free on PRO.
-      Gemini only when the request names it, or as the fallback when Flow fails AND the Gemini
-      usage window still has room (checked before spending it)
-    ferramenta: auto | muse | flow | gemini (a tool named in pedido also wins).
-    prompt/spec: the command, in the format of the chosen tool (Muse: Portuguese UGC spec with
-    produto, pessoa, cena, acao...; Flow/Gemini: the English spec of refine_prompt). Call with
-    dry_run=True first: it returns the choice, the reason and the fields that tool needs.
-    fallback: if Muse refuses or its plan is out, the video goes to the Gemini allowance; if a
-      Flow image fails, it goes to Gemini only when its quota has room.
-    Muse videos get the sales script (gancho, problema, solucao, fecho; see muse_generate_video). Video spends quota: confirm with the user before a real call.
-    references: paths or {"arquivo", "papel": produto|cenario|pessoa|estilo, "nota"} (Muse names
-    each role in the request; Flow/Gemini get the plain paths). imagem_inicial: the video's
-    first frame (Muse: attached first + checked afterwards in `emenda`; Flow/Gemini: the start
-    image). spec.partes splits the script between chained clips (see muse_generate_video).
-    Afterwards send every path in `anexar` to the user with your client's file-sending tool.
-    Flow budget: {"id":"batch-01","limit":48} shared across calls. Pass on each request.
-    defer=True on Flow returns a pending item_id. Collect with flow_download_video."""
-    try:
-        choice = router.route(pedido, ferramenta)
-    except ValueError as e:
-        return _err(str(e))
-    tool, kind = choice["tool"], choice["kind"]
-    if defer and (tool != "flow" or kind != "video"):
-        return _err("defer só se aplica a vídeo pelo Flow.")
-    if dry_run and not (prompt or spec):
-        need = ({"fields": UGC_FIELDS, "required": list(UGC_REQUIRED)} if tool == "muse"
-                else {"fields": refiner.fields(kind), "required": list(refiner.required(kind))})
-        return [json.dumps({**choice, "needs": need}, ensure_ascii=False, indent=1)]
-    if tool == "muse":
-        final, files, err = _ugc(prompt, spec, kind, formato, references,
-                                 imagem_inicial if kind == "video" else None)
-        if err:
-            return err
-        r = await _run(Muse, "generate_video" if kind == "video" else "generate_image", final,
-                       references=files, dry_run=dry_run)
-        if fallback and kind == "video" and not dry_run and isinstance(r, dict) and "error" in r:
-            first = r["error"]
-            r = await _run(Gemini, "generate_video", final, aspect=formato, references=files or None)
-            if isinstance(r, dict):
-                r["fallback_from_muse"] = first
-                choice["why"] += "; o Muse falhou, foi para a cota do Gemini"
-        if kind == "video":
-            r = _check_seam(r, imagem_inicial)
-    elif tool == "flow":
-        references = _ref_files(references, imagem_inicial if kind == "video" else None)
-        if kind == "image":
-            final, err = _refine(prompt, spec, "image")
-            if err:
-                return err
-            r = await _run(Flow, "generate_image", final, aspect=formato, references=references)
-            if fallback and isinstance(r, dict) and "error" in r:
-                # Flow images are unlimited, so a failure is a login/site problem: try Gemini, but
-                # only if its usage window still has room
-                first = r["error"]
-                q = await _both_quotas()
-                if q.get("gemini_image_has_room"):
-                    r = await _run(Gemini, "generate_image", final, aspect=formato, references=references)
-                    if isinstance(r, dict):
-                        r["fallback_from_flow"] = first
-                        choice["why"] += "; o Flow falhou e o Gemini tinha cota: gerado no Gemini"
-                else:
-                    r["gemini_sem_cota"] = ("O Flow falhou e o Gemini está acima do limite de uso; não "
-                                            "gerei em nenhum dos dois.")
-        else:
-            if not references:
-                return _err("Motion no Flow parte de uma imagem: gere a primeira com flow_generate_image "
-                            "(grátis) e passe o arquivo em references.")
-            final, err = _refine(prompt, spec, "video", anchored=True)
-            if err:
-                return err
-            r = await _run(Flow, "frames_video", final, references[0],
-                           references[1] if len(references) > 1 else None, aspect=formato, dry_run=dry_run,
-                           budget=budget, defer=defer)
-    else:
-        references = _ref_files(references, imagem_inicial if kind == "video" else None)
-        final, err = _refine(prompt, spec, kind, anchored=kind == "video" and bool(references))
-        if err:
-            return err
-        if kind == "image":
-            r = await _run(Gemini, "generate_image", final, aspect=formato, references=references)
-        else:
-            r = await _run(Gemini, "generate_video", final, aspect=formato, references=references,
-                           dry_run=dry_run)
-    if isinstance(r, dict):
-        r["route"] = choice
-        if "error" not in r:
-            r["prompt_used"] = final
-    return _with_previews(r)
+    """Planejamento apenas. Escolha uma ferramenta específica em google_opcoes."""
+    return [json.dumps({"dry_run":True,"envios":0,"opcoes":google_opcoes(),
+            "aviso":"Use uma ferramenta específica por etapa. Sem lotes ou troca automática."},ensure_ascii=False)]
 
 
 @mcp.tool()
-async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None) -> dict:
-    """Voice-over with emotion (Gemini TTS, the user's free Gemini API key). Steer the delivery
+async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None, executar: bool = False) -> dict:
+    """Voice-over with emotion (Gemini TTS, API key, possible charges). Steer the delivery
     with audio tags inside the text, before the words they change: [excited] [whispers]
     [shouting] [scared] [angry] [sad] [sighs] [laughs] [surprised] [slow] [fast] [softly]
     (200+ exist). [sighs] tends to become a spoken "Ai": use [softly]. `style` = a SHORT
     direction, 3-5 words ("playful Brazilian radio announcer"): long styles get read aloud.
     Dialogue: speakers={"Ana": "Kore", "Beto": "Puck"} with text 'Ana: ...\nBeto: ...'.
-    Each take is transcribed and redone (up to 3x) if the model speaks extra words; the result
+    One take only, with an optional local transcript; the result
     has `words` = [[start_s, word], ...] to time scenes and captions. Returns a WAV: pass it
     to video_compose as {"voice": {"file", "start"}} (music ducks under it).
     Voices: Kore, Puck, Charon, Aoede, Fenrir, Leda, Orus, Zephyr and 22 more (error lists all).
     Only when the user asks for a voice; the default for text in videos is captions."""
+    if not executar:
+        return {"simulacao":True,"envios":0}
+    await consent.ask("API gemini_tts",dict(modelo=tts.MODELS[0],pedido=locals().copy(),alerta="API com chave. Preço não verificado, pode haver cobrança. Uma requisição de inferência."))
     try:
         return await asyncio.to_thread(tts.speak, text, voice, style, speakers)
     except tts.TTSError as e:
@@ -1116,8 +966,8 @@ async def video_seam(a: str, b: str) -> list:
 
 
 @mcp.tool()
-async def video_watch(file: str, question: str = "", fps: float = 4) -> dict:
-    """Have Gemini WATCH a whole video and HEAR its audio (the user's free Gemini API key; the
+async def video_watch(file: str, question: str = "", fps: float = 4, executar: bool = False) -> dict:
+    """Have Gemini WATCH a whole video and HEAR its audio (API key, possible charges; the
     file is uploaded to the Gemini Files API, analysed and deleted). Sees motion between frames
     (something falling twice, ghost images in a transition, a jump cut) and hears the voice and
     music (odd pauses, extra words, voice out of sync, music too loud). Returns timeline,
@@ -1126,6 +976,9 @@ async def video_watch(file: str, question: str = "", fps: float = 4) -> dict:
     Use it on every generated clip, every finished video_compose result and each TTS take,
     together with video_beats (exact frame timings and arrow positions): timestamps here are
     approximate (~0.5 s; more on audio alone). fps: frames per second it samples (default 4)."""
+    if not executar:
+        return {"simulacao":True,"envios":0}
+    await consent.ask("API video_watch",dict(modelo=watch.MODELS[0],pedido=locals().copy(),alerta="API com chave. Preço não verificado, pode haver cobrança. Uma requisição de inferência."))
     try:
         return await asyncio.to_thread(watch.watch, file, question, fps)
     except watch.WatchError as e:
@@ -1164,7 +1017,7 @@ async def review_result(review_id: str, wait_s: int = 60) -> list:
     """Get what the user marked in review_open: marks [{x, y, r, comment, t?}] plus an optional
     whole-image instruction, and a picture with the numbered circles. Waits up to wait_s for the
     user to send. For a Flow image pass marks/instruction/item_id to flow_edit_image. For a Flow
-    video (marks with t in seconds) use flow_apply_video_notes, first with dry_run=True."""
+    video: present separate steps for approval."""
     try:
         r = await asyncio.to_thread(review.get_review, review_id, wait_s)
     except KeyError as e:
@@ -1176,6 +1029,30 @@ async def review_result(review_id: str, wait_s: int = 60) -> list:
             out.append(Image(data=data, format="jpeg"))
     return out
 
+
+@mcp.tool()
+def google_opcoes() -> dict:
+    """Mostra serviços e limites locais sem abrir o navegador. Peça a escolha do usuário."""
+    return {"limites":consent.status(),"leituras":["google_quota","google_barras","google_recursos"],"envios_automaticos":False,"opcoes":{
+        "local":"Corte, composição, quadros, som e legendas locais sem cota de geração Google.",
+        "Vids":"Edição no Drive. IA separada, cota a confirmar.",
+        "AI Studio":"Playground sem chave. Limites por modelo. Estimativa da API não é saldo.",
+        "Flow":"Imagem se custo zero confirmado. Vídeo exige saldo, preço e teto de lote.",
+        "Gemini":"Imagem ou vídeo. Consulte as duas janelas em google_quota.",
+        "Muse":"Serviço não Google. Consulte muse_quota.",
+        "API Gemini":"TTS e video_watch com chave, cobrança possível. Sem troca ou reenvio."}}
+
+
+from vids_driver import register as register_vids
+register_vids(mcp, Image)
+from studio import register as register_studio
+register_studio(mcp)
+import quota_readers
+import google_catalog
+from planner import google_planejar
+mcp.tool()(google_planejar)
+quota_readers.register(mcp)
+google_catalog.register(mcp)
 
 if __name__ == "__main__":
     mcp.run()

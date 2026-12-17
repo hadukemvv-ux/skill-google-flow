@@ -1,5 +1,17 @@
 # Roadmap
 
+## Central de produção · 2.0.0 · 17/12/2026
+
+- Planejamento sem rede para 13 tarefas. A escolha de uma rota não inicia produção. As quatro ferramentas compostas antigas foram mantidas apenas para planejamento.
+- Aprovação local por tentativa, teto por categoria, limite de lote e ciclo do Flow, leitura separada de API e Antigravity e conferência de texto antes de enviar vídeo.
+- Vids com leitura, plano de edição, execução e exportação. Testes em projeto separado incluíram texto, trajetória de forma, seleção de voz e avatar e exportação MP4. Ainda faltam testes reais de IA, importação, legendas, transições, cortes e GIF.
+- AI Studio com catálogo, leitura de controles e preparação sem Run em texto, imagem, vídeo e música. Não foram executadas gerações para validar coleta ou custo. Live, voz, transcrição e Decisions ficam em inspeção. Saldo diário do Playground indisponível na interface consultada.
+- Labs e CLI têm inventário consultivo. Próximos estudos por prioridade: campanhas com Pomelli, identidade visual com Stitch e trilha com Flow Music. Verificar acesso, termos e cotas em cada serviço antes de automatizar operações.
+- Validação local pelo protocolo stdio, testes offline, simulação no Edge sem rede e inspeção do conteúdo do pacote. A distribuição no GitHub é independente do registro npm.
+
+As seções anteriores à série 2.0 são histórico. Para execução atual, prevalecem [CENTRAL.md](skills/google-flow/references/CENTRAL.md) e [LIMITES.md](skills/google-flow/references/LIMITES.md).
+
+
 Uso diário pelo autor: quando algo quebrar, investigamos e corrigimos. Toda mudança vai para o
 GitHub junto com a atualização deste arquivo. O histórico detalhado está no `git log`; as lições
 de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em [FINDINGS.md](FINDINGS.md).

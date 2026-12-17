@@ -95,39 +95,22 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
         speech = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": _voice(voice)}}}
     body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
                        "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": speech}}).encode()
-    for attempt in range(3):
-        out = _speak_once(body, model, text, name, speakers, voice)
-        words: list = []
-        extra = _extra_words(Path(out["files"][0]), text, words)
-        if words:
-            out["words"] = words
-        out["check"] = "sem verificação (instale faster-whisper)" if extra is None else (
-            "ok" if len(extra) < 2 else f"leu palavras a mais: {' '.join(extra[:6])}")
-        if extra is None or len(extra) < 2:
-            out["attempts"] = attempt + 1
-            return out
-        Path(out["files"][0]).unlink(missing_ok=True)
-    out["attempts"] = 3
-    out["files"] = []
-    raise TTSError("Em 3 tentativas o modelo falou palavras que não estão no texto ("
-                   + out["check"] + "). Simplifique o estilo ou tire etiquetas.")
+    out = _speak_once(body, model, text, name, speakers, voice)
+    words=[]
+    extra=_extra_words(Path(out["files"][0]),text,words)
+    out.update(attempts=1,words=words,check="sem verificação" if extra is None else
+               ("ok" if len(extra)<2 else "revisar palavras extras, sem repetir"))
+    return out
 
 
 def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, voice) -> dict:
     key, last = _key(), ""
-    for m in ([model] if model else MODELS):
+    for m in ([model] if model else MODELS[:1]):
         req = urllib.request.Request(API.format(model=m), data=body, method="POST",
                                      headers={"Content-Type": "application/json", "x-goog-api-key": key})
         try:
-            for wait in (0, 6, 15):  # 503 = model busy right now: wait and try again
-                time.sleep(wait)
-                try:
-                    with urllib.request.urlopen(req, timeout=180) as r:
-                        data = json.loads(r.read())
-                    break
-                except urllib.error.HTTPError as e:
-                    if e.code != 503 or wait == 15:
-                        raise
+            with urllib.request.urlopen(req, timeout=180) as r:
+                data=json.loads(r.read())
             break
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="ignore")

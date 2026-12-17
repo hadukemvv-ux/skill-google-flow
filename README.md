@@ -1,11 +1,28 @@
-# skill-google-flow
+# Google Flow MCP · central de produção
 
-Dirija o **Google Flow**, o **Gemini** e o **Muse** (agente da Meta) a partir do Codex, do Claude Code ou de
-qualquer agente que fale MCP, com as suas próprias contas. Uma porta só, `criar_midia`, escolhe a
-ferramenta pelo pedido: UGC de afiliado no Muse, motion de propaganda e imagens no Flow (ilimitadas
-no PRO), com o Gemini de reserva. Obriga o agente a escrever comandos refinados antes de gastar.
+Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo, controlar cotas e editar vídeos. A série 2.0 muda o padrão de execução. Primeiro compare as opções. O usuário escolhe o serviço e confirma uma tentativa por vez.
 
-> ⭐ Se isso te for útil, deixa uma estrela.
+**[Guia da central](skills/google-flow/references/CENTRAL.md)** · [Cotas e aprovação](skills/google-flow/references/LIMITES.md) · [Editor Vids](skills/google-flow/references/VIDS.md) · [Google Labs e terminal](skills/google-flow/references/LABS-CLI.md) · [Referência das ferramentas](docs/FERRAMENTAS.md)
+
+## Começar sem consumir cota
+
+Peça ao agente “Compare formas de transformar fotos aprovadas em um anúncio vertical. Só planeje, sem abrir serviços”. A ferramenta `google_planejar` compara rotas localmente. O catálogo identifica o que é uma integração e o que ainda exige uso externo.
+
+```json
+{"tarefa":"video","saldo_flow":100,"custo_unitario":12,"teto_lote":20,"quantidade":2}
+```
+
+Exemplo fictício de simulação. Dois vídeos custariam 24 créditos, acima do teto informado de 20. A consulta não executa nem reserva nada. Para uma comparação sem serviços externos, use `somente_local=true` sem os campos de créditos.
+
+| Pergunta | Ferramenta |
+|---|---|
+| Que caminhos existem para esta tarefa? | `google_planejar` |
+| Quais ferramentas estão no PATH ou no catálogo? | `google_recursos` |
+| O que foi reservado neste computador? | `google_opcoes` |
+| Qual é o saldo do Flow e o uso do Gemini? | `google_quota` |
+| Como estão os grupos do Antigravity e os picos da API? | `google_barras` ou `google_quota` com `incluir_barras=true` |
+
+Não existe uma carteira única. O contador de contexto e os picos da API não informam o saldo diário do Playground. Os tetos locais abrangem apenas processos atualizados deste MCP e não limitam faturamento externo.
 
 Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT](LICENSE)
 
@@ -13,13 +30,17 @@ Autor: **Hadukem** ([@hadukemv](https://twitter.com/hadukemv)) · Licença: [MIT
 > Meta mudarem algo, gasta a cota do seu plano e pode ir contra os termos desses serviços. Use
 > só na sua conta, por sua conta e risco. Não é afiliado ao Google, à Meta nem à Anthropic.
 
-## Instalar ou atualizar para a versão 1.2.0 pelo GitHub
+## Instalar pelo GitHub no Windows
 
-No Windows com Git e os requisitos abaixo, use o mesmo comando para instalar e atualizar.
+Esta versão está na branch principal. Para reproduzir uma revisão específica, substitua main pelo hash do commit conferido. O pacote no registro npm pode estar em outra versão.
 
 ```powershell
-npx -y github:hadukemvv-ux/skill-google-flow#v1.2.0 install
+npx -y github:hadukemvv-ux/skill-google-flow#main detect
+npx -y github:hadukemvv-ux/skill-google-flow#main install --agent codex
+npx -y github:hadukemvv-ux/skill-google-flow#main doctor
 ```
+
+Use Python com Tk para a janela de aprovação. Sem interface gráfica ou sem aprovação, o MCP não libera a geração. Reinicie o cliente depois da atualização e confira a presença de `google_planejar`. Não use um processo antigo para contornar a proteção.
 
 Se configurou apenas um cliente, repita a opção usada antes, por exemplo `--agent codex`. Para conferir a atualização, substitua `install` por `doctor`. Se houver conflito com arquivos editados manualmente, confira o aviso e preserve suas alterações. Reinicie o agente e abra uma conversa nova.
 
@@ -32,13 +53,13 @@ Peça ao agente para chamar `pasta_projeto` com o nome do projeto e mostrar `cam
 
 O acervo anterior permanece no lugar. Sem cliente definido, a pasta é `_sem-projeto`. A variável opcional `GOOGLE_FLOW_MCP_OUT` mantém a estrutura de pasta única. Novos vídeos pendentes do Flow guardam o projeto de origem mesmo quando outro chat faz a coleta.
 
-## Instalar a versão publicada no npm
+## Configuração de todos os clientes detectados
 
 ```powershell
-npx @hadukem/google-flow-mcp install
+npx -y github:hadukemvv-ux/skill-google-flow#main install
 ```
 
-A partir da versão 1.1.0, o comando configura **todos os agentes detectados** no perfil do Windows. Se preferir escolher um só, acrescente `--agent cursor`, por exemplo. Para conferir os destinos antes de instalar, rode `npx @hadukem/google-flow-mcp detect`.
+A partir da versão 1.1.0, o comando configura **todos os agentes detectados** no perfil do Windows. Se preferir escolher um só, acrescente `--agent cursor`, por exemplo. Para conferir os destinos antes de instalar, rode `npx -y github:hadukemvv-ux/skill-google-flow#main detect`.
 
 1. Tenha Node.js 20+ com npm, Python 3.11+ com pip e venv, Microsoft Edge e acesso à internet. Use o PowerShell ou Prompt de Comando como usuário comum.
 2. Aceite a instalação pelo npx. O instalador cria um ambiente Python isolado, registra o servidor MCP local e copia a skill nos destinos indicados abaixo. Ele testa o protocolo sem gerar mídia.
@@ -67,26 +88,25 @@ Com a extensão do Copilot detectada, o modo automático escolhe o registro comp
 
 ### Outros clientes MCP
 
-Se nenhum agente for reconhecido, o comando instala o servidor e exibe um JSON para copiar. Para usar esse modo mesmo quando há outros agentes instalados, rode `npx @hadukem/google-flow-mcp install --agent generic`. A skill fica em `~/.google-flow-mcp/skills/google-flow`.
+Se nenhum agente for reconhecido, o comando instala o servidor e exibe um JSON para copiar. Para usar esse modo mesmo quando há outros agentes instalados, rode `npx -y github:hadukemvv-ux/skill-google-flow#main install --agent generic`. A skill fica em `~/.google-flow-mcp/skills/google-flow`.
 
-No cliente, adicione um servidor **local (stdio)** chamado `google-flow`. Importe o JSON ou copie o valor de `command` e cada item de `args` nos campos correspondentes. O comando `npx @hadukem/google-flow-mcp config` imprime novamente o JSON com os caminhos deste computador. Também é possível iniciar o servidor instalado com `npx -y @hadukem/google-flow-mcp serve`. Clientes que exigem uma URL remota precisam de outro tipo de conexão.
+No cliente, adicione um servidor **local (stdio)** chamado `google-flow`. Importe o JSON ou copie o valor de `command` e cada item de `args` nos campos correspondentes. O comando `npx -y github:hadukemvv-ux/skill-google-flow#main config` imprime novamente o JSON com os caminhos deste computador. Também é possível iniciar o servidor instalado com `npx -y github:hadukemvv-ux/skill-google-flow#main serve`. Clientes que exigem uma URL remota precisam de outro tipo de conexão.
 
 Para gravar em um arquivo específico, substitua o caminho pelo arquivo do cliente. Use `--format servers` se a chave esperada for `servers`. O padrão é `mcpServers`. Também há formatos `opencode` e `copilot`.
 
 ```powershell
-npx @hadukem/google-flow-mcp install --config "C:\MeuAgente\mcp.json" --format servers
+npx -y github:hadukemvv-ux/skill-google-flow#main install --config "C:\MeuAgente\mcp.json" --format servers
 ```
 
 ### Verificação e atualização
 
 | Comando | Quando usar |
 |---|---|
-| `npx @hadukem/google-flow-mcp install --dry-run` | Simular a instalação sem gravar arquivos dos agentes |
-| `npx @hadukem/google-flow-mcp install --agent codex --agent cursor` | Escolher mais de um destino |
-| `npx @hadukem/google-flow-mcp install --agent both` | Selecionar Codex e Claude Code |
-| `npx @hadukem/google-flow-mcp doctor` | Conferir arquivos, registros detectados e resposta do servidor sem abrir o Edge |
-| `npx @hadukem/google-flow-mcp install --fonts` | Incluir fontes do Google Fonts para as legendas |
-| `npx @hadukem/google-flow-mcp@latest install` | Atualizar pelo [npm](https://www.npmjs.com/package/@hadukem/google-flow-mcp) |
+| `npx -y github:hadukemvv-ux/skill-google-flow#main install --dry-run` | Simular a instalação sem gravar arquivos dos agentes |
+| `npx -y github:hadukemvv-ux/skill-google-flow#main install --agent codex --agent cursor` | Escolher mais de um destino |
+| `npx -y github:hadukemvv-ux/skill-google-flow#main install --agent both` | Selecionar Codex e Claude Code |
+| `npx -y github:hadukemvv-ux/skill-google-flow#main doctor` | Conferir arquivos, registros detectados e resposta do servidor sem abrir o Edge |
+| `npx -y github:hadukemvv-ux/skill-google-flow#main install --fonts` | Incluir fontes do Google Fonts para as legendas |
 | `npx github:hadukemvv-ux/skill-google-flow install` | Instalar diretamente da branch principal do GitHub |
 
 Para conferir uma seleção específica, repita as opções de destino com `doctor`. O diagnóstico verifica o protocolo e os arquivos locais. Confirme a conexão na interface do agente, especialmente no modo manual.
@@ -99,29 +119,12 @@ Para edição local de vídeo, instale FFmpeg com FFprobe no PATH. A montagem re
 
 | Recurso | Custo |
 |---|---|
-| Gerar e editar imagens (com suas fotos de referência, em paralelo) | grátis no plano PRO |
-| Vídeo a partir de imagem: Animar, Frames (início e fim fixos), Ingredientes | Omni 720p: 24 créditos (Veo Lite: 10) |
-| Vídeo pelo Gemini, usando a cota dele primeiro | janela de uso do Gemini |
-| Prolongar um vídeo (3–10 s) · corrigir um trecho · editar o vídeo inteiro por texto | 3 créditos/s · 3 créditos/s · 24 em 8 s (cresce com a duração) |
-| Voz com emoção (sussurro, empolgação, riso...) pelo Gemini TTS | API do Gemini, plano grátis |
-| Montagem final: cenas, câmera em foto, legendas com efeitos e setas, voz, música, logo | ffmpeg local, grátis |
-| Revisão: você circula e comenta na imagem ou no vídeo, dentro do Claude | grátis |
-| Vídeo UGC realista (pessoa com o produto, 8–10 s, com som) pelo Muse | ~2% do plano grátis semanal do Muse |
-| `criar_midia`: um pedido, a skill escolhe Muse ou Flow (Gemini de reserva) | o da ferramenta escolhida |
-
-## Casos de uso
-
-| Quero | Como sai | Custo típico |
-|---|---|---|
-| Foto de cardápio ou delivery melhor, a partir da foto real | `flow_generate_image` com a foto em `references` | grátis |
-| Thumbnails, capas, banners, variações de uma arte | `flow_generate_images` (várias em paralelo) | grátis |
-| Trocar um detalhe numa imagem (cor, objeto, luz) | `flow_edit_image` por instrução ou marcando o ponto | grátis |
-| Comercial curto de restaurante (12–20 s, vertical) | imagens grátis → `flow_frames_video` → `video_compose` com legendas, setas, música e logo | 24–40 créditos |
-| Vídeo mais longo com continuidade | `flow_extend_video` (+3 a 10 s) ou câmera lenta na montagem | 3 créditos/s ou grátis |
-| Ajustar um vídeo pronto (noite, luz, fundo) ou só um trecho | `flow_edit_video` · `flow_fix_segment` | 24 em 8 s · 9 em 3 s |
-| Vídeo UGC de afiliado (Shopee, TikTok) | `muse_generate_video` com roteiro de venda em 10 s | ~2% do plano grátis semanal |
-| Narração com emoção | `gemini_tts` → `voice` no `video_compose` | grátis (API) |
-| O cliente marcar o que mudar | `review_open` → `review_result` → editar | grátis |
+| Google AI Studio | Inspeção do catálogo e Playground sem chave, limite diário variável |
+| Google Vids | Edição, exportação e recursos de IA com autorização específica |
+| Flow | Imagem x1 com custo zero confirmado, vídeo com simulação e teto por lote e ciclo |
+| Gemini | Consulte as duas janelas. API de voz e análise separada com possível cobrança |
+| Muse | Cota própria, sem troca automática |
+| FFmpeg | Montagem, revisão e quadros locais |
 
 ## Documentação
 
@@ -137,7 +140,7 @@ Para edição local de vídeo, instale FFmpeg com FFprobe no PATH. A montagem re
 ## Login e privacidade
 
 Você faz login **uma vez**, num Edge normal: `flow_login` para o Google e `muse_login` para a
-conta Meta (mesmo perfil). Depois tudo roda invisível. Os cookies ficam só na sua máquina; o MCP não digita senha nem contorna verificação.
+conta Meta (mesmo perfil). O navegador roda em segundo plano. A confirmação de cada envio aparece em uma janela local. Os cookies ficam só na sua máquina; o MCP não digita senha nem contorna verificação.
 
 ## Créditos
 

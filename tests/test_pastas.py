@@ -2,23 +2,27 @@
 import os, sys, tempfile, unittest
 from pathlib import Path
 
-os.environ["GOOGLE_FLOW_MCP_OUT"] = tempfile.mkdtemp()
+from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mcp_server"))
 import pastas  # noqa: E402
 
 
 class T(unittest.TestCase):
+    def setUp(self):
+        root=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.multiple(pastas,BASE=root,SPLIT=False,_current={"name":None}))
+
     def test_slug(self):
-        self.assertEqual(pastas.slug("Pizzas Lá de Casa"), "pizzas-la-de-casa")
-        self.assertEqual(pastas.slug("Levi's Açaí & Gelato"), "levi-s-acai-gelato")
+        self.assertEqual(pastas.slug("Pizzas Brisa do Mar"), "pizzas-brisa-do-mar")
+        self.assertEqual(pastas.slug("Sol's Açaí & Gelato"), "sol-s-acai-gelato")
 
     def test_routes_by_kind_and_project(self):
         pastas._current["name"] = None
         self.assertEqual(pastas.out_dir("video").parent.name, "_sem-projeto")
-        pastas.set_project("Trindade Food")
-        self.assertEqual(pastas.out_dir("imagem"), pastas.BASE / "trindade-food" / "imagens")
+        pastas.set_project("Exemplo Food")
+        self.assertEqual(pastas.out_dir("imagem"), pastas.BASE / "exemplo-food" / "imagens")
         self.assertEqual(pastas.out_dir("montagem").name, "montagens")
-        self.assertIn("trindade-food", pastas.projects())
+        self.assertIn("exemplo-food", pastas.projects())
 
     def test_split(self):
         from unittest.mock import patch

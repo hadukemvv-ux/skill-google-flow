@@ -419,6 +419,8 @@ class Flow:
             if await opt.count():
                 await opt.first.click()
                 await page.wait_for_timeout(250)
+        if await groups.get_by_role("radio",name=f"x{count}",exact=True).first.get_attribute("aria-checked")!="true":
+            raise FlowError("Quantidade de imagens não confirmada.")
         await self._pick_image_aspect(aspect)
         checked = await image_tab.get_attribute("aria-checked")
         cost = await self._cost_shown()
@@ -562,7 +564,7 @@ class Flow:
             ref_ids = [i for i in await self._add_references(references) if i]
             await box.click()
             await page.keyboard.press("End")
-        await page.keyboard.type(prompt)
+        await page.keyboard.insert_text(self._prompt_line(prompt))
         got = await self._submit_images(lambda: page.locator("button[type=submit]").last.click(),
                                         count, timeout_s, exclude=tuple(ref_ids))
         urls = [u for us, _ in got for u in us]
@@ -618,7 +620,7 @@ class Flow:
         for p in prompts:
             await box.click()
             await box.fill("")
-            await page.keyboard.type(p)
+            await page.keyboard.insert_text(self._prompt_line(p))
             async with page.expect_request(lambda q: "rpcids=ogiZ0b" in q.url or "rpcids=Z9cAtf" in q.url,
                                            timeout=30000):
                 await page.locator("button[type=submit]").last.click()
@@ -706,13 +708,13 @@ class Flow:
                 raise FlowError(f"Marcação {i}: o Flow não reconheceu nada nesse ponto "
                                 f"(imagem em {[round(v) for v in r.values()]}).")
             await obj_box.last.click()
-            await page.keyboard.type(str(m["comment"]))
+            await page.keyboard.insert_text(self._prompt_line(str(m["comment"])))
             await page.keyboard.press("Enter")
             await page.wait_for_timeout(1200)
         if instruction:
             main = page.get_by_role("textbox", name=RX_EDIT_PROMPT).or_(page.get_by_placeholder(RX_EDIT_PROMPT)).first
             await main.click()
-            await page.keyboard.type(instruction)
+            await page.keyboard.insert_text(self._prompt_line(instruction))
         if references:
             await self._add_references(references)
         apply_btn = page.get_by_role("button", name=RX_APPLY)
@@ -814,6 +816,7 @@ class Flow:
         aspect: "16:9" or "9:16"; None keeps whatever Flow has selected."""
         if aspect and aspect not in VIDEO_ASPECTS:
             raise FlowError(f"Vídeo só aceita {', '.join(VIDEO_ASPECTS)}.")
+        prompt = self._video_preflight(prompt)
         page = self.page
         await self.open_item(item_id)
         await page.get_by_text(RX_ANIMATE).first.click()
@@ -830,6 +833,55 @@ class Flow:
 
         return await self._submit_video(box, prompt, cost, timeout_s)
 
+    @staticmethod
+    def _prompt_line(text: str) -> str:
+        # Newlines used to act like Enter, even on the path to a price preview.
+        if not isinstance(text, str) or re.search(r"[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]", text):
+            raise FlowError("Comando com caractere de controle. Nada enviado.")
+        line = " ".join(text.split())
+        if not line:
+            raise FlowError("Comando vazio. Nada enviado.")
+        return line
+
+    def _video_preflight(self, text: str) -> str:
+        line = self._prompt_line(text)
+        if self.budget is not None and not budget_info(self.budget)["remaining"]:
+            raise FlowError("Teto de créditos esgotado. Nada enviado.")
+        return line
+
+    async def _prepare_paid_prompt(self, box, text: str, cost: int) -> None:
+        line = self._video_preflight(text)
+        if type(cost) is not int or cost <= 0:
+            raise FlowError("Custo de vídeo inválido. Nada enviado.")
+        if self.budget is not None:
+            budget_info(self.budget, cost)
+        # Locator.fill targets only the intended field. Never type control keys.
+        # A failed read-back must not trigger another attempt or a paid click.
+        await box.fill(line)
+        try:
+            await self.page.wait_for_timeout(250)
+            actual = await box.evaluate(
+                "el => typeof el.value === 'string' ? el.value : el.innerText")
+            if not isinstance(actual, str) or actual.strip().replace("\u00a0", " ") != line:
+                raise FlowError("O editor mudou ou truncou o comando. Nada enviado.")
+            if not self.budget or getattr(self, "approved_once", False):
+                raise FlowError("Exige orçamento e uma confirmação por envio.")
+            import consent
+            if self.credits is None or self.credits < cost or not self.resets_at or self.resets_at <= time.time():
+                raise FlowError("Saldo ou renovação insuficiente ou desconhecido.")
+            renewal=time.strftime("%Y-%m-%d %H:%M",time.localtime(self.resets_at))
+            self.approved_once=True
+            await consent.ask("Flow vídeo",dict(operacao=getattr(self,"request_info",{}),
+                              comando=line,creditos=cost,saldo=self.credits,restara=self.credits-cost,orcamento=self.budget),cost,renewal)
+            if (await box.evaluate("el=>el.value ?? el.innerText")).strip().replace("\u00a0"," ") != line:
+                raise FlowError("O comando mudou durante a confirmação")
+            if self.resets_at<=time.time() or self.credits<cost:
+                raise FlowError("Saldo ou ciclo mudou. Reserva mantida.")
+            self._reserve(cost)
+        except Exception:
+            await box.fill("")
+            raise
+
     def _reserve(self, cost):
         if self.budget is not None:
             budget_info(self.budget, cost, reserve=True)
@@ -841,8 +893,7 @@ class Flow:
                 "credits_cost": cost, "budget_id": (self.budget or {}).get("id"),
                 "projeto": pastas.project(), "pasta": self.destination if self.defer else None}
 
-    async def _submit_video(self, box, prompt: str, cost: int, timeout_s: int,
-                            type_prompt: bool = True) -> dict:
+    async def _submit_video(self, box, prompt: str, cost: int, timeout_s: int) -> dict:
         page = self.page
         seen: list[str] = []
 
@@ -853,11 +904,8 @@ class Flow:
                 except Exception:
                     pass
 
+        await self._prepare_paid_prompt(box, prompt, cost)
         page.on("response", collect)
-        if type_prompt:
-            await box.click()
-            await page.keyboard.type(prompt)
-        self._reserve(cost)
         async with page.expect_response(lambda r: "rpcids=eb1hJf" in r.url, timeout=60000) as info:
             await page.locator("button[type=submit]").last.click()
         body = await (await info.value).text()
@@ -1007,24 +1055,21 @@ class Flow:
             raise FlowError(f"Modelo de vídeo inválido: {model}. Opções: {', '.join(VIDEO_MODELS)}.")
         if not references and not voice:
             raise FlowError("Ingredientes precisa de pelo menos uma imagem de referência ou uma voz.")
+        prompt = self._video_preflight(prompt)
         page = self.page
         await self.open_project()
         await self._video_settings("ingredientes", aspect, model, resolution)
-        if references:
+        if references and not dry_run:
             await self._add_references(references)
-        if voice:
+        if voice and not dry_run:
             await self._add_voice(voice)
         box = page.get_by_role("textbox", name=RX_PROMPT)
-        await box.click()
-        await box.fill("")
-        await page.keyboard.type(prompt)
         cost = await self._check_cost_x1(max_credits)
         if dry_run:
-            await box.fill("")
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution, "videos": 1,
                     "references": [Path(f).name for f in references or []], "voice": voice}
         try:
-            r = await self._submit_video(box, prompt, cost, timeout_s, type_prompt=False)
+            r = await self._submit_video(box, prompt, cost, timeout_s)
         except Exception as e:
             if self.defer and isinstance(e, FlowError):
                 raise
@@ -1047,27 +1092,24 @@ class Flow:
             raise FlowError(f"Vídeo só aceita {', '.join(VIDEO_ASPECTS)}.")
         if model not in VIDEO_MODELS:
             raise FlowError(f"Modelo de vídeo inválido: {model}. Opções: {', '.join(VIDEO_MODELS)}.")
+        prompt = self._video_preflight(prompt)
         page = self.page
         await self.open_project()
 
         await self._video_settings("frames", aspect, model, resolution)
 
         slots = [("inicial|start", start_file)] + ([("final|end", end_file)] if end_file else [])
-        for rx, f in slots:
+        for rx, f in ([] if dry_run else slots):
             btn = page.get_by_role("button", name=re.compile(rf"^\s*({rx})\s*$", re.I)).first
             await self._add_references([f], opener=btn)
 
         box = page.get_by_role("textbox", name=RX_PROMPT)
-        await box.click()
-        await box.fill("")
-        await page.keyboard.type(prompt)
         cost = await self._check_cost_x1(max_credits)
         if dry_run:
-            await box.fill("")
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution,
                     "videos": 1, "frames": [Path(f).name for _, f in slots]}
         try:
-            return await self._submit_video(box, prompt, cost, timeout_s, type_prompt=False)
+            return await self._submit_video(box, prompt, cost, timeout_s)
         except Exception as e:
             if self.defer and isinstance(e, FlowError):
                 raise
@@ -1128,6 +1170,7 @@ class Flow:
         if not 3 <= int(seconds) <= 10:
             raise FlowError("Prolongar aceita de 3 a 10 segundos.")
         seconds = int(seconds)
+        prompt = self._video_preflight(prompt)
         page = self.page
         await self._open_video_item(item_id)
         await page.get_by_role("button", name=RX_ADD_CLIP).first.click()
@@ -1174,9 +1217,7 @@ class Flow:
         steps = page.locator("flow-editor-history-step-video")
         before = await steps.count()
         old_src, _ = await self._video_now()
-        await box.click()
-        await page.keyboard.type(prompt)
-        self._reserve(cost)
+        await self._prepare_paid_prompt(box, prompt, cost)
         await page.locator("button[type=submit]").last.click()
         await page.wait_for_timeout(5000)
         deadline = time.monotonic() + timeout_s
@@ -1205,16 +1246,14 @@ class Flow:
                          dry_run: bool = False, timeout_s: int = 420) -> dict:
         """Edit a whole video by text (the video item's "Descreva como editar este vídeo", Omni):
         change lighting, time of day, background, add or remove an element. 24 credits."""
+        instruction = self._video_preflight(instruction)
         page = self.page
         await self._open_video_item(item_id)
         box = page.get_by_role("textbox", name=RX_EDIT_VIDEO)
         await box.wait_for(timeout=15000)
-        await box.click()
-        await page.keyboard.type(instruction)
         await page.locator("button[type=submit]").last.hover()
         await page.wait_for_timeout(1500)
         cost = await self._cost_shown()
-        await box.fill("")
         if cost < 0:
             raise FlowError("Não consegui ler o custo; abortei para não gastar créditos às cegas.")
         if cost > max_credits:
@@ -1331,6 +1370,7 @@ class Flow:
             raise FlowError("O trecho precisa ter pelo menos 1 s.")
         if end - start > 15:
             raise FlowError("O Flow só edita trechos de até 15 s.")
+        instruction = self._video_preflight(instruction)
         page = self.page
         await self._open_video_item(item_id)
         # Splitting a video that has a Prolongar attached makes Flow redo the extension on its
@@ -1351,25 +1391,18 @@ class Flow:
         await page.wait_for_timeout(1500)
         box = page.get_by_role("textbox", name=RX_EDIT_VIDEO)
         await box.wait_for(timeout=15000)
-        await box.click()
-        await page.keyboard.press("Control+A")
-        await page.keyboard.press("Delete")
-        await page.keyboard.type(instruction)
         await page.locator("button[type=submit]").last.hover()
         await page.wait_for_timeout(1500)
         cost = await self._cost_shown()
         if cost < 0:
-            await box.fill("")
             raise FlowError("Não consegui ler o custo; abortei para não gastar créditos às cegas.")
         if cost > max_credits:
-            await box.fill("")
             raise FlowError(f"Consertar esse trecho custaria {cost} créditos, acima do teto de {max_credits}.")
         out = {"credits_cost": cost, "segment": [round(start, 2), round(end, 2)],
                "scene_id": scene.group(1) if scene else None, "item_id": item_id}
         if dry_run:
-            await box.fill("")
             return {"dry_run": True, **out}
-        self._reserve(cost)
+        await self._prepare_paid_prompt(box, instruction, cost)
         await page.locator("button[type=submit]").last.click()
         await page.wait_for_timeout(8000)
         deadline = time.monotonic() + timeout_s

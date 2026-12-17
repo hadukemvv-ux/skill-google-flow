@@ -82,14 +82,23 @@ class Gemini(Flow):
                              references: list[str] | None = None) -> dict:
         """Ask Gemini (Nano Banana) for one image and save the original-size file."""
         page = self.page
+        q=(await self.quota()).get("gemini",{})
+        if any((q.get(k) or {}).get("used_pct") is None or q[k]["used_pct"]>=GEMINI_LIMIT_PCT for k in ("weekly","current_5h")):
+            raise FlowError("Cota indisponível ou sem margem para imagem.")
+        if q.get("paid_overage","").lower() not in ("desativado","desativada","off","disabled"):
+            raise FlowError("Não foi possível confirmar que o excedente pago está desativado.")
         await self._open_chat()
         if references:
             await self._upload(references)
         buttons = page.get_by_role("button", name=RX_DOWNLOAD)
         before = await buttons.count()
         await page.locator(BOX).first.click()
-        await page.keyboard.type(f"Generate an image ({aspect} aspect ratio): {prompt}")
-        await page.keyboard.press("Enter")
+        field=page.locator(BOX).first
+        line=self._prompt_line(f"Generate an image ({aspect} aspect ratio): {prompt}")
+        await field.fill(line)
+        if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
+            raise FlowError("Comando divergente. Nada enviado.")
+        await field.press("Enter")
         deadline = time.monotonic() + timeout_s
         while await buttons.count() <= before:
             if time.monotonic() > deadline:
@@ -154,6 +163,8 @@ class Gemini(Flow):
         if not videos_left(before.get("gemini", {})):
             raise FlowError(f"Sem margem para um vídeo no Gemini até {GEMINI_LIMIT_PCT}% "
                             "ou cota incompleta. Nada enviado.")
+        if before["gemini"].get("paid_overage","").lower() not in ("desativado","desativada","off","disabled"):
+            raise FlowError("Excedente pago ativo ou desconhecido.")
         await self._open_chat()
         await page.get_by_role("button", name=RX_TOOLS).first.click()
         await page.wait_for_timeout(1000)
@@ -182,8 +193,12 @@ class Gemini(Flow):
             return {"dry_run": True, "service": "gemini", "aspect": aspect, "videos": 1,
                     "references": [Path(f).name for f in references or []], "quota_before": before["gemini"]}
         await page.locator(BOX).first.click()
-        await page.keyboard.type(prompt)
-        await page.keyboard.press("Enter")
+        field=page.locator(BOX).first
+        line=self._prompt_line(prompt)
+        await field.fill(line)
+        if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
+            raise FlowError("Comando divergente. Nada enviado.")
+        await field.press("Enter")
         deadline = time.monotonic() + timeout_s
         src = None
         while time.monotonic() < deadline:

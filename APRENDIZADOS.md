@@ -1,5 +1,7 @@
 # Aprendizados
 
+> Histórico de produção. Na série 2.0, consulte a skill google-flow e references/LIMITES.md. Não reutilize custos, aprovações ou troca automática de serviço de exemplos antigos.
+
 O que os testes reais mostraram, com o porquê de cada regra da [skill](skills/google-flow/SKILL.md).
 Cada linha veio de um erro ou acerto medido. Quando um teste novo contradisser algo, troque a
 linha e cite a data.

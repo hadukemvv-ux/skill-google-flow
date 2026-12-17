@@ -1,5 +1,7 @@
 # Guia: amostras de vídeo para prospectar restaurantes
 
+> Histórico de produção. Na série 2.0, consulte a skill google-flow e references/LIMITES.md. Não reutilize custos, aprovações ou troca automática de serviço de exemplos antigos.
+
 Como montamos, em uma tarde, amostras de Reels (9:16) e fotos para o Google Meu Negócio (1:1)
 para três restaurantes que ainda não eram clientes, com esta skill e o MCP. Aqui está o método.
 As marcas, fotos e cardápios dos restaurantes ficam fora deste repositório: são material de

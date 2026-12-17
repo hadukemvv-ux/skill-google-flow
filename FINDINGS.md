@@ -1,5 +1,7 @@
 # Achados técnicos: Flow, Gemini e Muse
 
+> Histórico de produção. Na série 2.0, consulte a skill google-flow e references/LIMITES.md. Não reutilize custos, aprovações ou troca automática de serviço de exemplos antigos.
+
 Mapeado em 09/12/2026 e atualizado em 12/12/2026, quando o Flow mudou a geração para segundo
 plano. Para as lições de qualidade (o que sai bom ou ruim), veja [APRENDIZADOS.md](APRENDIZADOS.md).
 

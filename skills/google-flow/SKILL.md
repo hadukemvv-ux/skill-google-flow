@@ -1,14 +1,15 @@
 ---
 name: google-flow
 description: >
-  Gera e edita imagens e vídeos no Google Flow, no Gemini e no Muse (agente da Meta) com os
-  logins do próprio usuário. Escolhe sozinha: UGC de afiliado vai para o Muse, motion de
-  propaganda e toda imagem para o Flow (ilimitada no PRO), com o Gemini de reserva. Use quando pedirem imagem, foto de
-  produto, edição, vídeo curto, UGC, comercial, locução ou vídeo mais longo, inclusive a partir
-  de uma foto do usuário. Requer o MCP google-flow.
+  Opera Google Flow, Google AI Studio Playground, Gemini, Vids e Muse no Edge dedicado.
+  Apresenta opções de geração e edição, lê cotas e exige escolha humana por envio.
 ---
 
 # Google Flow
+
+## Entrada única
+
+Comece por [CENTRAL.md](references/CENTRAL.md). Use google_planejar com a tarefa adequada para comparar rotas sem rede, sem dados pessoais e sem reservas. Para um pedido somente local, use somente_local=true. Se a tarefa exigir uma integração ausente, informe a limitação. Mostre as escolhas e aguarde uma decisão antes de executar. Uma simulação de custos não autoriza envio nem liga outro serviço. Não automatize a janela de confirmação.
 
 Ferramenta **não oficial**: o MCP `google-flow` dirige o Flow, o Gemini e o Muse num Edge
 invisível com o login do próprio usuário. Gasta a cota do plano dele. Use só na conta dele.
@@ -20,11 +21,21 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 - Confira `caminhos` na resposta. Flow, Gemini e Muse usam `~/Pictures/Google Flow/<projeto>/` para imagens, quadros e conferências. Em `~/Videos/Google Flow/<projeto>/` ficam brutos, montagens e áudio. Sem projeto, a pasta é `_sem-projeto`.
 - Use `pasta` somente para uma cópia extra solicitada. Informe os caminhos reais ao entregar. Para tarefas em fila, preserve o identificador e o orçamento.
 
+## Google Labs, CLI e leitura de cotas
+
+Para mapear recursos, consulte [LABS-CLI.md](references/LABS-CLI.md) e google_recursos. Use google_quota(incluir_barras=true) ou google_barras para conferir as fontes sem gerar. Rotule o pico da API por projeto, o percentual restante por grupo no Antigravity e o uso do app Gemini separadamente. Não calcule saldo do Playground com dados da API. Nenhuma consulta autoriza executar agentes, aceitar termos ou gerar conteúdo.
+
+## Escolha obrigatória e cotas
+
+Leia [LIMITES.md](references/LIMITES.md) antes de usar um gerador. Consulte google_opcoes e mostre apenas opções aplicáveis, incluindo processamento local. Se o servidor não tiver google_opcoes, abra um processo atualizado antes de gerar. Nunca use outro serviço, modelo, nova tentativa ou outra chave sem escolha explícita. Uma referência não autoriza upload em todos os serviços. Nenhum agente pode preencher, clicar ou aprovar a janela de autorização.
+
+Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para medir o contexto de um comando autorizado. Não clique Run sem pedido específico. Diferencie uso no site sem chave, custo hipotético da API e limite diário por modelo. Live e Decisions têm apenas inspeção. Não assuma que um modelo pago está incluído no plano.
+
 ## Trabalhos simultâneos
 
 - Antes de produzir, consulte `google_quota`. A margem projetada do Gemini considera ambas as janelas.
   Fixe o serviço aprovado na execução para que uma mudança de cota não altere o custo.
-- Se houver teto, informe em todas as chamadas pagas do Flow, inclusive nas simulações,
+- O teto é obrigatório. Informe em todas as chamadas pagas do Flow, inclusive nas simulações,
   `budget={"id":"lote-01","limit":48}` com o identificador da campanha e o valor autorizado.
   Use o mesmo identificador nos chats da campanha. Sem esse campo não há teto acumulado.
 - Para enviar Frames, Animar ou Ingredientes sem prender o Edge durante a renderização, passe
@@ -53,19 +64,15 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
    ritmo ou "sem música", ambiente, efeito em cada momento); sem foto de referência, também
    cenário e luz; edição com o que muda e **o que manter**. Números batem adjetivos (50 mm,
    3200 K, 0–2 s). Antes de gerar, mostre o comando final ao usuário quando houver custo.
-4. **Imagem é grátis** (`flow_generate_image(s)`, `flow_edit_image`, `flow_zoom_out`). Resolva
+4. **Imagem exige escolha e confirmação** (`flow_generate_image`, `flow_edit_image`, `flow_zoom_out`). Resolva
    tudo o que der na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
    Use o salvamento automático. Para afastar a câmera use `flow_zoom_out` (pedir
    "zoom out" no `flow_generate_image` devolve a mesma foto). Foto local que não veio do Flow:
    `flow_edit_image` com `file` + `instruction` (sem marcações). A marcação vale para todos os
    objetos iguais (marcar uma azeitona troca todas): diga qual no comentário.
-5. **Vídeo gasta.** Padrão Omni 1.2 Flash 720p, 1 vídeo, 24 créditos; Veo Lite só se pedirem.
-   Passe o `item_id` exato, faça `dry_run` e confirme o custo com o usuário antes.
-   `google_quota` mostra as duas cotas e onde gerar (`image_plan`, `video_plan`); confira
-   antes de começar. Imagem vai sempre para o Flow (ilimitada); vídeo com `auto` gasta o
-   Gemini primeiro, menos Frames, prolongar e editar, que só existem no Flow.
+5. **Vídeo**. Confira google_quota. Mostre a estimativa, a quantidade, o saldo e o teto. Para Flow use a ferramenta específica, simule, confirme o preço e informe budget e max_credits. Nunca faça lote automático. A reserva permanece se o envio ficar incerto.
 6. **Produto real = `flow_frames_video`.** Quadro final = a foto do usuário (a versão
-   melhorada, se houver); quadro inicial = imagem grátis feita a partir dela (ex.: camadas
+   melhorada, se houver); quadro inicial = imagem aprovada feita a partir dela (ex.: camadas
    separadas). O modelo só inventa o movimento entre as duas.
    **Produto que se parte ou se separa** (fatia, camadas): os dois quadros mostram o objeto
    INTEIRO, com todas as bordas e margem em volta (foto cortada → `flow_zoom_out` antes). Sem
@@ -102,7 +109,7 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
      sobe de novo, segundo pão caindo. Corte o trecho ruim no `video_compose` e feche na foto
      final. Nunca emende duas gerações da mesma ação.
    - **Com som:** `video_watch` (o Gemini vê o vídeo em movimento e ouve o áudio, pela chave do
-     usuário; o arquivo é apagado depois) em cada vídeo gerado, em cada montagem final e em cada
+     usuário; o arquivo é apagado depois) somente se houver autorização de API específica para cada vídeo, montagem ou
      voz do `gemini_tts`. É **alerta, não veredito**: acerta áudio, sincronia, palavra a mais e
      defeito grande de movimento, mas já deixou passar uma borda inventada, mudou de opinião
      sobre setas iguais e ouviu respiração como palavra. Tempos dele são aproximados (~0,5 s);
@@ -136,26 +143,15 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
     dos quatro cantos.
 13. **Revisão do usuário:** `review_open` abre a imagem ou o vídeo no painel de navegador do
     Claude (abra a `url` devolvida); ele circula, comenta e envia; leia com `review_result`.
-    Aplique com `flow_edit_image` (grátis) ou `flow_edit_video` (24 créditos num vídeo de 8 s; cresce com a duração: 12 s = 42).
+    Aplique com `flow_edit_image` (confirme o custo) ou `flow_edit_video` (24 créditos num vídeo de 8 s; cresce com a duração: 12 s = 42).
 14. **Entregue os arquivos:** um MCP não consegue anexar vídeo na conversa (o cliente só mostra
     imagem vinda do MCP; vídeo vira caminho em disco). Todo resultado traz `anexar.arquivos`:
     logo depois de gerar, envie cada um com a ferramenta de envio do cliente (no Claude:
     `SendUserFile`, `display: "render"`). Sem isso o usuário não vê o vídeo.
 
-## Qual ferramenta (uma porta só: `criar_midia`)
+## Opções por serviço
 
-Passe o pedido da pessoa em `pedido`; a skill escolhe e explica por quê (`route.why`).
-
-| Pedido parece com | Vai para |
-|---|---|
-| UGC de afiliado: pessoa mostrando, usando ou falando do produto, "vídeo de celular", review, Shopee/TikTok | **Muse** (`muse_generate_video`) |
-| Motion de propaganda: cinematográfico, logo animada, camadas, lançamento | **Flow** (`flow_frames_video`; precisa de imagem inicial) |
-| Qualquer imagem: de marca, thumbnail, capa, arte, mascote, edição | **Flow** (`flow_generate_image`): ilimitada e grátis no PRO. Gemini só se pedirem ou se o Flow falhar e o Gemini tiver cota |
-| Narração · montagem com legenda e música | `gemini_tts` · `video_compose` |
-
-Se o pedido nomear a ferramenta ("pelo Flow"), ela vale. Se o Muse recusar ou a cota dele
-acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_midia` com
-`dry_run=True` sem comando: volta a escolha e os campos que aquela ferramenta pede.
+Escolha com o usuário. Montagem local com video_compose, edição no Vids, Playground sem chave, Flow, app Gemini ou Muse. gemini_tts e video_watch usam API com possível cobrança e exigem autorização própria. criar_midia, google_generate_video, flow_generate_images e flow_apply_video_notes são somente planos.
 
 ## Muse (UGC de afiliado)
 
@@ -189,7 +185,7 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
    Desligar: `roteiro: "livre"` no spec, ou "sem roteiro" no texto livre; texto livre que já
    fala em gancho/roteiro fica com o roteiro dele.
 5. **Cota:** `muse_quota`. 1 vídeo de 10 s gasta 2–3% do plano grátis semanal (~35–50 por
-   semana). Confirme com o usuário antes de gerar; `dry_run` abre a conversa e anexa sem enviar.
+   semana). Confirme com o usuário antes de gerar; `dry_run` retorna plano local.
 6. **Cada geração abre uma conversa paralela nova** (não mistura com a conversa principal).
 7. **Para levar o vídeo ao Drive** use `drive_folder` (precisa do conector Google Drive ligado
    dentro do Muse; na primeira vez o Muse pede aprovação no muse.ai).
@@ -202,7 +198,7 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
     O pedido lista as imagens na ordem em que foram anexadas e diz para que serve cada uma
     (ex.: folha do produto de frente, de lado e de cima; o armário bagunçado).
 12. **Emendar clipes no mesmo cenário (`imagem_inicial` + `spec.partes`):**
-    1. Gere grátis no Flow a folha do produto e o cenário em cada estado, com a mesma luz.
+    1. Com aprovação por imagem, gere no Flow a folha do produto e o cenário em cada estado, com a mesma luz.
     2. Clipe 1: `imagem_inicial` = cenário bagunçado, `partes: ["gancho","problema"]`
        (as partes se espalham pelos 10 s e o clipe termina aberto, com o último quadro nítido).
     3. `video_frame(clipe1, "fim")` salva o último quadro.
@@ -213,10 +209,26 @@ acabar, o vídeo vai para a cota do Gemini (`fallback`). Primeiro chame `criar_m
        clipe2)` e **olhe a folha**: o número não diz o que mudou. Mesmo com `imagem_inicial`, o Muse
        pode não começar no quadro dado; só a emenda medida diz se ele começou.
 
+## Direção do gesto e conferência da tomada
+
+Para um comercial com referência real, separe o que precisa permanecer idêntico do que vai se transformar. Marque um ponto de contato na imagem, a trajetória até ele e a reação do material. Na foto estática, confira a direção da sombra, os contornos, a escala do produto e a região livre para a composição posterior. Reinsira letreiros e marcas aprovadas na montagem se o gerador perder fidelidade. Nunca redesenhe uma interface real para preencher uma lacuna.
+
+Antes de gerar outra tomada, prove a passagem com os quadros disponíveis. Imagine a última posição reconhecível, o instante de maior oclusão e o resultado que precisa ficar nítido. Exemplo para produto em camadas, com a foto já anexada e câmera fixa:
+
+> A peça superior desce, desacelera ligeiramente ao tocar a base e comprime a camada de baixo. A base permanece no lugar. A camada comprimida recupera parte da altura. A câmera mantém o eixo. Sustente o resultado no final.
+
+Ao avaliar a saída, conte quantas vezes cada parte entrou, acompanhe as bordas ocultas e examine os quadros vizinhos da emenda. Duas imagens semelhantes podem esconder uma parada dupla ou uma inversão de velocidade. Se o corte repetir o mesmo contato, ajuste o ponto de edição local e confira o novo arquivo antes de cogitar geração adicional.
+
+Na montagem com áudio autorizado, marque a ação no tempo de saída. Se o trecho começa em 1 s da fonte e entra em 4 s do filme a velocidade constante 0,5, o contato em 2 s da fonte cai em 6 s do filme. Confirme a posição depois de sobreposições e transições. Alinhe o ataque audível, preservando a preparação anterior. Respeite peças sem trilha ou sem fala.
+
+Se o módulo local Cinetic do Cinema Vivo já estiver disponível, use opcionalmente `python "$HOME/.codex/skills/cinema-vivo/cinetic/scripts/tempo.py" "corte.mp4" --tail 0` na pasta do vídeo. O diagnóstico exige Python, NumPy, FFmpeg e ffprobe. Compara imagens a 0,2 s de distância. Sem o módulo, faça a mesma inspeção no editor.
+
+Inspecione o trecho sugerido no arquivo entregue, inclusive os instantes de maior alteração. Diferença visual alta pode significar textura instável, objeto duplicado ou salto de luz. Baixa pode ser uma pausa de leitura. A medida isolada não autoriza regeneração, mudança de provedor ou nova despesa. As preferências e exclusões explícitas do usuário prevalecem sobre o roteamento padrão.
+
 ## Receita: produto montando em camadas (comercial curto, ~12 s)
 
 O vídeo roda o tempo todo; legenda e seta entram por cima, no momento de cada queda.
-1. **Imagens (grátis):** a foto final melhorada e, a partir dela, as **camadas separadas**
+1. **Imagens (uma por escolha):** a foto final melhorada e, a partir dela, as **camadas separadas**
    (mesmo fundo e câmera, espaço entre as camadas, só os ingredientes reais, com o objeto
    inteiro no quadro). Mostre as duas e espere o ok.
 2. **`flow_frames_video`**. Para várias camadas, derive também o quadro do meio e faça dois trechos com câmera travada. Simule ambos e confirme o total antes de gerar (referência de 2 × 24 créditos). Confira a emenda e anote onde cortar.
@@ -238,3 +250,8 @@ O vídeo roda o tempo todo; legenda e seta entram por cima, no momento de cada q
 
 Detalhes internos (chamadas, custos medidos, reCAPTCHA, o que fazer quando o site mudar):
 [`FINDINGS.md`](../../FINDINGS.md).
+
+
+## Google Vids
+
+Para links docs.google.com/videos e pedidos de edição no Vids, leia [VIDS.md](references/VIDS.md). Use vids_inspecionar, vids_criar, vids_editar e vids_exportar no MCP google-flow. Confira a cena salva e o resultado. Não gere sem confirmação de custo e autorização.

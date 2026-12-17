@@ -16,7 +16,9 @@ async def check():
             async with ClientSession(read, write) as client:
                 await client.initialize()
                 names = {t.name for t in (await client.list_tools()).tools}
-                if not {"flow_login", "google_quota", "flow_queue", "criar_midia"} <= names:
+                if not {"flow_login", "google_quota", "flow_queue", "criar_midia",
+                        "google_planejar", "google_barras", "google_recursos", "studio_inspecionar",
+                        "studio_prompt", "vids_inspecionar", "vids_editar", "google_opcoes"} <= names:
                     raise RuntimeError("Ferramentas essenciais ausentes")
                 print(len(names))
 

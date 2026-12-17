@@ -128,7 +128,7 @@ def watch(file: str, question: str = "", fps: float = 4, model: str | None = Non
                 "generationConfig": {"responseMimeType": "application/json",
                                      "responseSchema": SCHEMA, "temperature": 0.2}}
         last = ""
-        for m in ([model] if model else MODELS):
+        for m in ([model] if model else MODELS[:1]):
             try:
                 raw, _ = _req(f"{BASE}/v1beta/models/{m}:generateContent", method="POST",
                               data=json.dumps(body).encode(),

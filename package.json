@@ -1,6 +1,6 @@
 {
   "name": "@hadukem/google-flow-mcp",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Instalador não oficial da skill e do MCP Google Flow para Windows com detecção automática de agentes e configuração stdio.",
   "license": "MIT",
   "author": "Hadukem",
@@ -16,6 +16,10 @@
   },
   "files": [
     "bin/google-flow-mcp.cjs",
+    "docs/FERRAMENTAS.md",
+    "scripts/tool_index.py",
+    "ROADMAP.md",
+    "GUIA-PROPOSTAS.md",
     "installer/install.py",
     "installer/clients.py",
     "installer/probe.py",
@@ -24,6 +28,10 @@
     "mcp_server/review.html",
     "mcp_server/README.md",
     "skills/google-flow/SKILL.md",
+    "skills/google-flow/references/CENTRAL.md",
+    "skills/google-flow/references/VIDS.md",
+    "skills/google-flow/references/LIMITES.md",
+    "skills/google-flow/references/LABS-CLI.md",
     "APRENDIZADOS.md",
     "FINDINGS.md"
   ],

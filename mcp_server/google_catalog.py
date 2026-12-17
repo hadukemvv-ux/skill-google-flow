@@ -1,0 +1,38 @@
+"""Offline discovery. No launch, authentication or generation."""
+import shutil
+
+LABS = {
+    "Pomelli": ("restaurantes e campanhas", "Fotos aprovadas em vídeo vertical de marca, destaques de clipes e animação de fotos. Rever termos, treinamento e direitos antes de enviar material.", "https://blog.google/innovation-and-ai/models-and-research/google-labs/pomelli-features-update/"),
+    "Flow Music": ("trilhas e música", "Criar e ajustar um jingle por trechos. Confirmar cota e licença comercial. Não confundir com Lyria no Studio.", "https://www.flowmusic.app/"),
+    "Stitch": ("sites e vitrines", "Prototipar página móvel e preservar identidade em DESIGN.md. Aprovar antes de usar o MCP externo.", "https://stitch.google.com/"),
+    "Stax": ("avaliação de prompts", "Definir critérios para fidelidade de produto e texto. Uma avaliação real pode chamar vários modelos.", "https://labs.google/"),
+    "Gemini Notebook": ("pesquisa de roteiro", "Organizar fontes do roteiro e rastrear afirmações antes de gerar cenas.", "https://notebooklm.google/"),
+    "Tabletop": ("planejamento", "Organizar material de campanha sem compartilhar automaticamente.", "https://labs.google/"),
+    "Pillowfort": ("jogos", "Prototipar um minijogo original de comunidade caso solicitado.", "https://labs.google/"),
+    "Project Genie": ("ambientes", "Conceitos de mundos exploráveis. Verificar acesso e limites antes de experimentar.", "https://labs.google/"),
+}
+CLI = {
+    "agy": "Antigravity CLI. Consulte google_barras com fonte antigravity. Não inicie agente ou use excedentes.",
+    "gemini": "Gemini CLI legado. Login Google de consumidor descontinuado. Não ativar API como substituto.",
+    "gwscli": "CLI oficial do Workspace. Drive, Docs e Sheets. Preferir conectores já autenticados.",
+    "gws": "CLI da comunidade, distinta de gwscli.",
+    "clasp": "Versionar Google Apps Script de planilhas e rotinas. Publicação exige autorização.",
+    "gcloud": "Projetos e serviços Cloud. Verificar cobrança e projeto antes de qualquer alteração.",
+    "firebase": "Emuladores e testes locais de sites. Não publicar automaticamente.",
+    "bq": "BigQuery para análises. Consultas podem cobrar por processamento.",
+    "adb": "Android Platform Tools para conferir layouts em aparelho autorizado.",
+}
+
+
+def register(mcp):
+    @mcp.tool()
+    def google_recursos(tipo:str="todos")->dict:
+        """Catálogo consultivo Labs e inventário CLI no PATH, sem executar programas. todos, labs ou cli."""
+        if tipo not in ("todos","labs","cli"):
+            raise ValueError("Tipo desconhecido")
+        result={"envios":0,"aviso":"Catálogo informativo. Não garante acesso, gratuidade nem saldo."}
+        if tipo!="cli":
+            result["labs"]={k:dict(uso=v[0],exemplo=v[1],fonte=v[2]) for k,v in LABS.items()}
+        if tipo!="labs":
+            result["cli"]={k:dict(no_path=bool(shutil.which(k)),uso=v) for k,v in CLI.items()}
+        return result

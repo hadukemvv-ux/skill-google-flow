@@ -32,6 +32,7 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.multiple(d, HOME=self.root, STATE=self.root / "example.json", OUT=self.root))
         self.f = d.Flow()
         self.f.page = page = MagicMock()
+        page.wait_for_timeout = AsyncMock()
         page.locator.return_value.last.click = AsyncMock()
         self.response = MagicMock()
         self.response.text = AsyncMock(return_value=SUBMIT)
@@ -43,7 +44,13 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
         self.f.download_video = AsyncMock(side_effect=d.FlowError("still rendering"))
 
     async def submit(self, timeout=0):
-        return await self.f._submit_video(None, "private example", 24, timeout, False)
+        self.f.budget=BUDGET
+        self.f.credits=227
+        self.f.resets_at=4102444800
+        box=AsyncMock()
+        box.evaluate.return_value="private example"
+        with patch("consent.ask",new_callable=AsyncMock):
+            return await self.f._submit_video(box,"private example",24,timeout)
 
     def ready(self):
         f = self.root / "video.mp4"
@@ -70,7 +77,7 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
         res = await self.submit()
         self.assertEqual(res["item_id"], ITEM)
         self.f.download_video.assert_not_called()
-        self.f.page.wait_for_timeout.assert_not_called()
+        self.f.page.wait_for_timeout.assert_awaited_once_with(250)
         self.assertEqual(d.budget_info(BUDGET)["remaining"], 0)
         self.assertEqual((await self.f.download_pending("other"))["still_pending"], [])
         with self.assertRaises(d.FlowError):
@@ -98,6 +105,7 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
 
     async def test_completed_but_download_failed(self):
         async def receive(ms):
+            if ms==250: return
             poll = MagicMock(url="batchexecute")
             unrelated = JOB_TEXT.replace(JOB, OTHER).replace(ITEM, OTHER)
             poll.text = AsyncMock(return_value='"iFxMud",' + unrelated + ',null,[2],1,' + JOB_TEXT + ',null,[3],1')
@@ -121,7 +129,7 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(d.FlowError, "sem item_id"):
             await self.submit()
         self.assertEqual(d.budget_info(BUDGET)["reserved"], 24)
-        with self.assertRaisesRegex(d.FlowError, "restam 0"):
+        with self.assertRaisesRegex(d.FlowError, "restam 0|esgotado"):
             await self.submit()
         self.f.page.locator.return_value.last.click.assert_awaited_once()
 

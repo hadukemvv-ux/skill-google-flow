@@ -58,6 +58,9 @@ class TestInstaller(unittest.TestCase):
             for parent in (app.CLAUDE, app.CODEX):
                 skill = parent / "skills/google-flow"
                 self.assertTrue((skill / "references/FINDINGS.md").is_file())
+                for doc in ("VIDS.md","LIMITES.md","LABS-CLI.md","CENTRAL.md"):
+                    self.assertTrue((skill / "references" / doc).is_file())
+                self.assertIn("google_opcoes",(skill/"SKILL.md").read_text("utf-8"))
                 self.assertEqual("SendUserFile" in (skill / "SKILL.md").read_text("utf-8"),
                                  parent == app.CLAUDE)
             self.assertEqual(marker.read_bytes(), b"private")

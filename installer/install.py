@@ -47,24 +47,24 @@ def skill(agent):
         text = text.replace("../../" + doc, "references/" + doc)
     if agent == "codex":
         text = re.sub(r"description:.*?\n---", """description: >
-  Opera o MCP google-flow no Edge dedicado para Google Flow, Gemini e Muse. Use para
+  Opera o MCP google-flow no Edge dedicado para Google Flow, AI Studio Playground, Gemini, Google Vids e Muse. Use para
   gerar peças nessas plataformas quando selecionadas, controlar cotas, filas, custos,
   recuperar vídeos e dar continuidade à produção de propostas nesse fluxo.
 ---""", text, count=1, flags=re.S)
         text = re.sub(r"13\. \*\*Revisão do usuário.*?    Aplique com", """13. **Revisão do usuário** — abra a URL local devolvida por `review_open` no navegador e leia os comentários com `review_result`.
     Aplique com""", text, count=1, flags=re.S)
-        text = re.sub(r"14\. \*\*Entregue os arquivos.*?## Qual ferramenta", """14. **Entrega no Codex** — use os arquivos retornados em `anexar.arquivos`. Apresente prévias e
+        text = re.sub(r"14\. \*\*Entregue os arquivos.*?## Opções por serviço", """14. **Entrega no Codex** — use os arquivos retornados em `anexar.arquivos`. Apresente prévias e
     caminhos locais conforme o cliente. Para uma tarefa adiada, guarde o identificador e faça a
     coleta depois. Na divisão com o Claude, repasse a ordem dos arquivos e os tempos de corte.
     Mantenha a produção do cliente privada.
 
-## Qual ferramenta""", text, count=1, flags=re.S)
+## Opções por serviço""", text, count=1, flags=re.S)
     elif agent != "claude":
-        text = re.sub(r"13\. \*\*Revisão do usuário.*?## Qual ferramenta", """13. Para revisão, abra a URL local devolvida por `review_open` e leia os comentários com `review_result`.
+        text = re.sub(r"13\. \*\*Revisão do usuário.*?## Opções por serviço", """13. Para revisão, abra a URL local devolvida por `review_open` e leia os comentários com `review_result`.
 14. Mostre os arquivos de `anexar.arquivos` com os recursos do cliente ou forneça os caminhos locais.
     Se o vídeo estiver pendente, guarde o identificador e faça a coleta antes da entrega.
 
-## Qual ferramenta""", text, count=1, flags=re.S)
+## Opções por serviço""", text, count=1, flags=re.S)
     return text.encode("utf-8")
 
 
@@ -80,6 +80,8 @@ def payload(agents, registry=None):
             continue
         dest = skills / "google-flow"
         files[dest / "SKILL.md"] = skill(agent)
+        for name in ("LABS-CLI.md", "LIMITES.md", "VIDS.md", "CENTRAL.md"):
+            files[dest / "references" / name] = (ROOT / "skills/google-flow/references" / name).read_bytes()
         for name in ["APRENDIZADOS.md", "FINDINGS.md"]:
             files[dest / "references" / name] = (ROOT / name).read_bytes()
     return files
