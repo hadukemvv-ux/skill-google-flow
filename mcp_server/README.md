@@ -1,6 +1,6 @@
 # Servidor MCP do Google Flow
 
-[Pomelli, Stitch, NotebookLM e Flow Music](../skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
+[Pomelli, Stitch, NotebookLM e Flow Music](../skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio conta nos limites locais e exige autorização individual ou por lote fechado. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
 
 [Google Labs e CLI](../skills/google-flow/references/LABS-CLI.md) · google_recursos lista opções. google_barras lê o Antigravity e os picos da API. google_quota aceita incluir_barras=true.
 

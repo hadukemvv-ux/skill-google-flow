@@ -1,8 +1,8 @@
 # Google Flow MCP · central de produção
 
-[Pomelli, Stitch, NotebookLM e Flow Music](skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
+[Pomelli, Stitch, NotebookLM e Flow Music](skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio conta nos limites locais e exige autorização individual ou por lote fechado. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado.
 
-Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo, controlar cotas e editar vídeos. A série 2.0 muda o padrão de execução. Primeiro compare as opções. O usuário escolhe o serviço e confirma uma tentativa por vez.
+Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo, controlar cotas e editar vídeos. Use **google_central()** para editar tetos diários e mensais, orçamentos por projeto e atualizar as barras. A [central de controle](skills/google-flow/references/LIMITES.md) explica aprovações individuais e lotes fechados com google_lote.
 
 **[Guia da central](skills/google-flow/references/CENTRAL.md)** · [Cotas e aprovação](skills/google-flow/references/LIMITES.md) · [Editor Vids](skills/google-flow/references/VIDS.md) · [Google Labs e terminal](skills/google-flow/references/LABS-CLI.md) · [Referência das ferramentas](docs/FERRAMENTAS.md)
 

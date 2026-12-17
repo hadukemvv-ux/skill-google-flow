@@ -398,6 +398,7 @@ async def notebooklm_perguntar(
         field = r.get_by_role(
             "textbox", name=re.compile("^(Caixa de consulta|Query box)$", re.I)
         )
+        await field.wait_for(state="visible", timeout=18000)
         button = (
             r.locator("form")
             .filter(has=field)
@@ -470,6 +471,15 @@ async def pomelli_perfil(site: str = "", executar: bool = False) -> dict:
                 aguarda_site=await field.count() == 1,
                 controles=await controls(r),
             )
+        # A linked business may be preselected by Google. Never sync it implicitly.
+        profiles = r.get_by_role("radio")
+        if await profiles.count():
+            skip = r.get_by_role("radio", name="Do not sync", exact=True)
+            if await skip.count() != 1:
+                raise ValueError("Sincronização de empresa não verificada.")
+            await skip.check()
+            if not await skip.is_checked():
+                raise ValueError("Não foi possível desativar a sincronização.")
         return await single_send(
             "pomelli",
             p,

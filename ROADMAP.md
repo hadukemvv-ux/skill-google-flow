@@ -1,8 +1,12 @@
 # Roadmap
 
+## Central de controle · 2.3.0
+
+Tetos recorrentes e editáveis por serviço, orçamento mensal por projeto, consulta de barras e lotes de comandos definidos. Consulte [o guia](skills/google-flow/references/LIMITES.md).
+
 ## Estúdios · 2.1.0 · 17/12/2026
 
-[Pomelli, Stitch, NotebookLM e Flow Music](skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado. Próxima etapa pendente de autorização específica para validar os envios reais.
+[Pomelli, Stitch, NotebookLM e Flow Music](skills/google-flow/references/ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio conta nos limites locais e exige autorização individual ou por lote fechado. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado. Próxima etapa pendente de autorização específica para validar os envios reais.
 
 ## Central de produção · 2.0.0 · 17/12/2026
 
