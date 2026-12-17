@@ -33,14 +33,14 @@ A quantidade simula cenários. Aprovar um cenário não libera o lote. Os valore
 - **Edição**. `vids_inspecionar` lê a cena. Primeiro simule `vids_editar`. Verifique o alvo antes de executar, pois há salvamento automático. Consulte [Vids](VIDS.md).
 - **Geração**. Confirme serviço, modelo, entrada, quantidade, preço ou incerteza, destino e teto com o usuário. A janela local é exclusiva da pessoa. Nunca a opere ou dispare novamente para investigar. Consulte [limites](LIMITES.md).
 - **API**. Análise remota e síntese por chave podem ser cobradas e transferem conteúdo. Não há garantia de preço zero nem de teto em dinheiro.
-- **Catálogo**. O MCP descreve capacidades. Não é prova de acesso e não executa os produtos do Labs, os agentes de programação nem os comandos de Workspace. Consulte [Labs e CLI](LABS-CLI.md).
+- **Catálogo**. [Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. A cota remota é desconhecida. O catálogo não executa agentes ou comandos. Consulte [Labs e CLI](LABS-CLI.md).
 
 ## Três fluxos práticos
 
 ### Comercial com fotos reais
 
 1. Confirme a finalidade, o produto, os dados da oferta e o direito de usar cada arquivo. Selecione `pasta_projeto`.
-2. Compare a montagem local com a edição no Vids. O Pomelli fica como opção externa sujeita a termos e permissão para envio dos dados.
+2. Compare a montagem local com a edição no Vids. Use pomelli_perfil para verificar o estágio de configuração.
 3. Se faltar movimento, escolha uma tomada. Mostre a comparação de custo, faça a simulação específica depois de escolher o serviço e pare antes do envio.
 4. Após aprovação e execução, confira som, texto, fidelidade do produto e duração. Não publique automaticamente.
 

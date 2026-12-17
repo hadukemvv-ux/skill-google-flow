@@ -56,19 +56,19 @@ def external(name, purpose):
 
 
 ROUTES = {
-    "campanha": (SCRIPT, LOCAL, VIDS, external("Pomelli", "Fotos e clipes de marca em peça vertical."),
+    "campanha": (SCRIPT, LOCAL, VIDS, Option("Pomelli", "geracao", ('labs_status', 'labs_painel', 'pomelli_perfil'), "Leitura sem geração. Envio separado com confirmação e cota desconhecida.", "Conferir ou iniciar perfil de marca."),
                  FLOW_IMAGE, FLOW_VIDEO, Option("Muse", "geracao", ("muse_quota", "muse_generate_video"),
                  "Serviço externo à Google com cota própria.", "Vídeo com apresentador.")),
-    "roteiro": (SCRIPT, external("Gemini Notebook", "Checar afirmações com as fontes."), STUDIO),
+    "roteiro": (SCRIPT, Option("Gemini Notebook", "geracao", ('labs_status', 'labs_painel', 'notebooklm_ler', 'notebooklm_perguntar'), "Leitura sem geração. Envio separado com confirmação e cota desconhecida.", "Ler o notebook ou perguntar ao chat."), STUDIO),
     "imagem": (SCRIPT, FLOW_IMAGE, GEM_IMAGE, STUDIO, VIDS_AI),
     "video": (LOCAL, VIDS, STUDIO, GEM_VIDEO, FLOW_VIDEO, VIDS_AI),
     "edicao": (LOCAL, VIDS, Option("Flow edição", "geracao", ("flow_edit_video", "flow_extend_video"),
              "Altera o histórico do item e pode consumir créditos.", "Editar ou prolongar uma tomada.")),
-    "musica": (LOCAL, STUDIO, VIDS_AI, external("Flow Music", "Criar ou ajustar uma trilha por trechos.")),
+    "musica": (LOCAL, STUDIO, VIDS_AI, Option("Flow Music", "geracao", ('labs_status', 'labs_painel', 'flow_music_biblioteca', 'flow_music_criar'), "Leitura sem geração. Envio separado com confirmação e cota desconhecida.", "Listar faixas ou preparar trilha.")),
     "voz": (LOCAL, VIDS_AI, API_TTS, external("AI Studio voz", "Inspecionar o painel de voz sem gerar.")),
     "legendas": (LOCAL, VIDS, external("AI Studio transcrição", "Inspecionar suporte a tempos e falantes.")),
     "revisao": (REVIEW, API_WATCH, external("Stax", "Desenhar avaliação de prompts, sem executar lotes.")),
-    "site": (CLI, external("Stitch", "Prototipar a interface e documentar o design."),
+    "site": (CLI, Option("Stitch", "geracao", ('labs_status', 'labs_painel', 'stitch_projeto', 'stitch_design'), "Leitura sem geração. Envio separado com confirmação e cota desconhecida.", "Inspecionar projeto ou propor design."),
              external("Firebase", "Avaliar emuladores antes de publicar.")),
     "automacao": (CLI, external("gwscli", "Consultar capacidades das APIs do Workspace."),
                   external("clasp", "Versionar Apps Script.")),

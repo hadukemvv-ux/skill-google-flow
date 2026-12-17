@@ -17,6 +17,7 @@ async def check():
                 await client.initialize()
                 names = {t.name for t in (await client.list_tools()).tools}
                 if not {"flow_login", "google_quota", "flow_queue", "criar_midia",
+                        "pomelli_perfil","stitch_projeto","notebooklm_ler","flow_music_biblioteca",
                         "google_planejar", "google_barras", "google_recursos", "studio_inspecionar",
                         "studio_prompt", "vids_inspecionar", "vids_editar", "google_opcoes"} <= names:
                     raise RuntimeError("Ferramentas essenciais ausentes")

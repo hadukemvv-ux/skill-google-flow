@@ -1,5 +1,7 @@
 # Escolha e limites no Google Flow MCP
 
+[Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio exige autorização individual e conta nos limites locais. A cota remota é desconhecida.
+
 ## Antes de usar cota
 
 1. Chame google_opcoes. Se a ferramenta faltar, esse processo está desatualizado. Não use o gerador antigo. Abra um processo novo com a instalação atualizada.

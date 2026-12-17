@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 45 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 55 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -19,6 +19,8 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `flow_generate_images` | — | `prompts`, `specs`, `aspect`, `resolution`, `pasta` |
 | `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect`, `model`, `resolution`, `max_credits`, `dry_run`, `budget`, `defer` |
 | `flow_login` | — | — |
+| `flow_music_biblioteca` | — | `filtro` |
+| `flow_music_criar` | `sessao`, `comando` | `executar` |
 | `flow_queue` | — | `budget_id` |
 | `flow_quota` | — | — |
 | `flow_zoom_out` | `file` | `amount`, `instruction`, `pasta`, `executar` |
@@ -31,15 +33,23 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `google_planejar` | `tarefa` | `somente_local`, `saldo_flow`, `custo_unitario`, `teto_lote`, `quantidade` |
 | `google_quota` | — | `incluir_barras`, `modelo_api` |
 | `google_recursos` | — | `tipo` |
+| `labs_abrir` | `servico` | — |
+| `labs_painel` | `servico` | `link`, `filtro`, `detalhes` |
+| `labs_status` | `servico` | — |
 | `muse_generate_image` | — | `prompt`, `spec`, `aspect`, `references`, `drive_folder`, `dry_run` |
 | `muse_generate_video` | — | `prompt`, `spec`, `aspect`, `references`, `imagem_inicial`, `drive_folder`, `dry_run` |
 | `muse_login` | — | — |
 | `muse_quota` | — | — |
+| `notebooklm_ler` | `link` | `trecho`, `limite` |
+| `notebooklm_perguntar` | `link`, `pergunta` | `executar` |
 | `pasta_projeto` | — | `nome` |
+| `pomelli_perfil` | — | `site`, `executar` |
 | `refine_prompt` | `kind` | `spec`, `prompt` |
 | `review_open` | `file` | `where` |
 | `review_result` | `review_id` | `wait_s` |
 | `show_media` | `file` | — |
+| `stitch_design` | `comando` | `executar` |
+| `stitch_projeto` | `titulo` | — |
 | `studio_inspecionar` | — | `painel`, `catalogo`, `categoria` |
 | `studio_prompt` | `modelo`, `comando` | `painel`, `ferramentas`, `executar`, `teto_entrada` |
 | `video_beats` | `file` | `start`, `end`, `every` |

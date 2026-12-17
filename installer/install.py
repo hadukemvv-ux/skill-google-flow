@@ -47,7 +47,7 @@ def skill(agent):
         text = text.replace("../../" + doc, "references/" + doc)
     if agent == "codex":
         text = re.sub(r"description:.*?\n---", """description: >
-  Opera o MCP google-flow no Edge dedicado para Google Flow, AI Studio Playground, Gemini, Google Vids e Muse. Use para
+  Opera o MCP google-flow no Edge dedicado para Google Flow, AI Studio Playground, Gemini, Google Vids, Muse, Pomelli, Stitch, NotebookLM e Flow Music. Use para
   gerar peças nessas plataformas quando selecionadas, controlar cotas, filas, custos,
   recuperar vídeos e dar continuidade à produção de propostas nesse fluxo.
 ---""", text, count=1, flags=re.S)
@@ -80,7 +80,7 @@ def payload(agents, registry=None):
             continue
         dest = skills / "google-flow"
         files[dest / "SKILL.md"] = skill(agent)
-        for name in ("LABS-CLI.md", "LIMITES.md", "VIDS.md", "CENTRAL.md"):
+        for name in ("ESTUDIOS.md", "LABS-CLI.md", "LIMITES.md", "VIDS.md", "CENTRAL.md"):
             files[dest / "references" / name] = (ROOT / "skills/google-flow/references" / name).read_bytes()
         for name in ["APRENDIZADOS.md", "FINDINGS.md"]:
             files[dest / "references" / name] = (ROOT / name).read_bytes()
