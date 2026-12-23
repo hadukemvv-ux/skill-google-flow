@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 from pathlib import Path
 from PySide6.QtCore import Qt, QSize, QTimer, QRectF
@@ -423,7 +424,17 @@ class Console(QWidget):
         self.setWindowIcon(icon("mark"))
         self.setStyleSheet(STYLE)
         geo = QApplication.primaryScreen().availableGeometry()
-        self.resize(min(1160, geo.width() - 36), min(770, geo.height() - 60))
+        # Allow for the native title bar and respect logical pixels at any DPI.
+        area = geo.width() * geo.height() * 0.294
+        height = max(
+            320 if data else 420,
+            min(650, int((area / (2.4 if data else 1.9)) ** 0.5) - 16),
+        )
+        width = min(int(area / (height + 32)), int(geo.width() * 0.92))
+        if data:
+            width = round(width * 0.85)
+            height = min(round((height + 32) * 1.20) - 32, geo.height() - 48)
+        self.resize(width, height)
         self.data = data
         self.project = data["project"] if data else project or pastas.project()
         self.current = -1
@@ -432,7 +443,7 @@ class Console(QWidget):
         self.fields = []
         self.read_cache()
         main = layout(self, True, 0)
-        rail = group(main, pad=(16, 26, 16, 22), kind="rail", gap=6)
+        rail = group(main, pad=(16, 10, 16, 10), kind="rail", gap=6)
         rail.parentWidget().setFixedWidth(234)
         header = group(rail, True, 2)
         self.profile = QPushButton()
@@ -460,7 +471,7 @@ class Console(QWidget):
         else:
             self.profile.setEnabled(False)
         self.setWindowTitle(preference()[0] + " • Central de controle")
-        rail.addSpacing(34)
+        rail.addSpacing(6)
         label(rail, "   CENTRAL DE CONTROLE", 11, DIM, 600)
         rail.addSpacing(6)
         self.pages = (
@@ -489,16 +500,23 @@ class Console(QWidget):
         self.project_label = label(
             rail, "  " + nice(self.project), 14, INK, 600, wrap=True
         )
-        rail.addSpacing(14)
-        label(rail, "  ●   Controle local", 13, MINT, 500)
-        right = group(main, gap=18, pad=(32, 26, 24, 22), stretch=1)
+        rail.addSpacing(2)
+
+        if data:
+            rail.parentWidget().hide()
+        right = group(main, gap=6, pad=(16, 9, 16, 9), stretch=1)
         top = group(right, True)
-        self.heading = label(top, "", 28, INK, 650, 1)
+        self.heading = label(top, "", 22, INK, 650, 1)
         self.stamp = label(top, "", 12, DIM)
         if not data:
             self.refresh_btn = button(top, "  Atualizar", self.refresh, "", "refresh")
         else:
-            self.seconds = 600
+            self.switch = button(top, "Consumo real", lambda: self.go(1 - self.current))
+            self.seconds = consent.WINDOW_S
+            self.deadline = time.monotonic() + consent.WINDOW_S
+            self.warnings = [120, 30]
+            # A request hidden behind other windows expires without being seen.
+            self.setWindowFlag(Qt.WindowStaysOnTopHint, True)
             self.timer = QTimer(self)
             self.timer.timeout.connect(self.tick)
             self.timer.start(1000)
@@ -509,7 +527,7 @@ class Console(QWidget):
         for _ in self.pages:
             w = QWidget()
             self.stack.addWidget(w)
-            self.pages_box.append(layout(w, gap=14))
+            self.pages_box.append(layout(w, gap=6 if data else 12))
         if not data:
             self.overview()
         self.remote()
@@ -524,13 +542,32 @@ class Console(QWidget):
         self.go(0)
 
     def tick(self):
+        # Clock based: a busy computer delays the timer, not the deadline.
+        self.seconds = max(0, math.ceil(self.deadline - time.monotonic()))
         self.stamp.setText(f"Expira em {self.seconds // 60:02}:{self.seconds % 60:02}")
         if self.seconds == 0:
-            self.close()
-        self.seconds -= 1
+            self.timer.stop()
+            print(json.dumps({"status": "expirou"}), flush=True)
+            QApplication.closeAllWindows()
+            QApplication.exit()
+        elif self.warnings and self.seconds <= self.warnings[0]:
+            self.warnings = [w for w in self.warnings if w < self.seconds]
+            self.stamp.setStyleSheet("color:#ffb454;font-weight:700")
+            self.call_attention()
+
+    def call_attention(self):
+        """Taskbar flash and sound. Does not take the keyboard from what the person is typing."""
+        if self.isMinimized():
+            self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+            self.showNormal()
+        self.raise_()
+        QApplication.alert(self, 0)
+        QApplication.beep()
 
     def go(self, i):
         self.current = i
+        if self.data:
+            self.switch.setText("Voltar ao pedido" if i else "Consumo real")
         if not self.data:
             self.profile.setChecked(i == 5)
             if i == 4 and not self.gallery.loaded:
@@ -849,8 +886,8 @@ class Console(QWidget):
             details = QPlainTextEdit()
             details.setReadOnly(True)
             details.setPlainText(friendly(data["details"]))
-            details.setMinimumHeight(130)
-            details.setMaximumHeight(210)
+            details.setMinimumHeight(92)
+            details.setMaximumHeight(max(106, min(190, self.height() - 268)))
             box.addWidget(details)
         else:
             label(
@@ -883,13 +920,38 @@ class Console(QWidget):
             else:
                 for k in [consent.TOTAL, *consent.SERVICES]:
                     select.addItem(nice(k), k)
-        panel = group(box, gap=0, pad=(20, 10, 20, 10), kind="block")
+        if data:
+            limits = button(
+                box,
+                "Limites e orçamento",
+                lambda: panel.parentWidget().setVisible(
+                    not panel.parentWidget().isVisible()
+                ),
+            )
+        panel = group(box, gap=0, pad=(14, 6, 14, 6), kind="block")
+        if data:
+            configured = all(
+                r["cap"] is not None and r["used"] + r["qty"] <= r["cap"]
+                for r in data["rows"]
+            )
+            panel.parentWidget().setVisible(not configured)
+            if configured:
+                left = min(
+                    r["cap"] - r["used"]
+                    for r in data["rows"]
+                    if r["kind"] != "ciclo" and not r["key"].startswith(consent.CREDIT)
+                )
+                limits.setText(
+                    f"Limites e orçamento   ·   até {left} envios disponíveis   ▾"
+                )
+            else:
+                limits.setText("Confira os limites e o orçamento   ▾")
         fields = []
         rows = []
         loaded = {}
         label(
             box,
-            "Preencha os limites. Autorizar salva as alterações e reserva os envios, mesmo se houver falha."
+            "Autorizar salva os limites. Cada envio conta mesmo se falhar. O custo pode variar."
             if data
             else "Digite o nome do projeto e clique em Carregar. Créditos se aplicam apenas a vídeos Flow com preço confirmado."
             if project_mode
@@ -911,7 +973,44 @@ class Console(QWidget):
                 wrap=True,
             )
         box.addStretch()
+        choice = None
+        if data and data["batch"] is None and data["quantity"] == 1:
+            hint = label(page, "", 13, DIM, wrap=True)
         foot = group(page, True, 10)
+        if data and data["batch"] is None and data["quantity"] == 1:
+            choice = QComboBox()
+            choice.setAccessibleName("Alcance da autorização de envio")
+            choice.setMinimumHeight(38)
+            foot.addWidget(choice)
+            choice.addItem("Aceitar este", "one")
+            choice.addItem("Aceitar os próximos 10", "ten")
+            choice.addItem("Aceitar todos", "all")
+
+            def describe():
+                prefix = {
+                    "one": "Somente este envio. O próximo pedirá confirmação.",
+                    "ten": "Este + 10 seguintes hoje.",
+                    "all": "Todos até meia-noite.",
+                }[choice.currentData()]
+                hint.setText(
+                    prefix
+                    + (
+                        " Mesma operação e modelo em projetos com limite. Revogue em Limites locais."
+                        if choice.currentIndex()
+                        else ""
+                    )
+                )
+
+            choice.currentIndexChanged.connect(describe)
+            describe()
+        elif not data and not project_mode:
+
+            def revoke():
+                consent.revoke()
+                msg.setText("Revogadas")
+                revoke_btn.setText("Revogar aprovações (0)")
+
+            revoke_btn = button(foot, f"Revogar aprovações ({consent.active_count()})", revoke)
         msg = label(foot, "", 13, MINT, 500, 1, True)
         button(foot, "Cancelar" if data else "Fechar", self.close)
         button(
@@ -977,7 +1076,7 @@ class Console(QWidget):
             label(head, "LIMITE", 11, DIM, 600).setFixedWidth(100)
             for row in rows:
                 rule(panel)
-                line = group(panel, True, 16, (0, 10, 0, 10))
+                line = group(panel, True, 16, (0, 4, 0, 4))
                 n, cap = row["used"], row["cap"]
                 scope = nice(row["key"])
                 period = {"dia": "Diário", "mes": "Mensal", "ciclo": "Ciclo"}[
@@ -1048,7 +1147,10 @@ class Console(QWidget):
                         True,
                     ):
                         return
-                    print(json.dumps(vals), flush=True)
+                    result = vals
+                    if choice and choice.currentIndex():
+                        result = dict(caps=vals, mode=choice.currentData())
+                    print(json.dumps(result), flush=True)
                     self.close()
                 else:
                     consent.update(rows, vals, loaded["day"])
@@ -1085,6 +1187,8 @@ def show(data=None, project=None):
     window.show()
     window.raise_()
     window.activateWindow()
+    if data:
+        window.call_attention()
     app.exec()
 
 

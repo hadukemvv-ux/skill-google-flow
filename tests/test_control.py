@@ -13,7 +13,74 @@ import pastas
 
 
 class Control(unittest.IsolatedAsyncioTestCase):
+    def test_active_count_private(self):
+        with patch(
+            "consent.subprocess.run",
+            return_value=Mock(stdout=json.dumps(dict(mode="all", caps=[20] * 5))),
+        ):
+            c.authorize("API gemini_tts", {"modelo": "x", "texto": "conteúdo privado"})
+        status = c.status()
+        self.assertEqual(status["aprovacoes_continuas_ativas"], 1)
+        self.assertNotIn("conteúdo privado", json.dumps(status, ensure_ascii=False))
+        c.revoke()
+        self.assertEqual(c.active_count(), 0)
+
+    def test_next_ten_projects(self):
+        self.save([30] * 5, keys=c.scopes("Labs stitch", "other", 1))
+        with patch(
+            "consent.subprocess.run",
+            return_value=Mock(stdout=json.dumps(dict(mode="ten", caps=[30] * 5))),
+        ) as ui:
+            c.authorize("Labs stitch", {})
+            ui.side_effect = TimeoutError
+            for _ in range(10):
+                c.authorize("Labs stitch", {}, project="other")
+            self.assertEqual(ui.call_count, 1)
+            self.assertEqual(c.active_count(), 0)
+            with self.assertRaises(ValueError):
+                c.authorize("Labs stitch", {})
+            self.assertEqual(c.listing(self.keys)[0]["used"], 11)
+
+    def test_scope_expiry_revoke(self):
+        with patch(
+            "consent.subprocess.run",
+            return_value=Mock(stdout=json.dumps(dict(mode="all", caps=[20] * 5))),
+        ) as ui:
+            c.authorize("API gemini_tts", {"modelo": "x"})
+            ui.side_effect = TimeoutError
+            c.authorize("API gemini_tts", {"modelo": "x"})
+            for pool, model, project in [
+                ("Labs stitch", "x", "demo"),
+                ("API gemini_tts", "y", "demo"),
+                ("API gemini_tts", "x", "new"),
+            ]:
+                with self.assertRaises(ValueError):
+                    c.authorize(pool, {"modelo": model}, project=project)
+            with (
+                patch.object(c, "day", return_value="2099-01-01"),
+                self.assertRaises(ValueError),
+            ):
+                c.authorize("API gemini_tts", {"modelo": "x"})
+            c.revoke()
+            with self.assertRaises(ValueError):
+                c.authorize("API gemini_tts", {"modelo": "x"})
+
+    def test_ceiling_and_batch(self):
+        with patch(
+            "consent.subprocess.run",
+            return_value=Mock(stdout=json.dumps(dict(mode="all", caps=[2] * 5))),
+        ) as ui:
+            c.authorize("Labs stitch", {})
+            with self.assertRaises(ValueError):
+                c.authorize("Labs stitch", {}, batch="b")
+            c.authorize("Labs stitch", {})
+            ui.side_effect = TimeoutError
+            with self.assertRaises(ValueError):
+                c.authorize("Labs stitch", {})
+            self.assertEqual(c.listing(self.keys)[0]["used"], 2)
+
     def setUp(self):
+        self.enterContext(patch.dict(pastas._current, name="exemplo"))
         self.home = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch.object(c, "DB", self.home / "limits.sqlite3"))
         self.enterContext(pastas.downloading("demo"))

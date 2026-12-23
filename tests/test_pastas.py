@@ -19,7 +19,10 @@ class T(unittest.TestCase):
     def test_routes_by_kind_and_project(self):
         pastas._current["name"] = None
         self.assertEqual(pastas.out_dir("video").parent.name, "_sem-projeto")
+        with self.assertRaisesRegex(ValueError, "Nada enviado"):
+            pastas.require_project()
         pastas.set_project("Exemplo Food")
+        self.assertEqual(pastas.require_project(), "exemplo-food")
         self.assertEqual(pastas.out_dir("imagem"), pastas.BASE / "exemplo-food" / "imagens")
         self.assertEqual(pastas.out_dir("montagem").name, "montagens")
         self.assertIn("exemplo-food", pastas.projects())

@@ -174,7 +174,7 @@ function check() {
 document.getElementById("send").addEventListener("click", async () => {
   const body = { marks: marks.map(m => ({ ...m, comment: m.comment.trim() })), instruction: general.value.trim() };
   const res = await fetch("submit?t=" + TOKEN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (res.ok) { document.getElementById("send").style.display = "none"; document.getElementById("done").style.display = "block"; }
+  if (res.ok) { document.getElementById("send").style.display = "none"; document.getElementById("done").style.display = "block"; setTimeout(() => window.close(), 1500); }
 });
 media.addEventListener(KIND === "video" ? "loadedmetadata" : "load", draw);
 if (KIND === "video") media.addEventListener("timeupdate", draw);

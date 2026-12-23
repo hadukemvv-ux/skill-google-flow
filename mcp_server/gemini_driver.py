@@ -5,13 +5,14 @@ like a person would (type, send, wait, click "download original size"); no cooki
 """
 from __future__ import annotations
 
+import base64
 import re
 import time
 
 from pathlib import Path
 
 import pastas
-from flow_driver import Flow, FlowError
+from flow_driver import Flow, FlowError, _load_state, _update
 
 GEMINI = "https://gemini.google.com/app"
 RX_DOWNLOAD = re.compile(r"transferir imagem no tamanho original|baixar imagem em tamanho original|"
@@ -59,8 +60,164 @@ def videos_left(usage):
                       (GEMINI_LIMIT_PCT - week) // GEMINI_VIDEO_PCT_WEEK))
 
 
+RX_CHAT = re.compile(r"^https://gemini\.google\.com/(?:u/\d+/)?app/[0-9a-zA-Z_-]{6,}$")
+RX_ANY_DL = re.compile(r"transferir|baixar|descarregar|download", re.I)
+PENDING_DAYS = 7
+# Newest answer only. The host filter leaves out avatars, icons and web-search thumbnails.
+JS_MEDIA = """() => {
+  const r = [...document.querySelectorAll('model-response')].pop();
+  if (!r) return null;
+  const v = r.querySelector('video');
+  const vs = v && (v.currentSrc || v.src);
+  if (vs) return {kind: 'video', src: vs};
+  const ok = [...r.querySelectorAll('img')].filter(i => i.complete && i.naturalWidth >= 256
+    && i.naturalHeight >= 256 && /^(blob:|data:image\\/|https:\\/\\/[^/]*googleusercontent\\.com\\/)/.test(i.currentSrc || i.src));
+  const i = ok.pop();
+  return i ? {kind: 'imagem', src: i.currentSrc || i.src} : null; }"""
+JS_FETCH = """async src => { const b = await (await fetch(src)).blob();
+  return await new Promise((ok, no) => { const f = new FileReader(); f.onerror = no;
+    f.onload = () => ok(f.result.split(',')[1]); f.readAsDataURL(b); }); }"""
+
+
+def _media_ext(data: bytes) -> str | None:
+    """Real type by content, so an error page is never saved as if it were the picture."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return "mp4" if data[4:8] == b"ftyp" else None
+
+
+def _original_size(url: str) -> str:
+    """lh3 serves a reduced preview unless the size suffix is =s0."""
+    if "googleusercontent.com/" not in url or "?" in url:
+        return url
+    head, _, last = url.rpartition("/")
+    return f"{head}/{last.split('=', 1)[0]}=s0"
+
+
+def pending() -> list[dict]:
+    limit = time.time() - PENDING_DAYS * 86400
+    return [p for p in _load_state().get("gemini_pending", []) if p.get("at", 0) > limit]
+
+
+def _set_pending(url: str, entry: dict | None) -> None:
+    """Add (entry) or clear (None) the chat of a request already sent."""
+    limit = time.time() - PENDING_DAYS * 86400
+    with _update() as state:
+        keep = [p for p in state.get("gemini_pending", []) if p["chat_url"] != url and p.get("at", 0) > limit]
+        state["gemini_pending"] = (keep + ([entry] if entry else []))[-20:]
+
+
 class Gemini(Flow):
     """Same browser/profile as Flow; adds Gemini actions."""
+
+    _tracked: str | None = None
+
+    def _track(self, prompt: str, kind: str) -> None:
+        """Once the sent request has its own address, note it. If anything fails later the file
+        can be fetched from that chat, so the browser never has to stay open waiting."""
+        url = self.page.url.split("?")[0]
+        if self._tracked or not RX_CHAT.match(url):
+            return
+        self._tracked = url
+        try:
+            _set_pending(url, {"chat_url": url, "tipo": kind, "pedido": prompt[:60],
+                               "projeto": pastas.project(), "at": int(time.time())})
+        except Exception:
+            pass  # a busy state file must not interrupt a request already sent
+
+    def _hint(self) -> str:
+        if self._tracked:
+            return (f" O pedido JÁ FOI ENVIADO. Não gere de novo: use gemini_recuperar(chat_url=\"{self._tracked}\"), "
+                    "que só baixa e não gasta cota.")
+        return " O pedido pode ter sido enviado. Não gere de novo antes de conferir o histórico do Gemini."
+
+    async def _save_media(self, media: dict, name: str) -> dict:
+        """Save what the newest answer shows: Gemini's own button first, then the media itself."""
+        page = self.page
+        answer = page.locator("model-response").last
+        want_video = media["kind"] == "video"
+        data = how = None
+        try:  # some layouts only show the button with the pointer over the picture
+            await answer.locator("video" if want_video else "img").last.hover(timeout=3000)
+        except Exception:
+            pass
+        for rx in ((RX_VIDEO_DL,) if want_video else (RX_DOWNLOAD, RX_ANY_DL)):
+            button = answer.get_by_role("button", name=rx)
+            try:
+                if not await button.count():
+                    continue
+                async with page.expect_download(timeout=90000 if want_video else 45000) as info:
+                    await button.last.click(timeout=8000)
+                got = Path(await (await info.value).path()).read_bytes()
+                if (_media_ext(got) == "mp4") == want_video and _media_ext(got):
+                    data, how = got, "botão do Gemini"
+                    break
+            except Exception:
+                continue
+        if data is None:
+            src = media["src"]
+            for url in dict.fromkeys((src if want_video else _original_size(src), src)):
+                try:
+                    if url.startswith("http"):
+                        r = await self.ctx.request.get(url, timeout=120000)
+                        got = await r.body() if r.ok else b""
+                    else:
+                        got = base64.b64decode(await page.evaluate(JS_FETCH, url))
+                    if (_media_ext(got) == "mp4") == want_video and _media_ext(got):
+                        data, how = got, "arquivo exibido no chat"
+                        break
+                except Exception:
+                    continue
+        if data is None:
+            raise FlowError("A mídia apareceu no Gemini, mas não consegui baixar." + self._hint())
+        ext = _media_ext(data)
+        slug = re.sub(r"[^a-z0-9]+", "_", name.lower())[:40].strip("_") or "gemini"
+        mark = "gemini_video" if want_video else "gemini"
+        folder = pastas.out_dir(pastas.kind_for_ext(ext))
+        path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}_{mark}_{slug}.{ext}"
+        if path.exists():
+            path = path.with_stem(f"{path.stem}_{time.time_ns()}")
+        path.write_bytes(data)
+        out = {"files": [str(path)], "chat_url": page.url.split("?")[0], "baixado_por": how}
+        if not want_video:
+            try:
+                from PIL import Image
+                with Image.open(path) as im:
+                    out["dimensoes"] = f"{im.width}x{im.height}"
+            except Exception:
+                pass
+        if self._tracked:
+            try:
+                _set_pending(self._tracked, None)
+            except Exception:
+                pass  # the file is already saved
+        return out
+
+    async def recover_media(self, chat_url: str, wait_s: int = 60) -> dict:
+        """Download the media of a chat that already exists. Never types or sends anything."""
+        url = (chat_url or "").split("?")[0].rstrip("/")
+        if not RX_CHAT.match(url):
+            raise FlowError("Informe o link de um chat do Gemini (https://gemini.google.com/app/...).")
+        page = self.page
+        await page.goto(url, wait_until="domcontentloaded")
+        if "accounts.google.com" in page.url:
+            raise FlowError("Não está logado no Google neste perfil: rode a ferramenta de login.")
+        note = next((p for p in pending() if p["chat_url"] == url), {})
+        self._tracked = url
+        deadline = time.monotonic() + wait_s
+        while not (media := await page.evaluate(JS_MEDIA)):
+            if time.monotonic() > deadline:
+                said = (await self._last_response_text())[:300]
+                raise FlowError("Este chat ainda não mostra imagem nem vídeo na última resposta. Nada foi enviado."
+                                + (f" Resposta: {said}" if said else ""))
+            await page.wait_for_timeout(1000)
+        await page.wait_for_timeout(1000)
+        media = await page.evaluate(JS_MEDIA) or media
+        return {**await self._save_media(media, note.get("pedido") or "recuperado"), "recuperado": True, "envios": 0}
 
     async def _open_chat(self) -> None:
         page = self.page
@@ -90,8 +247,8 @@ class Gemini(Flow):
         await self._open_chat()
         if references:
             await self._upload(references)
-        buttons = page.get_by_role("button", name=RX_DOWNLOAD)
-        before = await buttons.count()
+        answers = page.locator("model-response")
+        before = await answers.count()
         await page.locator(BOX).first.click()
         field=page.locator(BOX).first
         line=self._prompt_line(f"Generate an image ({aspect} aspect ratio): {prompt}")
@@ -100,20 +257,22 @@ class Gemini(Flow):
             raise FlowError("Comando divergente. Nada enviado.")
         await field.press("Enter")
         deadline = time.monotonic() + timeout_s
-        while await buttons.count() <= before:
-            if time.monotonic() > deadline:
-                said = (await self._last_response_text())[:300]
-                raise FlowError("O Gemini não devolveu imagem" + (f". Resposta: {said}" if said else "."))
+        media = None
+        while True:
             await page.wait_for_timeout(2000)
-        await page.wait_for_timeout(1500)
-        async with page.expect_download(timeout=60000) as info:
-            await buttons.last.click()
-        dl = await info.value
-        ext = (dl.suggested_filename.rsplit(".", 1)[-1] or "png").lower()
-        slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "gemini"
-        path = pastas.out_dir(pastas.kind_for_ext(ext)) / f"{time.strftime('%Y%m%d-%H%M%S')}_gemini_{slug}.{ext}"
-        await dl.save_as(path)
-        return {"files": [str(path)], "chat_url": page.url.split("?")[0]}
+            self._track(prompt, "imagem")
+            seen = await page.evaluate(JS_MEDIA) if await answers.count() > before else None
+            if seen and seen["kind"] == "imagem":
+                if media and media["src"] == seen["src"]:
+                    break  # same picture in two readings: no longer a partial preview
+                media = seen
+            if time.monotonic() > deadline:
+                if media:
+                    break
+                said = (await self._last_response_text())[:300]
+                raise FlowError("Não reconheci imagem na resposta do Gemini." + self._hint()
+                                + (f" Resposta: {said}" if said else ""))
+        return await self._save_media(media, prompt)
 
 
     # ---------------------------------------------------------------- quota
@@ -203,6 +362,7 @@ class Gemini(Flow):
         src = None
         while time.monotonic() < deadline:
             await page.wait_for_timeout(4000)
+            self._track(prompt, "video")
             src = await page.evaluate("""() => { const r = [...document.querySelectorAll('model-response')].pop();
                 const v = r && r.querySelector('video'); return v ? (v.currentSrc || v.src || '') : null }""")
             if src:
@@ -212,28 +372,12 @@ class Gemini(Flow):
                     and len(said) > 20 and not re.search(r"a criar|creating|gerando", said, re.I):
                 raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
         if not src:
-            raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s; confira o chat.")
-        slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "gemini"
-        path = pastas.out_dir("video") / f"{time.strftime('%Y%m%d-%H%M%S')}_gemini_video_{slug}.mp4"
-        dl_btn = page.locator("model-response").last.get_by_role("button", name=RX_VIDEO_DL)
-        saved = False
-        if await dl_btn.count():
-            try:
-                async with page.expect_download(timeout=90000) as info:
-                    await dl_btn.last.click()
-                await (await info.value).save_as(path)
-                saved = True
-            except Exception:
-                saved = False
-        if not saved and src.startswith("http"):
-            resp = await page.context.request.get(src, timeout=120000)
-            if resp.ok:
-                path.write_bytes(await resp.body())
-                saved = True
-        if not saved:
-            raise FlowError("O vídeo apareceu no Gemini mas não consegui baixar; baixe pelo chat.")
-        chat_url = page.url.split("?")[0]
-        after = await self.quota()
-        return {"files": [str(path)], "service": "gemini", "chat_url": chat_url,
+            raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
+        saved = await self._save_media({"kind": "video", "src": src}, prompt)
+        try:
+            after = await self.quota()
+        except Exception:  # the video is saved: a failed reading must not hide it
+            after = {"gemini": None}
+        return {**saved, "service": "gemini",
                 "note": "a página de uso do Gemini pode levar alguns minutos para refletir o gasto",
                 "quota_before": before["gemini"], "quota_after": after["gemini"]}

@@ -2,7 +2,7 @@
 name: google-flow
 description: >
   Instala e atualiza o Google Flow MCP. Opera Google Flow, Google AI Studio Playground, Gemini, Vids, Muse, Pomelli, Stitch, NotebookLM e Flow Music no Edge dedicado.
-  Apresenta opções de geração e edição, lê cotas e exige escolha humana por envio.
+  Apresenta opções de geração e edição, lê cotas e exige autorização humana com alcance definido.
 ---
 
 # Google Flow
@@ -47,7 +47,7 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 - Para testes de Labs, use Documents/Google Flow/<projeto>/<ordem>-<serviço>/ com 01-processo (pedido, autorização, link, custo antes/depois), 02-exportacoes (arquivos nativos ou cópias locais identificadas) e 03-conferencia (evidências). Nomeie cada arquivo com serviço, assunto e versão. Preserve versões anteriores. Informe caminho absoluto clicável, tamanho, formato, o que é editável e o que ficou online. Não afirme que baixou um workflow só porque salvou o prompt ou uma prévia. Se houver dados de conta inteira, não baixe para um teste individual.
 
 - Primeiro chame `pasta_projeto(nome="<projeto>")` com o cliente da conversa. Reutilize o mesmo nome em cada chat ou tarefa desse cliente. Ao trocar de cliente, selecione novamente. Confirme o nome se houver dúvida.
-- Confira `caminhos` na resposta. Flow, Gemini e Muse usam `~/Pictures/Google Flow/<projeto>/` para imagens, quadros e conferências. Em `~/Videos/Google Flow/<projeto>/` ficam brutos, montagens e áudio. Sem projeto, a pasta é `_sem-projeto`.
+- Confira `caminhos` na resposta. Flow, Gemini e Muse usam `~/Pictures/Google Flow/<projeto>/` para imagens, quadros e conferências. Em `~/Videos/Google Flow/<projeto>/` ficam brutos, montagens e áudio. Sem projeto definido, o MCP **recusa a geração** antes de abrir a aprovação. Se o projeto for incerto, pergunte. Não invente um nome só para liberar. Simulações, consultas e edição local continuam livres.
 - Use `pasta` somente para uma cópia extra solicitada. Informe os caminhos reais ao entregar. Para tarefas em fila, preserve o identificador e o orçamento.
 
 ## Google Labs, CLI e leitura de cotas
@@ -60,8 +60,17 @@ Leia [LIMITES.md](references/LIMITES.md) antes de usar um gerador. Consulte goog
 
 Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para medir o contexto de um comando autorizado. Não clique Run sem pedido específico. Diferencie uso no site sem chave, custo hipotético da API e limite diário por modelo. Live e Decisions têm apenas inspeção. Não assuma que um modelo pago está incluído no plano.
 
+## Quando o Gemini gera e o arquivo não chega
+
+- Não gere de novo. Chame `gemini_recuperar()`: reabre o chat já existente, baixa a imagem ou o vídeo e fecha o Edge. Não envia nada e não gasta cota. `listar=true` mostra os pendentes do projeto. Passe `chat_url` se o pedido for de outra sessão antiga.
+- O Edge continua fechando ao fim de cada chamada. O que fica guardado é só o link do chat, por 7 dias. Não mantenha o navegador aberto para esperar um arquivo.
+- A janela de aprovação fica à frente das outras e avisa quando faltam 2 minutos e 30 segundos. Se o prazo de 10 minutos acabar, nada foi enviado. Avise a pessoa e só peça de novo quando ela estiver no computador.
+
 ## Trabalhos simultâneos
 
+- O Edge dedicado fecha todas as abas ao fim de cada chamada, inclusive em erro ou cancelamento.
+  Não deixe abas abertas nem abra outro navegador para os mesmos serviços. A janela de login é a
+  única que a pessoa fecha.
 - Antes de produzir, consulte `google_quota`. A margem projetada do Gemini considera ambas as janelas.
   Fixe o serviço aprovado na execução para que uma mudança de cota não altere o custo.
 - O teto é obrigatório. Informe em todas as chamadas pagas do Flow, inclusive nas simulações,
@@ -284,3 +293,9 @@ Detalhes internos (chamadas, custos medidos, reCAPTCHA, o que fazer quando o sit
 ## Google Vids
 
 Para links docs.google.com/videos e pedidos de edição no Vids, leia [VIDS.md](references/VIDS.md). Use vids_inspecionar, vids_criar, vids_editar e vids_exportar no MCP google-flow. Confira a cena salva e o resultado. Não gere sem confirmação de custo e autorização.
+
+## Aprovações seguidas
+
+Na revisão compacta, só a pessoa escolhe o alcance. **Aceitar este** é o padrão. **Aceitar os próximos 10** inclui o atual mais dez seguintes. **Aceitar todos** cobre os envios compatíveis até meia-noite local. Ambas as opções contínuas terminam à meia-noite e funcionam entre projetos com orçamento definido para a mesma operação, modelo informado, destino registrado e custo em créditos informado. O conteúdo pode mudar e cobranças variáveis continuam possíveis. Cada envio reserva os limites normalmente. Lotes fechados têm confirmação separada. Para parar, abra **Limites locais → Revogar aprovações**. A autorização da janela não amplia a tarefa solicitada pelo usuário.
+
+Em Limites locais, o número em Revogar aprovações conta permissões contínuas ativas ao abrir o painel, sem revelar prompts. Consulte google_recursos para anúncios de modelos e studio_inspecionar para verificar o catálogo da conta.

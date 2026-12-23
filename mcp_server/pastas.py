@@ -36,6 +36,15 @@ def project() -> str:
     return _override.get() or _current["name"] or slug(os.environ.get("GOOGLE_FLOW_MCP_PROJECT", "")) or NO_PROJECT
 
 
+def require_project() -> str:
+    """Every generation belongs to a client: refuse before anything is opened, sent or reserved."""
+    name = project()
+    if name == NO_PROJECT:
+        raise ValueError("Projeto não definido. Chame pasta_projeto(nome=\"<projeto>\") e repita o pedido. "
+                         "Na dúvida, pergunte à pessoa. Nada enviado.")
+    return name
+
+
 def kind_for_ext(ext: str) -> str:
     ext = ext.lower().lstrip(".")
     return "video" if ext in VIDEO_EXT else "audio" if ext in AUDIO_EXT else "imagem"

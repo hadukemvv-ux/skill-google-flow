@@ -267,6 +267,54 @@ def _hidden() -> bool:
     return os.environ.get("GOOGLE_FLOW_MCP_SHOW", "0") != "1"
 
 
+def _leftover_browsers() -> list:
+    """Automated Edge processes still open on the MCP profile. Never matches the login window
+    (no debugging pipe) nor any Edge on another profile."""
+    try:
+        import psutil
+    except ImportError:
+        return []
+    alvo = os.path.normcase(os.path.abspath(PROFILE))
+    achados = []
+    for p in psutil.process_iter(["name"]):
+        if (p.info["name"] or "").lower() != "msedge.exe":
+            continue
+        try:
+            cmd = p.cmdline()
+            if not p.num_handles():  # already ended; Windows can keep it listed for minutes
+                continue
+        except (psutil.Error, OSError):
+            continue
+        if "--remote-debugging-pipe" not in cmd or any(a.startswith("--type=") for a in cmd):
+            continue
+        perfil = next((a.split("=", 1)[1] for a in cmd if a.startswith("--user-data-dir=")), "")
+        if perfil and os.path.normcase(os.path.abspath(perfil.strip('"'))) == alvo:
+            achados.append(p)
+    return achados
+
+
+def _close_leftovers(grace_s: float = 5) -> int:
+    """End what a closed session left behind. Call only while holding the profile lock."""
+    restos = _leftover_browsers()
+    if not restos:
+        return 0
+    import psutil
+    _, vivos = psutil.wait_procs(restos, timeout=grace_s)
+    arvore = []
+    for p in vivos:
+        try:
+            arvore += p.children(recursive=True) + [p]
+        except psutil.Error:
+            pass
+    for p in arvore:
+        try:
+            p.kill()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(arvore, timeout=5)
+    return len(vivos)
+
+
 class Flow:
     """One browser session. Use as `async with Flow() as f: ...`."""
 
@@ -324,9 +372,11 @@ class Flow:
             raise FlowError("Perfil não configurado: rode a ferramenta de login primeiro.")
         await self._acquire_profile()
         try:
+            # Holding the lock, any automated Edge on this profile was abandoned by a dead session.
+            await asyncio.to_thread(_close_leftovers, 0)
             return await self._launch()
         except BaseException:
-            self._release_profile()
+            await self._finish()
             raise
 
     async def _launch(self) -> "Flow":
@@ -339,19 +389,37 @@ class Flow:
                 str(PROFILE), channel="msedge", headless=self.headless, args=args,
                 viewport={"width": 1280, "height": 800}, accept_downloads=True)
         except Exception as e:  # profile in use by the login window, usually
-            await self._pw.stop()
             raise FlowError(f"Não consegui abrir o perfil do Edge ({e.__class__.__name__}). "
                             "Feche a janela de login do Edge e tente de novo.") from e
         self.page = self.ctx.pages[0] if self.ctx.pages else await self.ctx.new_page()
+        for extra in self.ctx.pages[1:]:  # tabs restored from an interrupted session
+            await extra.close()
         self.page.on("response", self._watch_quota)
         return self
 
     async def __aexit__(self, *exc) -> None:
+        await self._finish()
+
+    async def _finish(self) -> None:
+        """Close every tab and the browser, even if the call was cancelled halfway."""
+        t = asyncio.ensure_future(self._shutdown())
         try:
-            if self.ctx:
-                await self.ctx.close()
-            if self._pw:
-                await self._pw.stop()
+            await asyncio.shield(t)
+        except asyncio.CancelledError:
+            await t
+            raise
+
+    async def _shutdown(self) -> None:
+        # Closing the context closes all its tabs. Each step has a limit, so one that hangs or
+        # fails does not leave the next one undone.
+        try:
+            for alvo, metodo, limite in ((self.ctx, "close", 20), (self._pw, "stop", 10)):
+                if alvo:
+                    try:
+                        await asyncio.wait_for(getattr(alvo, metodo)(), limite)
+                    except Exception:
+                        pass
+            await asyncio.to_thread(_close_leftovers)
         finally:
             self._release_profile()
 

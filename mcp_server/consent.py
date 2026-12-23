@@ -1,6 +1,7 @@
 """Local, per-operation approval. No MCP method can approve or lift a ceiling."""
 
 import asyncio
+import hashlib
 import datetime
 import json
 import sqlite3
@@ -10,6 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 DB = Path.home() / ".google-flow-mcp" / "limites.sqlite3"
+WINDOW_S = 600  # how long the approval window waits for the person
 
 
 def bar(used, limit):
@@ -28,6 +30,9 @@ def connect():
         "CREATE TABLE IF NOT EXISTS rules(kind TEXT,pool TEXT,cap INTEGER,PRIMARY KEY(kind,pool))"
     )
     con.execute("CREATE TABLE IF NOT EXISTS batches(id TEXT PRIMARY KEY,day TEXT)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS approvals(scope TEXT PRIMARY KEY, day TEXT, remaining INTEGER)"
+    )
     return con
 
 
@@ -39,11 +44,19 @@ def ledger(period, key):
     return "ciclo" if key.startswith("Flow créditos até ") else period
 
 
+def active_count():
+    with closing(connect()) as c:
+        return c.execute(
+            "SELECT COUNT(*) FROM approvals WHERE day=? AND remaining<>0", (day(),)
+        ).fetchone()[0]
+
+
 def status():
     with closing(connect()) as c:
         values = snapshot(c)
         return {
             "mes_local": month(),
+            "aprovacoes_continuas_ativas": active_count(),
             "reservas": {
                 p: bar(u, l) for (k, p), (u, l) in values.items() if k != "dia"
             },
@@ -149,13 +162,73 @@ def listing(keys):
         ]
 
 
-def update(rows, values, date, *, reserve_now=False, batch=None):
+def approval_key(pool, details, credits, renewal):
+    # Store only a fingerprint, never prompts or URLs.
+    traits = {}
+
+    def visit(obj, path=""):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k in (
+                    "model",
+                    "modelo",
+                    "acao",
+                    "action",
+                    "destino",
+                    "documento",
+                    "resolution",
+                    "duration",
+                    "resolucao",
+                    "duracao",
+                    "mode",
+                    "modo",
+                ):
+                    traits[path + k] = v
+                elif isinstance(v, dict):
+                    visit(v, path + k + ".")
+
+    visit(details)
+    raw = json.dumps([pool, traits, credits, renewal], sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def revoke():
+    with closing(connect()) as c, c:
+        c.execute("DELETE FROM approvals")
+
+
+def update(
+    rows, values, date, *, reserve_now=False, batch=None, scope=None, mode="one"
+):
+    if mode != "one" and (
+        mode not in ("auto", "ten", "all")
+        or not scope
+        or batch is not None
+        or not reserve_now
+    ):
+        raise ValueError("Aprovação inválida.")
+
     if len(rows) != len(values) or not rows:
         raise ValueError("Lista incompleta.")
     with closing(connect()) as c, c:
         c.execute("BEGIN IMMEDIATE")
         if date != day():
             raise ValueError("Dia alterado. Reabra a central.")
+        if mode == "auto":
+            grant = c.execute(
+                "SELECT remaining FROM approvals WHERE scope=? AND day=?", (scope, date)
+            ).fetchone()
+            if not grant or grant[0] not in (-1, *range(1, 11)):
+                return False
+            if any(
+                v is None or v != r["cap"] or r["used"] + r["qty"] > v
+                for r, v in zip(rows, values)
+            ):
+                return False
+            if grant[0] > 0:
+                c.execute(
+                    "UPDATE approvals SET remaining=remaining-1 WHERE scope=?", (scope,)
+                )
         current = snapshot(c)
         for row, cap in zip(rows, values):
             kind, key = row["kind"], row["key"]
@@ -183,11 +256,21 @@ def update(rows, values, date, *, reserve_now=False, batch=None):
                       DO UPDATE SET used=used+excluded.used,cap=excluded.cap""",
                 (bucket(kind), key, qty, cap),
             )
+        if mode in ("ten", "all"):
+            c.execute("DELETE FROM approvals WHERE day<>?", (date,))
+            c.execute(
+                "INSERT OR REPLACE INTO approvals VALUES(?,?,?)",
+                (scope, date, 10 if mode == "ten" else -1),
+            )
+        elif scope and mode == "one":
+            c.execute("DELETE FROM approvals WHERE scope=?", (scope,))
         if batch:
             try:
                 c.execute("INSERT INTO batches VALUES(?,?)", (batch, date))
             except sqlite3.IntegrityError:
                 raise ValueError("Identificador de lote já reservado.") from None
+
+    return True
 
 
 def authorize(
@@ -195,6 +278,9 @@ def authorize(
 ):
     import pastas
 
+    # Watching a finished file creates nothing, so it does not need a project folder.
+    if not project and pool != "API video_watch":
+        project = pastas.require_project()
     project = project or pastas.project()
     if (
         type(credits) != int
@@ -210,6 +296,16 @@ def authorize(
         raise ValueError("Renovação não confirmada")
     date = day()
     rows = listing(scopes(pool, project, quantity, credits, renewal))
+    scope = (
+        approval_key(pool, details, credits, renewal)
+        if batch is None and quantity == 1
+        else None
+    )
+    if scope and update(
+        rows, [r["cap"] for r in rows], date, reserve_now=True, scope=scope, mode="auto"
+    ):
+        return
+    mode = "one"
     payload = dict(
         date=date,
         rows=rows,
@@ -225,17 +321,40 @@ def authorize(
             input=json.dumps(payload, ensure_ascii=True),
             capture_output=True,
             text=True,
-            timeout=610,
+            timeout=WINDOW_S + 30,
             check=True,
         )
+        if not r.stdout.strip():
+            raise ValueError("Janela de confirmação fechada sem aprovar. Nada enviado.")
         values = json.loads(r.stdout)
+        if isinstance(values, dict) and values.get("status") == "expirou":
+            raise subprocess.TimeoutExpired("consent", WINDOW_S)
+        if isinstance(values, dict) and scope:
+            mode = values["mode"]
+            if mode not in ("ten", "all"):
+                raise ValueError()
+            values = values["caps"]
         if not isinstance(values, list):
-            raise ValueError()
+            raise ValueError("Sem confirmação local válida. Nada enviado.")
+    except subprocess.TimeoutExpired:
+        raise ValueError(
+            f"O prazo de {WINDOW_S // 60} minutos para aprovar acabou. Nada enviado, nada gasto. "
+            "Avise a pessoa e só peça de novo quando ela estiver no computador."
+        ) from None
+    except subprocess.CalledProcessError:
+        raise ValueError(
+            "A janela de confirmação falhou ao abrir. Nada enviado."
+        ) from None
+    except ValueError as e:
+        text = str(e)
+        if not text.endswith("Nada enviado."):
+            text = "Sem confirmação local válida. Nada enviado."
+        raise ValueError(text) from None
     except Exception:
         raise ValueError("Sem confirmação local válida. Nada enviado.") from None
     if credits and datetime.datetime.fromisoformat(renewal) <= datetime.datetime.now():
         raise ValueError("Ciclo alterado.")
-    update(rows, values, date, reserve_now=True, batch=batch)
+    update(rows, values, date, reserve_now=True, batch=batch, scope=scope, mode=mode)
 
 
 async def ask(*args):

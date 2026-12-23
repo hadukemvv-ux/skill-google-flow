@@ -32,6 +32,11 @@ def register(mcp):
             raise ValueError("Tipo desconhecido")
         result={"envios":0,"aviso":"Catálogo informativo. Não garante acesso, gratuidade nem saldo."}
         if tipo!="cli":
+            result["ai_studio"] = {
+                "anuncio": "Gemini Helium (gemini-helium), 18/12/2026",
+                "fonte": "https://aistudio.google.com/docs/changelog#12-18-2026",
+                "verificacao": "Use studio_inspecionar(catalogo=True). Confirme acesso, cota e chave no perfil antes de propor uso. Sem troca automática.",
+            }
             result["edge"]={"Pomelli":"pomelli_perfil","Gemini Notebook":"notebooklm_ler","Stitch":"stitch_projeto","Flow Music":"flow_music_biblioteca"}
             result["labs"]={k:dict(uso=v[0],exemplo=v[1],fonte=v[2]) for k,v in LABS.items()}
         if tipo!="labs":

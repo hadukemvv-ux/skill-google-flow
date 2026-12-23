@@ -14,6 +14,7 @@ import flow_driver as d
 
 class Tests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.enterContext(patch.dict(d.pastas._current, name="exemplo"))
         folder=self.enterContext(tempfile.TemporaryDirectory())
         home=Path(folder)
         self.enterContext(patch.object(consent,"DB",home/"caps.db"))

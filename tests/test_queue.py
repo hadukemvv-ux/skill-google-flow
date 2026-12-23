@@ -26,6 +26,7 @@ def usage(cur, week):
 
 class TestQueue(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.enterContext(patch.dict(d.pastas._current, name="exemplo"))
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
