@@ -67,6 +67,17 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
 - O Edge continua fechando ao fim de cada chamada. O que fica guardado é só o link do chat, por 7 dias. Não mantenha o navegador aberto para esperar um arquivo.
 - A janela de aprovação fica à frente das outras e avisa quando faltam 2 minutos e 30 segundos. Se o prazo de 10 minutos acabar, nada foi enviado. Avise a pessoa e só peça de novo quando ela estiver no computador.
 
+## Imagem com as novidades de dezembro/2026
+
+- **Escolha pela cota.** Antes de cada tarefa de imagem chame google_quota e leia `imagem`: quanto resta da franquia diária do Flow (estimativa local), a janela do Gemini e a `sugestao`. A sugestão não autoriza nem envia.
+- **O Flow não é ilimitado.** No AI Pro o Nano Banana 3 dá 150 imagens por dia em 1K ou 75 em 2K, renovadas 24 h depois da primeira. Rascunho vai em `modelo="nb2.1"` ou `"nb2lite"` (1.000 por dia, franquia separada). Peça final em `"nb3"`. O Nano Banana Pro saiu do Flow em 22/12/2026.
+- **Fundo transparente:** gemini_generate_image com `transparente=true`. O arquivo é conferido. Se vier `transparencia_real=false`, avise e não reenvie sozinho.
+- **Variações:** gemini_generate_image com `quantidade` de 2 a 10 num envio só. Cada uma gasta a janela do Gemini, então combine o número antes.
+- **Trocar só um pedaço ou acertar a cor:** flow_edit_image com marcação e o código no comentário, como "mude o guardanapo para #1A73E8". Em foto real de prato, diga em `keep` que a comida fica idêntica.
+- **Marca:** salve uma vez com google_estilos (cores com código, fontes, regras, até 3 imagens) e passe `estilo="nome"` no Flow ou no Gemini. Use só valores que a pessoa deu ou aprovou.
+- **O site mudou?** google_conferir_tela lê os nomes dos botões sem gerar nada.
+- **Planilha e arquivos .md do Drive** não têm integração aqui. google_recursos(tipo="novidades") mostra limites e fontes.
+
 ## Trabalhos simultâneos
 
 - O Edge dedicado fecha todas as abas ao fim de cada chamada, inclusive em erro ou cancelamento.
@@ -103,7 +114,7 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
    ritmo ou "sem música", ambiente, efeito em cada momento); sem foto de referência, também
    cenário e luz; edição com o que muda e **o que manter**. Números batem adjetivos (50 mm,
    3200 K, 0–2 s). Antes de gerar, mostre o comando final ao usuário quando houver custo.
-4. **Imagem exige escolha e confirmação** (`flow_generate_image`, `flow_edit_image`, `flow_zoom_out`). Resolva
+4. **Imagem exige escolha, franquia e confirmação** (`flow_generate_image`, `flow_edit_image`, `flow_zoom_out`). Resolva
    tudo o que der na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
    Use o salvamento automático. Para afastar a câmera use `flow_zoom_out` (pedir
    "zoom out" no `flow_generate_image` devolve a mesma foto). Foto local que não veio do Flow:

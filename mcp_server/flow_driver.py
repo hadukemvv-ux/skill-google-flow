@@ -23,6 +23,7 @@ from playwright.async_api import BrowserContext, Page, Response, async_playwrigh
 HOME = Path(os.environ.get("GOOGLE_FLOW_MCP_HOME", Path.home() / ".google-flow-mcp"))
 PROFILE = HOME / "edge-profile"
 STATE = HOME / "state.json"
+import cotas_imagem
 import pastas
 
 OUT = pastas.BASE  # root only: files go to pastas.out_dir(kind), <projeto>/<tipo>
@@ -60,8 +61,24 @@ VIDEO_MODELS = {
     "omni": re.compile(r"^\s*omni\b", re.I),        # Omni 1.2 Flash: default, best quality (720p = 24 cr)
     "veo_lite": re.compile(r"^\s*veo 3\.1\s*-\s*lite", re.I),  # economy (10 cr)
 }
+IMAGE_MODELS = {  # the picker text can run straight into an icon name ("Nano Banana 3arrow_drop_down")
+    "nb3": re.compile(r"nano\s*banana\s*3(?!\.?\d)", re.I),
+    "nb2.1": re.compile(r"nano\s*banana\s*2\.1", re.I),
+    "nb2lite": re.compile(r"nano\s*banana\s*2\s*lite", re.I),
+}
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX_COST = re.compile(r"usar\s+(\d+)\s*cr[ée]ditos?|use\s+(\d+)\s*credits?", re.I)
+
+
+# Control names only (no chat list, no page text), to check the labels after Google changes a page.
+JS_CONTROLS = """() => { const seen = new Set();
+  const root = document.querySelectorAll('main, [role=main], [role=dialog], [role=menu], .cdk-overlay-container');
+  for (const r of (root.length ? root : [document.body]))
+    for (const e of r.querySelectorAll('button,[role=button],[role=radio],[role=tab],[role=menuitem],[role=menuitemradio],[role=textbox]')) {
+      if (!e.offsetParent) continue;
+      const name = (e.getAttribute('aria-label') || e.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+      if (name) seen.add((e.getAttribute('role') || 'button') + ': ' + name); }
+  return [...seen].slice(0, 150); }"""
 
 
 class FlowError(RuntimeError):
@@ -463,7 +480,52 @@ class Flow:
         m = RX_COST.search(txt)
         return int(next(g for g in m.groups() if g)) if m else -1
 
-    async def ensure_image_mode(self, aspect: str = "16:9", count: int = 1, resolution: str = "2K") -> int:
+    async def _pick_image_model(self, modelo: str) -> None:
+        """Flow remembers the last model, so check it on every call. Free drafts have their own daily pool."""
+        page, rx = self.page, IMAGE_MODELS[modelo]
+        picker = page.locator("button,[role=button]").filter(has_text="arrow_drop_down")
+        picker = picker.filter(has_text=re.compile(r"nano\s*banana", re.I)).first
+        if not await picker.count():
+            if modelo == "nb3":
+                return  # single-model layout: nothing to choose
+            raise FlowError("O Flow não mostrou o seletor de modelo de imagem. Nada enviado.")
+        if rx.search(await picker.inner_text()):
+            return
+        await picker.click()
+        await page.wait_for_timeout(800)
+        item = page.get_by_role("menuitem", name=rx).or_(page.get_by_role("menuitemradio", name=rx))
+        if not await item.count():
+            await page.keyboard.press("Escape")
+            raise FlowError(f"O Flow não ofereceu o modelo {modelo}. Nada enviado.")
+        await item.first.click()
+        await page.wait_for_timeout(1000)
+        if not rx.search(await picker.inner_text()):
+            raise FlowError(f"Não consegui escolher o modelo {modelo}. Nada enviado.")
+
+    def _count_images(self, modelo: str, resolution: str, n: int = 1) -> None:
+        """Local tally for the daily allowance. Never lets a bookkeeping error hide a finished image."""
+        try:
+            with _update() as state:
+                cotas_imagem.anotar(state, modelo, resolution, n)
+        except Exception:
+            pass
+
+    async def inspect_ui(self) -> dict:
+        """Names of the controls in the image settings panel. Reads only, sends nothing."""
+        page = self.page
+        await self.open_project()
+        await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
+        await page.wait_for_timeout(1500)
+        tab = page.get_by_role("radio", name=RX_IMAGE_TAB).first
+        if await tab.count() and await tab.get_attribute("aria-checked") != "true":
+            await tab.click()
+            await page.wait_for_timeout(700)
+        found = await page.evaluate(JS_CONTROLS)
+        await page.keyboard.press("Escape")
+        return {"tela": "flow", "envios": 0, "controles": found}
+
+    async def ensure_image_mode(self, aspect: str = "16:9", count: int = 1, resolution: str = "2K",
+                                modelo: str = "nb3") -> int:
         """Open the prompt-bar settings, switch to image, pick options, return the credit cost shown."""
         page = self.page
         image_tab = page.get_by_role("radio", name=RX_IMAGE_TAB).first
@@ -480,6 +542,7 @@ class Flow:
         if await image_tab.get_attribute("aria-checked") != "true":
             await image_tab.click()
             await page.wait_for_timeout(700)
+        await self._pick_image_model(modelo)
         # Options live in radio groups; scope to them so item cards ("16:9" etc.) are not hit.
         groups = page.locator("[role=radiogroup]")
         for label in (resolution.upper(), f"x{count}"):
@@ -616,11 +679,13 @@ class Flow:
     # ---------- actions ----------
     async def generate_image(self, prompt: str, aspect: str = "16:9", count: int = 1,
                              resolution: str = "2K", timeout_s: int = 180,
-                             references: list[str] | None = None) -> dict:
+                             references: list[str] | None = None, modelo: str = "nb3") -> dict:
         if aspect not in IMAGE_ASPECTS:
             raise FlowError(f"Formato de imagem inválido: {aspect}. Opções: {', '.join(IMAGE_ASPECTS)}.")
+        if modelo not in IMAGE_MODELS:
+            raise FlowError(f"Modelo de imagem inválido: {modelo}. Opções: {', '.join(IMAGE_MODELS)}.")
         await self.open_project()
-        cost = await self.ensure_image_mode(aspect, count, resolution)
+        cost = await self.ensure_image_mode(aspect, count, resolution, modelo)
         if cost != 0:
             raise FlowError(f"O Flow diz que esta geração custaria {cost} créditos; esperado 0 para imagem. Abortei.")
         page = self.page
@@ -635,11 +700,12 @@ class Flow:
         await page.keyboard.insert_text(self._prompt_line(prompt))
         got = await self._submit_images(lambda: page.locator("button[type=submit]").last.click(),
                                         count, timeout_s, exclude=tuple(ref_ids))
+        self._count_images(modelo, resolution, len(got))
         urls = [u for us, _ in got for u in us]
         item_id = got[0][1]
         _set_last_item(item_id)
         files = _remember(await self._download(urls, prompt, "jpg"), item_id)
-        return {"files": files, "credits_cost": 0, "item_id": item_id}
+        return {"files": files, "credits_cost": 0, "item_id": item_id, "modelo": modelo}
 
     async def generate_images(self, prompts: list[str], aspect: str = "16:9", resolution: str = "2K",
                               timeout_s: int = 300) -> dict:
@@ -794,6 +860,7 @@ class Flow:
         old = set(re.findall(UUID, await self.page.evaluate("() => location.href"))) | {source, item_id}
         old |= set(st.get("files", {}).values()) | {st.get("last_item_id")}
         got = await self._submit_images(target.click, 1, timeout_s, exclude=tuple(i for i in old if i))
+        self._count_images("nb3", "2K")
         urls, new_id = got[0]
         if new_id:
             with _update() as state:

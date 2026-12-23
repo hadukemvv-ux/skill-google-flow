@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 import pastas
-from flow_driver import Flow, FlowError, _load_state, _update
+from flow_driver import JS_CONTROLS, Flow, FlowError, _load_state, _update
 
 GEMINI = "https://gemini.google.com/app"
 RX_DOWNLOAD = re.compile(r"transferir imagem no tamanho original|baixar imagem em tamanho original|"
@@ -74,6 +74,14 @@ JS_MEDIA = """() => {
     && i.naturalHeight >= 256 && /^(blob:|data:image\\/|https:\\/\\/[^/]*googleusercontent\\.com\\/)/.test(i.currentSrc || i.src));
   const i = ok.pop();
   return i ? {kind: 'imagem', src: i.currentSrc || i.src} : null; }"""
+JS_IMAGES = """() => {
+  const r = [...document.querySelectorAll('model-response')].pop();
+  if (!r) return [];
+  return [...new Set([...r.querySelectorAll('img')].filter(i => i.complete && i.naturalWidth >= 256
+    && i.naturalHeight >= 256 && /^(blob:|data:image\\/|https:\\/\\/[^/]*googleusercontent\\.com\\/)/.test(i.currentSrc || i.src))
+    .map(i => i.currentSrc || i.src))]; }"""
+MAX_IMAGES = 10  # one request, Google AI Pro and Ultra (4 without them)
+SCREENS = {"gemini_imagens": "https://gemini.google.com/images", "gemini_estilos": "https://gemini.google.com/library/styles/create"}
 JS_FETCH = """async src => { const b = await (await fetch(src)).blob();
   return await new Promise((ok, no) => { const f = new FileReader(); f.onerror = no;
     f.onload = () => ok(f.result.split(',')[1]); f.readAsDataURL(b); }); }"""
@@ -88,6 +96,22 @@ def _media_ext(data: bytes) -> str | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "webp"
     return "mp4" if data[4:8] == b"ftyp" else None
+
+
+def _alpha(path) -> bool:
+    """True only when part of the picture is really see-through (a drawn checkerboard is not)."""
+    from PIL import Image
+    with Image.open(path) as im:
+        if "A" not in im.getbands() and "transparency" not in im.info:
+            return False
+        return im.convert("RGBA").getchannel("A").getextrema()[0] < 128
+
+
+def image_request(prompt: str, aspect: str, quantidade: int = 1, transparente: bool = False) -> str:
+    what = f"Generate {quantidade} separate images, each a different variation" if quantidade > 1 else "Generate an image"
+    bg = (" on a fully transparent background, PNG with a real alpha channel, no backdrop, no drawn checkerboard"
+          if transparente else "")
+    return f"{what} ({aspect} aspect ratio){bg}: {prompt}"
 
 
 def _original_size(url: str) -> str:
@@ -135,6 +159,62 @@ class Gemini(Flow):
                     "que só baixa e não gasta cota.")
         return " O pedido pode ter sido enviado. Não gere de novo antes de conferir o histórico do Gemini."
 
+    async def _fetch(self, src: str, want_video: bool = False) -> bytes | None:
+        """The media itself, original size first. None when nothing valid came back."""
+        for url in dict.fromkeys((src if want_video else _original_size(src), src)):
+            try:
+                if url.startswith("http"):
+                    r = await self.ctx.request.get(url, timeout=120000)
+                    got = await r.body() if r.ok else b""
+                else:
+                    got = base64.b64decode(await self.page.evaluate(JS_FETCH, url))
+                if (_media_ext(got) == "mp4") == want_video and _media_ext(got):
+                    return got
+            except Exception:
+                continue
+        return None
+
+    @staticmethod
+    def _write(data: bytes, name: str, want_video: bool = False) -> Path:
+        ext = _media_ext(data)
+        slug = re.sub(r"[^a-z0-9]+", "_", name.lower())[:40].strip("_") or "gemini"
+        mark = "gemini_video" if want_video else "gemini"
+        path = pastas.out_dir(pastas.kind_for_ext(ext)) / f"{time.strftime('%Y%m%d-%H%M%S')}_{mark}_{slug}.{ext}"
+        if path.exists():
+            path = path.with_stem(f"{path.stem}_{time.time_ns()}")
+        path.write_bytes(data)
+        return path
+
+    async def _save_images(self, srcs: list[str], name: str) -> dict:
+        """Save every picture of the newest answer. The chat stays pending while one is missing."""
+        files, lost = [], 0
+        for src in srcs:
+            data = await self._fetch(src)
+            if data is None:
+                lost += 1
+            else:
+                files.append(str(self._write(data, name)))
+        if not files:
+            raise FlowError("As imagens apareceram no Gemini, mas não consegui baixar." + self._hint())
+        out = {"files": files, "chat_url": self.page.url.split("?")[0], "baixado_por": "arquivo exibido no chat"}
+        if lost:
+            out["aviso"] = f"{lost} imagem(ns) não baixaram." + self._hint()
+        elif self._tracked:
+            try:
+                _set_pending(self._tracked, None)
+            except Exception:
+                pass  # the files are already saved
+        return out
+
+    async def inspect_ui(self, tela: str = "gemini_imagens") -> dict:
+        """Names of the controls of a Gemini page. Reads only, sends nothing."""
+        await self.page.goto(SCREENS[tela], wait_until="domcontentloaded")
+        if "accounts.google.com" in self.page.url:
+            raise FlowError("Não está logado no Google neste perfil: rode a ferramenta de login.")
+        await self.page.wait_for_timeout(5000)
+        return {"tela": tela, "envios": 0, "endereco": self.page.url.split("?")[0],
+                "controles": await self.page.evaluate(JS_CONTROLS)}
+
     async def _save_media(self, media: dict, name: str) -> dict:
         """Save what the newest answer shows: Gemini's own button first, then the media itself."""
         page = self.page
@@ -159,29 +239,10 @@ class Gemini(Flow):
             except Exception:
                 continue
         if data is None:
-            src = media["src"]
-            for url in dict.fromkeys((src if want_video else _original_size(src), src)):
-                try:
-                    if url.startswith("http"):
-                        r = await self.ctx.request.get(url, timeout=120000)
-                        got = await r.body() if r.ok else b""
-                    else:
-                        got = base64.b64decode(await page.evaluate(JS_FETCH, url))
-                    if (_media_ext(got) == "mp4") == want_video and _media_ext(got):
-                        data, how = got, "arquivo exibido no chat"
-                        break
-                except Exception:
-                    continue
+            data, how = await self._fetch(media["src"], want_video), "arquivo exibido no chat"
         if data is None:
             raise FlowError("A mídia apareceu no Gemini, mas não consegui baixar." + self._hint())
-        ext = _media_ext(data)
-        slug = re.sub(r"[^a-z0-9]+", "_", name.lower())[:40].strip("_") or "gemini"
-        mark = "gemini_video" if want_video else "gemini"
-        folder = pastas.out_dir(pastas.kind_for_ext(ext))
-        path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}_{mark}_{slug}.{ext}"
-        if path.exists():
-            path = path.with_stem(f"{path.stem}_{time.time_ns()}")
-        path.write_bytes(data)
+        path = self._write(data, name, want_video)
         out = {"files": [str(path)], "chat_url": page.url.split("?")[0], "baixado_por": how}
         if not want_video:
             try:
@@ -217,6 +278,9 @@ class Gemini(Flow):
             await page.wait_for_timeout(1000)
         await page.wait_for_timeout(1000)
         media = await page.evaluate(JS_MEDIA) or media
+        srcs = await page.evaluate(JS_IMAGES) if media["kind"] == "imagem" else []
+        if len(srcs) > 1:
+            return {**await self._save_images(srcs, note.get("pedido") or "recuperado"), "recuperado": True, "envios": 0}
         return {**await self._save_media(media, note.get("pedido") or "recuperado"), "recuperado": True, "envios": 0}
 
     async def _open_chat(self) -> None:
@@ -236,8 +300,11 @@ class Gemini(Flow):
         return re.sub(r"\s+", " ", txt or "").strip()
 
     async def generate_image(self, prompt: str, aspect: str = "16:9", timeout_s: int = 240,
-                             references: list[str] | None = None) -> dict:
-        """Ask Gemini (Nano Banana) for one image and save the original-size file."""
+                             references: list[str] | None = None, quantidade: int = 1,
+                             transparente: bool = False) -> dict:
+        """One request to Gemini (Nano Banana 3): 1 to 10 images, optionally with a transparent background."""
+        if type(quantidade) is not int or not 1 <= quantidade <= MAX_IMAGES:
+            raise FlowError(f"quantidade deve ser de 1 a {MAX_IMAGES}. Nada enviado.")
         page = self.page
         q=(await self.quota()).get("gemini",{})
         if any((q.get(k) or {}).get("used_pct") is None or q[k]["used_pct"]>=GEMINI_LIMIT_PCT for k in ("weekly","current_5h")):
@@ -251,12 +318,20 @@ class Gemini(Flow):
         before = await answers.count()
         await page.locator(BOX).first.click()
         field=page.locator(BOX).first
-        line=self._prompt_line(f"Generate an image ({aspect} aspect ratio): {prompt}")
+        line=self._prompt_line(image_request(prompt, aspect, quantidade, transparente))
         await field.fill(line)
         if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
             raise FlowError("Comando divergente. Nada enviado.")
         await field.press("Enter")
+        timeout_s += 45 * (quantidade - 1)
         deadline = time.monotonic() + timeout_s
+        if quantidade > 1:
+            srcs = await self._wait_images(answers, before, quantidade, deadline, prompt)
+            result = await self._save_images(srcs, prompt)
+            if len(srcs) < quantidade:
+                result["aviso"] = (f"Pedidas {quantidade}, o Gemini mostrou {len(srcs)}. Não reenviei. "
+                                   + result.get("aviso", "")).strip()
+            return self._check_alpha(result) if transparente else result
         media = None
         while True:
             await page.wait_for_timeout(2000)
@@ -272,7 +347,34 @@ class Gemini(Flow):
                 said = (await self._last_response_text())[:300]
                 raise FlowError("Não reconheci imagem na resposta do Gemini." + self._hint()
                                 + (f" Resposta: {said}" if said else ""))
-        return await self._save_media(media, prompt)
+        result = await self._save_media(media, prompt)
+        return self._check_alpha(result) if transparente else result
+
+    async def _wait_images(self, answers, before: int, wanted: int, deadline: float, prompt: str) -> list[str]:
+        """Wait for all pictures. When fewer arrive and nothing changes for 40 s, take what is there."""
+        last, still = [], 0
+        while True:
+            await self.page.wait_for_timeout(2000)
+            self._track(prompt, "imagem")
+            now = await self.page.evaluate(JS_IMAGES) if await answers.count() > before else []
+            still = still + 1 if now and now == last else 0
+            last = now
+            if now and ((len(now) >= wanted and still) or still >= 20):
+                return now[:wanted]
+            if time.monotonic() > deadline:
+                if now:
+                    return now[:wanted]
+                said = (await self._last_response_text())[:300]
+                raise FlowError("Não reconheci imagem na resposta do Gemini." + self._hint()
+                                + (f" Resposta: {said}" if said else ""))
+
+    @staticmethod
+    def _check_alpha(result: dict) -> dict:
+        solid = [Path(f).name for f in result["files"] if not _alpha(f)]
+        result["transparencia_real"] = not solid
+        if solid:
+            result["conferir"] = "Sem transparência de verdade em: " + ", ".join(solid) + ". Não reenviei."
+        return result
 
 
     # ---------------------------------------------------------------- quota

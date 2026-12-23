@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 Task = Literal["campanha", "roteiro", "imagem", "video", "edicao", "musica", "voz",
-               "legendas", "revisao", "site", "automacao", "codigo", "cotas"]
+               "legendas", "revisao", "site", "automacao", "codigo", "planilha", "documento", "cotas"]
 Mode = Literal["local", "leitura", "edicao", "geracao", "api", "catalogo"]
 
 
@@ -32,7 +32,7 @@ STUDIO = Option("AI Studio web", "geracao", ("studio_inspecionar", "studio_promp
                 "Sem chave. Limite diário do Playground desconhecido. Preparar já leva o texto ao site.",
                 "Escolher o ID do modelo e limitar a entrada em tokens ou caracteres para Lyria.")
 FLOW_IMAGE = Option("Flow imagem", "geracao", ("flow_generate_image",),
-                    "Apenas x1 com preço zero confirmado na tela e liberação humana.",
+                    "Apenas x1 com preço zero confirmado na tela e liberação humana. Franquia diária em google_quota.",
                     "Obter um quadro com referências autorizadas.")
 FLOW_VIDEO = Option("Flow vídeo", "geracao", ("flow_frames_video", "flow_ingredients_video", "flow_animate_image"),
                     "Simular preço. Fixar orçamento do lote, teto por chamada e teto do ciclo.",
@@ -40,7 +40,8 @@ FLOW_VIDEO = Option("Flow vídeo", "geracao", ("flow_frames_video", "flow_ingred
 GEM_VIDEO = Option("App Gemini", "geracao", ("gemini_generate_video",),
                    "Verificar as duas janelas e desativação de excedentes.", "Um vídeo no app.")
 GEM_IMAGE = Option("App Gemini", "geracao", ("gemini_generate_image",),
-                   "Verificar as duas janelas e desativação de excedentes.", "Uma imagem no app.")
+                   "Verificar as duas janelas e desativação de excedentes.",
+                   "Até 10 variações num envio ou fundo transparente.")
 API_TTS = Option("Gemini API", "api", ("gemini_tts",),
                  "Chave e cobrança possíveis. Sem repetição.", "Sintetizar uma fala autorizada.")
 API_WATCH = Option("Gemini API", "api", ("video_watch",),
@@ -73,6 +74,8 @@ ROUTES = {
     "automacao": (CLI, external("gwscli", "Consultar capacidades das APIs do Workspace."),
                   external("clasp", "Versionar Apps Script.")),
     "codigo": (CLI, BARS, external("Antigravity", "Revisar cotas de grupo antes de iniciar uma tarefa.")),
+    "planilha": (external("Google Sheets, Preencher com Gemini", "Até 3.000 células com fonte. Feito na planilha, fora do MCP."),),
+    "documento": (external("Arquivos .md no Drive", "Editar pelo conector do Drive do cliente."),),
     "cotas": (BARS, CLI),
 }
 

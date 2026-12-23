@@ -50,6 +50,12 @@ Exemplo de plano para documento autorizado com duas cenas
 - preparar com painel e valor confere o comando sem enviar. Use executar=true para preencher o campo temporariamente. Para narração e avatar, informe também voz com o nome selecionado e valor com o roteiro exato. Não confunda roteiro salvo com áudio sintetizado.
 - gerar só no último passo, com autorização explícita e geracao_autorizada=true. Confira custo e cota antes. Se não houver preço ou condição de uso clara, pare. Não deduza a franquia do Vids pelas cotas do Flow. Use botao exato e, para vídeo, configuracao igual ao rótulo completo das definições. O retorno confirma o clique, não a renderização. Não repita após dúvida ou timeout.
 
+## Franquia de vídeos com IA
+
+Conferido em 23/12/2026. O modelo é o Omni 1.2 Flash, com clipes de até 15 s, imagens de referência e ampliação para 1080p. O Google [anunciou 25 vídeos por mês](https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026/) até 31/01/2027 para qualquer conta. Para o AI Pro, um [levantamento de terceiros](https://www.toolcolumn.com/learn/google-vids-limits-by-plan) de novembro cita 500 segundos por mês, sem confirmação nossa. Leia o painel de vídeo com vids_inspecionar antes de gerar e mostre o que ele informar. A franquia é separada dos créditos do Flow.
+
+O clipe gerado fica na cena do documento. Para baixar, confira a cena com vids_inspecionar e use vids_exportar.
+
 ## Validação local
 
 Testados no Edge com o MCP local e em um documento separado: leitura, seleção de cena, renomeação, nova cena, título, roteiro, seleção de voz e avatar, inserção e movimento de forma, preparação de três comandos e exportação MP4. O exemplo de 10 segundos é silencioso. O editor nativo abre pelo link. Não há editor incorporado no chat.

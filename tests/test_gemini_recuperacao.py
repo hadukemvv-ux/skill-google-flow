@@ -72,6 +72,14 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(r["recuperado"]); self.assertEqual(g.pending(), [])
         self.assertIsNone(await self.o.page.evaluate("window.sent ?? null"))
 
+    async def test_three_images_in_one_request(self):
+        imgs = "".join(f'<img src="https://lh3.googleusercontent.com/gg/tok{i}=s512">' for i in range(3))
+        self.html = page_html(imgs, answer=False)
+        r = await self.o.generate_image("pizza", timeout_s=20, quantidade=3, transparente=True)
+        self.assertEqual(len(set(r["files"])), 3)
+        self.assertFalse(r["transparencia_real"])
+        self.assertEqual(await self.o.page.evaluate("window.sent"), 1)
+
     async def test_text_only_answer(self):
         self.html = page_html("", answer=False)
         with self.assertRaises(d.FlowError) as e:

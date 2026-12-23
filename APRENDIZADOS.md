@@ -13,7 +13,7 @@ linha e cite a data.
 
 - **Pergunte, não deduza.** No hambúrguer da Lá de Casa, o "queijo" era cream cheese e a "batata
   palha" era farofa de bacon. Nome, ingredientes, preço e texto da marca vêm do usuário.
-- **Imagem resolve, vídeo só anima.** Imagem é grátis e ilimitada no Flow PRO; vídeo gasta.
+- **Imagem resolve, vídeo só anima.** Imagem não gasta crédito no Flow, mas tem franquia diária (150 em 1K ou 75 em 2K no AI Pro); vídeo gasta crédito.
   Acerte ingredientes, layout e quadros na imagem antes de pagar o vídeo.
 - **Custo antes:** `dry_run` em todo vídeo. A trava `max_credits` já salvou uma edição que
   custaria 42 em vez de 24 (12/12).

@@ -25,6 +25,13 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 
 **[Guia da central](skills/google-flow/references/CENTRAL.md)** · [Cotas e aprovação](skills/google-flow/references/LIMITES.md) · [Editor Vids](skills/google-flow/references/VIDS.md) · [Google Labs e terminal](skills/google-flow/references/LABS-CLI.md) · [Referência das ferramentas](docs/FERRAMENTAS.md)
 
+## Novidades 2.8.0
+
+- Imagem com fundo transparente e até 10 variações por envio no Gemini (Nano Banana 3).
+- Estilos de marca salvos no computador, usados no Flow e no Gemini com `estilo="nome"`.
+- `google_quota` mostra a franquia diária de imagens do Flow e sugere onde sobra mais.
+- Rascunhos no Flow com Nano Banana 2.1 ou 2 Lite, que têm franquia separada.
+
 ## Começar sem consumir cota
 
 Peça ao agente “Compare formas de transformar fotos aprovadas em um anúncio vertical. Só planeje, sem abrir serviços”. A ferramenta `google_planejar` compara rotas localmente. O catálogo identifica o que é uma integração e o que ainda exige uso externo.

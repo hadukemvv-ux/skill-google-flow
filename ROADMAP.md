@@ -1,5 +1,13 @@
 # Roadmap
 
+## 2.8.0 · Novidades do Google de dezembro/2026
+
+- Feito e testado sem rede: franquia diária de imagens, sugestão entre Flow e Gemini, modelo de rascunho no Flow, fundo transparente conferido, até 10 variações por envio, estilos de marca locais e leitura dos botões das telas.
+- [ ] Teste real no Windows com `scripts/teste_real.py`: seletor de modelo do Flow, transparência e lote no Gemini.
+- [ ] Mapear no Flow: Extrair (remover fundo), Cor e camadas, com os nomes reais dos botões.
+- [ ] Gerar e exportar um clipe do Vids e anotar a franquia que o painel mostrar.
+- Fora do MCP: Preencher com Gemini no Sheets e arquivos .md no Drive.
+
 ## 2.5.0 · Minhas criações
 
 Acervo local com origem, projetos, favoritos e retomada pela LLM.
@@ -81,8 +89,8 @@ de qualidade em [APRENDIZADOS.md](APRENDIZADOS.md); como funciona por dentro em 
   Medido em 11/12: montagem de 7,5 s em ~12 s, ffmpeg no máximo 3,6 núcleos, NVENC até 100%.
 - **Quando o Google mudar o site, aceitar o novo e manter o antigo** como reserva, testar ao vivo
   e publicar no mesmo dia (11–12/12: geração em segundo plano; detalhes em FINDINGS).
-- **Imagem sempre no Flow** (ilimitada e grátis no PRO). O Gemini gasta a janela dele: só quando
-  pedido ou de reserva se o Flow falhar e o Gemini tiver cota (`google_quota` → `image_plan`).
+- **Imagem onde sobra mais franquia** (`google_quota` → `imagem.sugestao`), com escolha da pessoa. Fundo
+  transparente e várias variações por envio só no Gemini.
 - **Perguntar antes de chutar**: nome, ingredientes e preço vêm do usuário, nunca da foto.
 - **Conferir antes de entregar**: quadros (`video_beats` + recorte ampliado) e som
   (`video_watch`, que é alerta e não veredito).

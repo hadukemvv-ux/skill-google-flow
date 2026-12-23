@@ -37,6 +37,8 @@ import tts  # noqa: E402
 import watch  # noqa: E402
 import review  # noqa: E402
 import pastas  # noqa: E402
+import cotas_imagem  # noqa: E402
+import estilos  # noqa: E402
 import creations
 import inspect
 
@@ -64,6 +66,15 @@ def _refine(prompt: str | None, spec: dict | None, kind: str,
         return refiner.resolve(prompt, spec, kind, anchored), None
     except ValueError as e:
         return None, _err(str(e))
+
+
+def _style(final: str, estilo: str, references: list[str] | None) -> tuple[str, list[str] | None, list | None]:
+    """Write a saved brand style into the command. Local, before anything is opened or sent."""
+    try:
+        final, refs = estilos.aplicar(final, estilo, references)
+        return final, refs or None, None
+    except (ValueError, OSError) as e:
+        return final, references, _err(str(e))
 
 
 def _to_folder(r, pasta: str | None):
@@ -158,7 +169,7 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
         try:
             if budget is not None:
                 budget_info(budget)
-            read = method in {"quota","recover_media","collect_video","download_pending","download_video"}
+            read = method in {"quota","inspect_ui","recover_media","collect_video","download_pending","download_video"}
             video = cls is Flow and method in {"frames_video","ingredients_video","animate",
                 "extend_video","edit_video","fix_segment","apply_video_notes"}
             info=dict(servico=cls.__name__,acao=method,projeto=pastas.project(),args=args,parametros=kwargs)
@@ -289,15 +300,16 @@ def guardar_audio(arquivo: str, tipo: str = "", origem: str = "") -> dict:
 @mcp.tool()
 async def flow_quota() -> dict:
     """Read the Google Flow credit balance and when it refills. Images and image edits cost 0
-    credits; video costs credits (Omni 1.2 Flash 720p = 24, the default; Veo 3.1 Lite = 10)."""
+    credits but have a daily allowance (see google_quota, field imagem); video costs credits (Omni 1.2 Flash 720p = 24, the default; Veo 3.1 Lite = 10)."""
     return await _run(Flow, "quota")
 
 
 @mcp.tool()
 async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
                               count: int = 1, resolution: str = "2K",
-                              references: list[str] | None = None, pasta: str | None = None, executar: bool = False) -> list:
-    """Generate image(s) in Google Flow with Nano Banana 3 (check the UI cost), save them to
+                              references: list[str] | None = None, pasta: str | None = None, executar: bool = False,
+                              modelo: str = "nb3", estilo: str = "") -> list:
+    """Generate one image in Google Flow with Nano Banana 3 (check the UI cost), save it to
     the project folder reported by pasta_projeto and show a preview. Returns files, item_id and the prompt used.
 
     COMMAND QUALITY IS ENFORCED: pass `spec` (preferred; see refine_prompt for fields) or a
@@ -309,7 +321,9 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
     references: paths of the user's own images (product, logo, place, person, style). ALWAYS
       pass the photo when the user gives or mentions one, and state in spec.keep what must stay
       identical (brand, logo, packaging, shape, colours).
-    count: only 1 per confirmation. resolution: "1K" or "2K".
+    count: only 1 per confirmation. resolution: "1K" or "2K" (2K has half the daily allowance).
+    modelo: "nb3" (final pieces), "nb2.1" or "nb2lite" (drafts, separate and larger daily allowance).
+    estilo: a brand style saved with google_estilos (exact colours, fonts, rules, references).
     pasta: folder to save the result in too (the user's project folder), e.g. the kit folder.
     To pull the camera back (zoom out / show more around the subject) use flow_zoom_out: asking
       for "zoom out" here returns the same picture.
@@ -320,11 +334,16 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
         return _err("count deve ser de 1 a 4.")
     if resolution.upper() not in ("1K", "2K"):
         return _err("resolution deve ser 1K ou 2K.")
+    if modelo not in cotas_imagem.MODELOS:
+        return _err("modelo deve ser " + ", ".join(cotas_imagem.MODELOS) + ".")
     final, err = _refine(prompt, spec, "image")
     if err:
         return err
+    final, references, err = _style(final, estilo, references)
+    if err:
+        return err
     r = await _run(Flow, "generate_image", final, aspect=aspect, count=count, resolution=resolution,
-                   references=references)
+                   references=references, modelo=modelo)
     return _done(r, final, pasta)
 
 
@@ -669,7 +688,12 @@ async def _both_quotas() -> dict:
     flow_left = flow.get("credits") if isinstance(flow, dict) else None
     out["gemini_has_room"]=gem_ok
     out["video_plan"]="Escolha necessária. Não trocar serviço."
-    out["image_plan"]="Confirme o custo mostrado em cada operação."
+    try:
+        out["imagem"]={"flow":cotas_imagem.resumo(_load_state())}
+        out["imagem"].update(cotas_imagem.sugerir(out["imagem"]["flow"],g,GEMINI_LIMIT_PCT))
+    except Exception:
+        out["imagem"]={"aviso":"Contagem local de imagens indisponível."}
+    out["image_plan"]="Sugestão em imagem.sugestao. A pessoa escolhe. Confirme o custo mostrado em cada operação."
     out["limites_locais"]=consent.status()
     out["barras_uso"]={k:consent.bar(n,100) if isinstance(n,(int,float)) else "desconhecido"
                         for k,n in [("5h",cur),("semana",week)]}
@@ -741,17 +765,40 @@ async def google_generate_video(start_file: str, prompt: str = "", spec: dict | 
 
 @mcp.tool()
 async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspect: str = "16:9",
-                                references: list[str] | None = None, executar: bool = False) -> list:
-    """Generate one image in the Gemini app (Nano Banana) with the user's Google login, and save
+                                references: list[str] | None = None, executar: bool = False,
+                                quantidade: int = 1, transparente: bool = False, estilo: str = "") -> list:
+    """Generate 1 to 10 images in ONE request in the Gemini app (Nano Banana 3) with the user's Google login, and save
     the original-size file to the project folder reported by pasta_projeto. Uses the GEMINI usage windows (see
     google_quota), which are separate from Flow's credits; use only after explicit selection. Each call creates a chat in the user's Gemini
-    history (chat_url). Same command rules as flow_generate_image. Takes ~30-60 s."""
+    history (chat_url). Same command rules as flow_generate_image. Takes ~30-60 s, more for several.
+    quantidade: variations of the same command, up to 10 on AI Pro. Each one spends usage: ask first.
+    transparente: transparent background for stickers, logos and cut-outs. The file is checked, and
+      transparencia_real=false means the site returned a solid background.
+    estilo: a brand style saved with google_estilos."""
     if not executar:
         return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
+    if type(quantidade) is not int or not 1 <= quantidade <= 10:
+        return _err("quantidade deve ser de 1 a 10.")
     final, err = _refine(prompt, spec, "image")
     if err:
         return err
-    return _with_previews(await _run(Gemini, "generate_image", final, aspect=aspect, references=references))
+    final, references, err = _style(final, estilo, references)
+    if err:
+        return err
+    r = await _run(Gemini, "generate_image", final, aspect=aspect, references=references,
+                   quantidade=quantidade, transparente=transparente)
+    return _done(r, final)
+
+
+@mcp.tool()
+async def google_conferir_tela(tela: str = "gemini_imagens") -> dict:
+    """Lê os nomes dos botões de uma tela, sem clicar em gerar e sem gastar cota. tela: gemini_imagens,
+    gemini_estilos ou flow (painel de imagem). Use quando o Google mudar o site ou antes do primeiro teste."""
+    if tela == "flow":
+        return await _run(Flow, "inspect_ui")
+    if tela not in ("gemini_imagens", "gemini_estilos"):
+        return {"error": "tela deve ser gemini_imagens, gemini_estilos ou flow."}
+    return await _run(Gemini, "inspect_ui", tela)
 
 
 @mcp.tool()
@@ -1102,10 +1149,10 @@ def google_opcoes() -> dict:
     return {"limites":consent.status(),"leituras":["google_quota","google_barras","google_recursos","labs_status","labs_painel"],"envios_automaticos":False,"opcoes":{
         "local":"Corte, composição, quadros, som e legendas locais sem cota de geração Google.",
         "Labs":"Pomelli, Stitch, NotebookLM e Flow Music. Consulte google_barras(fonte='labs'). Um envio por aprovação.",
-        "Vids":"Edição no Drive. IA separada, cota a confirmar.",
+        "Vids":"Edição no Drive. IA com franquia mensal própria, veja google_recursos.",
         "AI Studio":"Playground sem chave. Limites por modelo. Estimativa da API não é saldo.",
-        "Flow":"Imagem se custo zero confirmado. Vídeo exige saldo, preço e teto de lote.",
-        "Gemini":"Imagem ou vídeo. Consulte as duas janelas em google_quota.",
+        "Flow":"Imagem com custo zero e franquia diária, veja imagem em google_quota. Vídeo exige saldo, preço e teto de lote.",
+        "Gemini":"Imagem (até 10 por envio, fundo transparente) ou vídeo. Consulte as duas janelas em google_quota.",
         "Muse":"Serviço não Google. Consulte muse_quota.",
         "API Gemini":"TTS e video_watch com chave, cobrança possível. Sem troca ou reenvio."}}
 
@@ -1120,6 +1167,7 @@ from planner import google_planejar
 mcp.tool()(google_planejar)
 quota_readers.register(mcp)
 google_catalog.register(mcp)
+estilos.register(mcp)
 import labs_driver
 labs_driver.register(mcp)
 from control_center import google_central, save_metrics

@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 61 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 63 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -15,7 +15,7 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `flow_extend_video` | `item_id` | `prompt`, `spec`, `seconds`, `max_credits`, `dry_run`, `budget` |
 | `flow_fix_segment` | `item_id`, `start`, `end` | `instruction`, `spec`, `original_file`, `max_credits`, `dry_run`, `budget` |
 | `flow_frames_video` | `start_file` | `end_file`, `prompt`, `spec`, `aspect`, `model`, `resolution`, `max_credits`, `dry_run`, `pasta`, `budget`, `defer` |
-| `flow_generate_image` | — | `prompt`, `spec`, `aspect`, `count`, `resolution`, `references`, `pasta`, `executar` |
+| `flow_generate_image` | — | `prompt`, `spec`, `aspect`, `count`, `resolution`, `references`, `pasta`, `executar`, `modelo`, `estilo` |
 | `flow_generate_images` | — | `prompts`, `specs`, `aspect`, `resolution`, `pasta` |
 | `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect`, `model`, `resolution`, `max_credits`, `dry_run`, `budget`, `defer` |
 | `flow_login` | — | — |
@@ -24,14 +24,16 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `flow_queue` | — | `budget_id` |
 | `flow_quota` | — | — |
 | `flow_zoom_out` | `file` | `amount`, `instruction`, `pasta`, `executar` |
-| `gemini_generate_image` | — | `prompt`, `spec`, `aspect`, `references`, `executar` |
+| `gemini_generate_image` | — | `prompt`, `spec`, `aspect`, `references`, `executar`, `quantidade`, `transparente`, `estilo` |
 | `gemini_generate_video` | — | `prompt`, `spec`, `aspect`, `references`, `dry_run` |
 | `gemini_recuperar` | — | `chat_url`, `listar` |
 | `gemini_tts` | `text` | `voice`, `style`, `speakers`, `executar` |
 | `google_barras` | — | `fonte`, `modelo` |
 | `google_central` | — | — |
+| `google_conferir_tela` | — | `tela` |
 | `google_criacao` | `id` | — |
 | `google_criacoes` | — | `busca`, `projeto`, `origem`, `tipo`, `favoritos`, `desde`, `ate`, `incluir_apoio`, `limite`, `inicio`, `atualizar` |
+| `google_estilos` | — | `acao`, `nome`, `cores`, `fontes`, `regras`, `referencias` |
 | `google_generate_video` | `start_file` | `prompt`, `spec`, `end_file`, `aspect`, `service`, `dry_run`, `budget`, `defer` |
 | `google_lote` | `servico`, `projeto`, `identificador`, `comandos` | `destino`, `executar` |
 | `google_opcoes` | — | — |

@@ -182,6 +182,7 @@ def approval_key(pool, details, credits, renewal):
                     "duracao",
                     "mode",
                     "modo",
+                    "quantidade",
                 ):
                     traits[path + k] = v
                 elif isinstance(v, dict):

@@ -133,7 +133,7 @@ Vídeo de 8 s/720p ficou pronto em ~30–40 s.
 
 Modos de vídeo: **Frames** (imagem inicial/final) e **Ingredientes** (referências).
 A conta mostra "créditos repostos a 14/12 à(s) 20:39" — o ciclo parece semanal/mensal, não diário.
-Imagem foi grátis nas 4 gerações; se há limite diário de imagens, não o atingimos.
+Imagem foi grátis nas 4 gerações. O limite diário existe e está na ajuda do Google: 150 em 1K ou 75 em 2K no AI Pro (conferido em 23/12/2026).
 
 ### Música e voz
 

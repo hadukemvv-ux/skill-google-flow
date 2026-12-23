@@ -67,6 +67,18 @@ A autorização reserva tudo de uma vez. O lote expira em dez minutos após a co
 - Os limites ficam no computador, compartilhados entre processos atualizados do mesmo usuário. O registro em ~/.google-flow-mcp/limites.sqlite3 contém períodos, categorias, tetos, reservas e identificadores locais. Uma transação impede duas reservas simultâneas de excederem o teto. O registro de lotes do Flow continua separado. Falhas podem reter reservas. Não aumente tetos, apague registros, mude o lote ou use outro cliente para contornar o limite.
 - Os tetos locais não controlam o site manualmente, processos antigos, outros computadores ou faturas do Google. Chamadas e créditos são unidades diferentes. Não há limite monetário em reais. A API com chave pode cobrar. Se o usuário quiser custo garantido zero, não use gemini_tts nem video_watch. Evite qualquer serviço com custo ou cota incompatível com o pedido.
 
+## Franquia diária de imagens no Flow
+
+Conferido em 23/12/2026 na [ajuda do Google Flow](https://support.google.com/flow/answer/16729550). Imagem custa zero crédito, mas tem limite por dia.
+
+| Modelo | Sem plano | AI Plus e Pro | AI Ultra |
+|---|---|---|---|
+| Nano Banana 3 em 1K | 20 | 150 | 600 |
+| Nano Banana 3 em 2K | não tem | 75 | 300 |
+| Nano Banana 2.1 e 2 Lite, somados | 400 | 1.000 | 1.000 |
+
+A renovação ocorre 24 h depois da primeira imagem. Falha e recusa não contam. O Flow não mostra o que resta, então o MCP conta o que ele mesmo gerou, com 2K valendo duas de 1K por prudência. Imagens feitas direto no site ficam fora da conta. Em outro plano, defina a variável GOOGLE_FLOW_MCP_PLANO como gratis, plus, pro ou ultra. No app Gemini a imagem gasta a janela de 5 h e a semanal, sem número fixo publicado.
+
 ## Playground
 
 - studio_inspecionar lê playground, imagem, video, audio, decisoes, musica, voz e transcricao. catalogo=true consulta os modelos visíveis. Use categoria All, Featured, Gemini, Live, Images, Video, Audio, Music, Agents ou Gemma. Um modelo listado pode exigir pagamento ou condição adicional. O Playground lembra o último modelo, inclusive quando é de vídeo. O painel não determina o modelo. Use o ID observado e confira o resultado. A interface pode guardar escolhas no perfil.
