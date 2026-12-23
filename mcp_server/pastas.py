@@ -3,17 +3,24 @@ from __future__ import annotations
 
 from contextvars import ContextVar
 from contextlib import contextmanager
+import hashlib
 import os
 import re
+import shutil
 import unicodedata
 from pathlib import Path
 
 BASE = Path(os.environ.get("GOOGLE_FLOW_MCP_OUT", Path.home() / "Downloads" / "google-flow"))
 NO_PROJECT = "_sem-projeto"
 KINDS = {"imagem": "imagens", "video": "videos", "montagem": "montagens", "audio": "audio",
+         "musica": "audio/musicas", "efeito": "audio/efeitos",
          "quadro": "quadros", "conferencia": "conferencia"}
 VIDEO_EXT = {"mp4", "mov", "webm"}
-AUDIO_EXT = {"wav", "mp3", "m4a", "ogg"}
+AUDIO_EXT = {"wav", "mp3", "m4a", "ogg", "flac", "aac"}
+AUDIO_KINDS = {"narracao": "audio", "musica": "musica", "efeito": "efeito"}
+_AUDIO_WORDS = {"narracao": {"tts", "voz", "voice", "narracao", "narration", "locucao"},
+                "musica": {"musica", "music", "trilha", "song", "jingle", "soundtrack", "instrumental"},
+                "efeito": {"efeito", "sfx", "whoosh", "foley", "effect"}}
 
 _current: dict[str, str | None] = {"name": None}
 
@@ -43,6 +50,36 @@ def require_project() -> str:
         raise ValueError("Projeto não definido. Chame pasta_projeto(nome=\"<projeto>\") e repita o pedido. "
                          "Na dúvida, pergunte à pessoa. Nada enviado.")
     return name
+
+
+def audio_kind(filename: str) -> str | None:
+    """narracao, musica or efeito from the file name. None when unclear, so a person decides."""
+    words = set(slug(Path(filename).stem).split("-"))
+    found = [kind for kind, known in _AUDIO_WORDS.items() if words & known]
+    return found[0] if len(found) == 1 else None
+
+
+def store_audio(file: str, kind: str = "") -> tuple[Path, str, bool]:
+    """Copy an audio into the current project. Never moves, deletes or overwrites the original."""
+    require_project()
+    src = Path(file).expanduser().resolve()
+    if not src.is_file() or src.suffix.lower().lstrip(".") not in AUDIO_EXT or not src.stat().st_size:
+        raise ValueError("Informe um arquivo de áudio existente: " + ", ".join(sorted(AUDIO_EXT)) + ".")
+    kind = slug(kind) or audio_kind(src.name)
+    if kind not in AUDIO_KINDS:
+        raise ValueError("Não reconheci o tipo pelo nome. Pergunte e informe tipo: narracao, musica ou efeito.")
+    folder = out_dir(AUDIO_KINDS[kind])
+    if src.parent == folder.resolve():
+        return src, kind, False
+    digest = hashlib.sha256(src.read_bytes()).digest()
+    dest, n = folder / src.name, 1
+    while dest.exists():
+        if hashlib.sha256(dest.read_bytes()).digest() == digest:
+            return dest, kind, False
+        n += 1
+        dest = folder / f"{src.stem}-{n}{src.suffix}"
+    shutil.copy2(src, dest)
+    return dest, kind, True
 
 
 def kind_for_ext(ext: str) -> str:
@@ -79,7 +116,8 @@ def paths():
     pic, vid = PICTURES / name, VIDEOS / name
     return {"imagem": pic / "imagens", "quadro": pic / "quadros",
             "conferencia": pic / "conferencia", "video": vid / "brutos",
-            "montagem": vid / "montagens", "audio": vid / "audio"}
+            "montagem": vid / "montagens", "audio": vid / "audio",
+            "musica": vid / "audio" / "musicas", "efeito": vid / "audio" / "efeitos"}
 
 
 def out_dir(kind):

@@ -251,7 +251,7 @@ def flow_login() -> str:
 @mcp.tool()
 def pasta_projeto(nome: str = "") -> dict:
     """Select the client/project FIRST. Images and checks go to Pictures, clips,
-    final edits and audio to Videos. Use the returned caminhos for exact paths.
+    final edits and audio (narration, audio/musicas, audio/efeitos) to Videos. Use the returned caminhos for exact paths.
     Without nome, show current project and existing projects for this session."""
     if nome.strip():
         pastas.set_project(nome)
@@ -263,6 +263,27 @@ def pasta_projeto(nome: str = "") -> dict:
             "subpastas": list(pastas.KINDS.values()), "projetos_existentes": pastas.projects(),
             **({"aviso": "Sem projeto: gerações ficam bloqueadas. Passe o nome do cliente."}
                if atual == pastas.NO_PROJECT else {})}
+
+
+@mcp.tool()
+def guardar_audio(arquivo: str, tipo: str = "", origem: str = "") -> dict:
+    """Guarda no projeto atual um áudio baixado fora do MCP, como a música do Flow Music, um efeito ou uma
+    voz gravada. tipo: narracao, musica ou efeito. Vazio reconhece pelo nome e, na dúvida, pede o tipo.
+    origem: serviço, por exemplo "Flow Music". Copia e mantém o original. Local, sem rede e sem cota.
+    A narração do gemini_tts já é salva no lugar certo e não precisa desta ferramenta."""
+    if origem and origem not in creations.SOURCES:
+        return {"error": "Origem desconhecida. Use uma destas: " + ", ".join(creations.SOURCES)}
+    try:
+        path, kind, new = pastas.store_audio(arquivo, tipo)
+    except (ValueError, OSError) as e:
+        return {"error": str(e)}
+    out = {"files": [str(path)], "tipo": kind, "projeto": pastas.project(), "copiado": new}
+    if origem:
+        try:
+            creations.capture(origem, "guardar_audio", {}, out)
+        except Exception:
+            out["acervo"] = "Metadados indisponíveis."
+    return out
 
 
 @mcp.tool()

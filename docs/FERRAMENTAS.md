@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 60 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 61 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -38,6 +38,7 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `google_planejar` | `tarefa` | `somente_local`, `saldo_flow`, `custo_unitario`, `teto_lote`, `quantidade` |
 | `google_quota` | — | `incluir_barras`, `modelo_api` |
 | `google_recursos` | — | `tipo` |
+| `guardar_audio` | `arquivo` | `tipo`, `origem` |
 | `labs_abrir` | `servico` | — |
 | `labs_painel` | `servico` | `link`, `filtro`, `detalhes` |
 | `labs_status` | `servico` | — |

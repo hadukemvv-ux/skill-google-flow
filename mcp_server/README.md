@@ -75,6 +75,7 @@ O [índice de ferramentas do MCP](../docs/FERRAMENTAS.md) reúne todos os nomes 
 | `flow_animate_image` | Imagem → vídeo de 8 s com som. Omni 720p (24) por padrão; `dry_run` lê o custo |
 | `flow_frames_video` | Vídeo entre imagem inicial e final: o melhor para produto real |
 | `flow_ingredients_video` | Vídeo a partir de referências, com voz do Flow opcional |
+| `guardar_audio` | Copia narração, música ou efeito para a pasta de áudio do projeto |
 | `gemini_recuperar` | Baixa a mídia de um chat do Gemini já existente, sem enviar nem gastar cota |
 | `google_generate_video` · `gemini_generate_video` | Planejamento sem execução · direto no Gemini |
 | `flow_extend_video` | Prolongar 3–10 s com continuidade (3 créditos/s) |

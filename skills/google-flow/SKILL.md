@@ -30,7 +30,7 @@ No Hub, filtre a biblioteca por origem, projeto, formato ou favoritos. Clique na
 
 ## Central de controle
 
-Se o usuário pedir para abrir o painel, inclusive sem atalho, chame google_central(). Se a ferramenta ainda não estiver carregada, use no PowerShell `npx -y https://github.com/hadukemvv-ux/skill-google-flow/releases/download/v2.5.0/flow-mcp.tgz panel` ou siga o comando local em [LIMITES.md](references/LIMITES.md). A criação do atalho olha eu aquikkkkk depende da escolha da pessoa. Nome, imagem e criação posterior ficam em Personalizar, acessível pelo nome ou pela foto. A estrela animada ao lado abre o GitHub. A foto também é o ícone da janela e do atalho. Após recusar, use **Adicionar à Área de Trabalho** na personalização. Nunca confirme pelo usuário.
+Se o usuário pedir para abrir o painel, inclusive sem atalho, chame google_central(). Se a ferramenta ainda não estiver carregada, use no PowerShell `npx -y github:hadukemvv-ux/skill-google-flow#main panel` ou siga o comando local em [LIMITES.md](references/LIMITES.md). A criação do atalho olha eu aquikkkkk depende da escolha da pessoa. Nome, imagem e criação posterior ficam em Personalizar, acessível pelo nome ou pela foto. A estrela animada ao lado abre o GitHub. A foto também é o ícone da janela e do atalho. Após recusar, use **Adicionar à Área de Trabalho** na personalização. Nunca confirme pelo usuário.
 
 Use google_central() quando a pessoa quiser ajustar limites. Somente ela opera a janela. Leia [LIMITES.md](references/LIMITES.md). Confira a data em Consumo real. Defina o projeto com pasta_projeto antes de reservar. Lotes somente por solicitação explícita, após simulação de google_lote com lista fechada de 2 a 10 pedidos distintos no Stitch, NotebookLM ou Flow Music. Nunca transforme um teto em autorização.
 
@@ -48,6 +48,7 @@ O porquê de cada regra está em [APRENDIZADOS.md](../../APRENDIZADOS.md).
 
 - Primeiro chame `pasta_projeto(nome="<projeto>")` com o cliente da conversa. Reutilize o mesmo nome em cada chat ou tarefa desse cliente. Ao trocar de cliente, selecione novamente. Confirme o nome se houver dúvida.
 - Confira `caminhos` na resposta. Flow, Gemini e Muse usam `~/Pictures/Google Flow/<projeto>/` para imagens, quadros e conferências. Em `~/Videos/Google Flow/<projeto>/` ficam brutos, montagens e áudio. Sem projeto definido, o MCP **recusa a geração** antes de abrir a aprovação. Se o projeto for incerto, pergunte. Não invente um nome só para liberar. Simulações, consultas e edição local continuam livres.
+- **Áudio** fica em `Videos/Google Flow/<projeto>/audio`: narração na própria pasta, música em `audio/musicas` e efeito em `audio/efeitos`. O `gemini_tts` já salva no lugar certo. O Flow Music não baixa a faixa sozinho: depois que a pessoa baixar, chame `guardar_audio(arquivo, tipo="musica", origem="Flow Music")`. Ele copia, mantém o original e não gasta cota. Se o tipo não estiver claro, pergunte. Use na montagem o caminho devolvido.
 - Use `pasta` somente para uma cópia extra solicitada. Informe os caminhos reais ao entregar. Para tarefas em fila, preserve o identificador e o orçamento.
 
 ## Google Labs, CLI e leitura de cotas

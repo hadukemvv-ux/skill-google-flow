@@ -359,7 +359,8 @@ async def flow_music_biblioteca(filtro: str = "") -> dict:
 
 
 async def flow_music_criar(sessao: str, comando: str, executar: bool = False) -> dict:
-    """Simule uma mensagem ao Producer de uma sessão existente. Executar exige confirmação e pode criar várias faixas."""
+    """Simule uma mensagem ao Producer de uma sessão existente. Executar exige confirmação e pode criar várias faixas.
+    A faixa fica no site. Depois que a pessoa baixar, use guardar_audio(arquivo, tipo="musica", origem="Flow Music")."""
     url = canonical("flow_music", sessao)
     if not urlsplit(url).path.startswith("/session/"):
         raise ValueError("Use a sessão do Producer.")
