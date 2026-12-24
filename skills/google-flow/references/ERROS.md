@@ -10,7 +10,7 @@ Toda falha das ferramentas de geração volta com `tipo`, `enviado` e `o_que_faz
 |---|---|---|---|
 | Enviado e não baixado | sim | O Gemini gerou, mas o arquivo não chegou. | Chame gemini_recuperar com o chat_url da mensagem. Só baixa. Se vier `faltam`, o chat mostra menos imagens que o pedido: avise a pessoa. Não gere de novo. |
 | Prolongamento refeito pelo Flow | sim | Dividir a cena fez o Flow refazer o Prolongar, que gasta créditos. | Pare e confira a cena no Flow com a pessoa. Não divida de novo. |
-| Ainda em produção | sim | O pedido foi aceito e pode terminar sozinho. No Flow os créditos já saíram. | Espere alguns minutos e chame flow_download_video sem argumentos, ou gemini_recuperar se foi no Gemini. Imagem do Flow aparece no projeto dele. Não gere de novo. |
+| Ainda em produção | sim | O pedido foi aceito e pode terminar sozinho. No Flow os créditos já saíram. | Espere alguns minutos e chame flow_download_video com o item_id da mensagem, ou sem argumentos se ele não veio, ou gemini_recuperar se foi no Gemini. Imagem do Flow aparece no projeto dele. Não gere de novo. |
 | Arquivo pronto, download falhou | sim | A mídia existe no serviço ou já está na pasta. Só a cópia ou a emenda falhou. | Tente só baixar: flow_download_video no Flow, gemini_recuperar no Gemini, a Biblioteca no Muse. Emenda se refaz com video_compose, sem gerar. |
 | Aprovação vencida ou fechada | não | A janela de aprovação fechou sem um sim. | Avise a pessoa. Peça de novo só quando ela estiver no computador. Nunca clique por ela. |
 | Projeto não definido | não | Toda geração precisa de uma pasta de projeto. | Pergunte o projeto se houver dúvida, chame pasta_projeto(nome="...") e repita o mesmo pedido. |

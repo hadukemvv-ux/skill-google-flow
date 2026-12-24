@@ -19,10 +19,11 @@ Quase todo pedido segue os mesmos quatro passos.
 Dúvidas comuns nesses passos:
 
 - **Como mostrar o plano:** um resumo no idioma da pessoa, com serviço, quantidade, formato, o que muda, o que fica e o gasto. O comando inteiro em inglês, só se ela pedir.
-- **"Já aprovo, pode mandar":** vale para o envio que ela descreveu. Faça o plano, confira e envie sem perguntar de novo. O clique na janela continua sendo dela. Se a janela vencer, pare e avise.
+- **"Já aprovo, pode mandar":** vale para o envio que ela descreveu. Faça o plano, confira e envie sem perguntar de novo. O clique na janela continua sendo dela. Se a janela vencer, pare e avise. Se ela já disse que está longe do computador, não abra a janela: ela vence em 10 minutos. Deixe o plano pronto e envie quando ela voltar.
 - **Ela não respondeu e falta um dado:** siga com a escolha mais segura e diga qual foi. Nunca invente ingrediente, preço, texto ou cenário.
-- **Formato, se ela não disse:** 4:5 no feed do Instagram, 9:16 em Reels, Stories e TikTok, 16:9 em site e YouTube. Aplicativo de delivery muda o formato, então confira a exigência dele.
-- **Variações:** num envio só, Gemini com `quantidade`. Se a janela do Gemini estiver no fim, ofereça o Flow com `modelo="nb2.1"`, um envio por imagem. **Aceitar os próximos 10**, na janela, cobre os seguintes do mesmo tipo.
+- **Formato, se ela não disse:** 4:5 no feed do Instagram, 9:16 em Reels, Stories e TikTok, 16:9 em site e YouTube, 1:1 em capa de podcast, foto de perfil e figurinha. Cada aplicativo de delivery exige um formato: veja na tela de envio da foto ou na ajuda dele. `flow_edit_image` mantém o formato original. Para adaptar, abra espaço com `flow_zoom_out` ou deixe a pessoa cortar no próprio aplicativo.
+- **Várias figurinhas ou variações:** olhe cada arquivo antes de dizer qual é qual. A ordem não é garantida.
+- **Variações:** num envio só, Gemini com `quantidade`. Se a janela do Gemini estiver no fim, ou se forem só rascunhos, ofereça o Flow com `modelo="nb2.1"`, um envio por imagem. **Aceitar os próximos 10**, na janela, cobre os seguintes do mesmo tipo.
 - **Serviço já escolhido por ela:** não precisa de google_opcoes. Use quando houver dúvida entre serviços.
 - **Valores padrão de cada ferramenta:** [FERRAMENTAS.md](../../docs/FERRAMENTAS.md).
 
@@ -136,7 +137,7 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
 ## Regras
 
 1. **Pergunte antes de chutar.** Comercial, produto e tudo que depende de informação exata:
-   antes de gerar qualquer coisa, pergunte numa mensagem só o que você não sabe com certeza:
+   antes de gerar, pergunte numa mensagem só o que mudaria o resultado e você não sabe com certeza (sem resposta, vale "Dúvidas comuns"):
    nome do produto, ingredientes ou componentes de verdade (o que é cada coisa que aparece na
    foto), preço ou oferta, texto da marca, formato (16:9 ou 9:16) e o que não pode mudar.
    Nunca deduza ingrediente pela foto: no hambúrguer, "queijo" era cream cheese e "batata
@@ -151,7 +152,7 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
    **ritmo em segundos** (`pace`: 0–2 s, 2–6 s...) e **som em camadas** (música com estilo e
    ritmo ou "sem música", ambiente, efeito em cada momento); sem foto de referência, também
    cenário e luz; edição com o que muda e **o que manter**. Números batem adjetivos (50 mm,
-   3200 K, 0–2 s). Antes de gerar, mostre o comando final ao usuário quando houver custo.
+   3200 K, 0–2 s). Antes de gerar, mostre o plano resumido, com o custo.
 4. **Imagem exige escolha, franquia e confirmação** (`flow_generate_image`, `flow_edit_image`, `flow_zoom_out`). Resolva
    tudo o que der na imagem antes do vídeo: ingredientes certos, layout, quadro inicial e final.
    Use o salvamento automático. Para afastar a câmera use `flow_zoom_out` (pedir

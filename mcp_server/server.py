@@ -368,7 +368,7 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
         return _err("resolution deve ser 1K ou 2K.")
     if modelo not in cotas_imagem.MODELOS:
         return _err("modelo deve ser " + ", ".join(cotas_imagem.MODELOS) + ".")
-    final, err = _refine(prompt, spec, "image")
+    final, err = _refine(prompt, spec, "image", anchored=bool(references))
     if err:
         return err
     final, references, err = _style(final, estilo, references)
@@ -732,6 +732,7 @@ async def _both_quotas() -> dict:
     out["gemini_videos_left_now"] = available
     flow_left = flow.get("credits") if isinstance(flow, dict) else None
     out["gemini_has_room"]=gem_ok
+    out["gemini_has_room_explica"]="gemini_has_room vale para vídeo. gemini_image_has_room vale para imagem."
     out["video_plan"]="Escolha necessária. Não trocar serviço."
     try:
         out["imagem"]={"flow":cotas_imagem.resumo(_load_state())}
@@ -822,7 +823,7 @@ async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspe
     estilo: a brand style saved with google_estilos."""
     if type(quantidade) is not int or not 1 <= quantidade <= 10:
         return _err("quantidade deve ser de 1 a 10.")
-    final, err = _refine(prompt, spec, "image")
+    final, err = _refine(prompt, spec, "image", anchored=bool(references))
     if err:
         return err
     final, references, err = _style(final, estilo, references)

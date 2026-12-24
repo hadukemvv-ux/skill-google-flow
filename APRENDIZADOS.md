@@ -33,7 +33,7 @@ linha e cite a data.
 |---|---|---|
 | Referência com calda escura | o Flow fez calda de caramelo (13/12) | escreva a cor: "chocolate escuro, quase preto" |
 | `flow_generate_images` (lote) com foto do cliente | o lote não aceita referências (13/12) | uma imagem por vez no `flow_generate_image` |
-| `flow_edit_image` sem "Keep" | o MCP recusa (13/12) | escreva `Change: … Keep: … Avoid: …` |
+| `flow_edit_image` sem "Keep" | o MCP recusa (13/12) | diga o que muda e o que fica igual. `Change: … Keep: …` ou uma frase com "keep … identical" |
 | Foto de referência pelo nome do arquivo | a "calabresa" era outro sabor e tinha placa de outra loja (13/12) | olhe a foto e compare com o cardápio antes de gerar |
 | Pedir "zoom out" no `flow_generate_image` | devolve a mesma foto | `flow_zoom_out` (borda cinza local + outpaint) |
 | Zoom out sem trava de marca | inventou um rótulo de Coca-Cola (11/12) | o prompt já proíbe marca e rótulo inventados; confira mesmo assim |

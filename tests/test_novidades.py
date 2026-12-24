@@ -67,6 +67,15 @@ class Home(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(g.Gemini._check_alpha({"files": [str(clear)]})["transparencia_real"])
         r = g.Gemini._check_alpha({"files": [str(clear), str(solid)]})
         self.assertFalse(r["transparencia_real"]); self.assertIn("b.png", r["conferir"]); self.assertNotIn("a.png", r["conferir"])
+        vazia = self.home / "c.png"; Image.new("RGBA", (20, 20), (0, 0, 0, 0)).save(vazia)
+        self.assertFalse(g.Gemini._check_alpha({"files": [str(vazia)]})["transparencia_real"])
+
+    def test_keep_without_reference(self):
+        import prompt_refiner as r
+        from test_refiner import IMAGE
+        sem = r.build({**IMAGE, "keep": "the same green palette"}, "image")
+        self.assertIn("Always keep: the same green palette", sem); self.assertNotIn("reference", sem)
+        self.assertIn("Keep exactly as in the reference", r.build({**IMAGE, "keep": "the logo"}, "image", anchored=True))
 
     async def test_partial_batch_is_returned_not_resent(self):
         o = g.Gemini(); o.page = MagicMock(); o.page.wait_for_timeout = AsyncMock()

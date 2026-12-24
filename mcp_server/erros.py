@@ -17,7 +17,7 @@ CASOS = (
      "Pare e confira a cena no Flow com a pessoa. Não divida de novo."),
     ("Ainda em produção", r"não ficou pront[oa] em|aceitou o pedido|ainda não apareceu no projeto|créditos debitados|Envio sem (confirmação|item_id)|Resposta eb1hJf inesperada|não entregou a mídia", SIM,
      "O pedido foi aceito e pode terminar sozinho. No Flow os créditos já saíram.",
-     "Espere alguns minutos e chame flow_download_video sem argumentos, ou gemini_recuperar se foi no Gemini. Imagem do Flow aparece no projeto dele. Não gere de novo."),
+     "Espere alguns minutos e chame flow_download_video com o item_id da mensagem, ou sem argumentos se ele não veio, ou gemini_recuperar se foi no Gemini. Imagem do Flow aparece no projeto dele. Não gere de novo."),
     ("Arquivo pronto, download falhou", r"mas não consegui (baixar|emendar)|Falha ao baixar|sem vídeo MP4 válido|Download vazio|falhou ao emendar"
      r"|não confirmou o quadro salvo", SIM,
      "A mídia existe no serviço ou já está na pasta. Só a cópia ou a emenda falhou.",

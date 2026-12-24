@@ -181,10 +181,11 @@ def build(spec: dict, kind: str, anchored: bool = False) -> str:
             if key in s:
                 parts.append(f"{label}: {s[key]}.")
         if "keep" in s:
-            parts.append(f"Keep exactly as in the reference: {s['keep']}.")
+            parts.append(f"Keep exactly as in the reference: {s['keep']}." if anchored
+                         else f"Always keep: {s['keep']}.")
         if "text" in s:
             parts.append(f"Text in image: {s['text']}.")
-        elif "keep" in s:
+        elif "keep" in s and anchored:
             parts.append("Do not add any new text or watermarks; only the lettering kept from the reference.")
         else:
             parts.append("No text, letters or watermarks.")

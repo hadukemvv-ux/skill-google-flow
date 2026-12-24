@@ -44,7 +44,10 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
             if ext == "mp4":
                 f.write_bytes(b"\0\0\0\x18ftypmp42")
             else:
-                Image.new("RGBA" if transparente else "RGB", (64, 64), (200, 80, 40, 0) if transparente else (200, 80, 40)).save(f)
+                im = Image.new("RGBA" if transparente else "RGB", (64, 64), (200, 80, 40, 0) if transparente else (200, 80, 40))
+                if transparente:
+                    im.paste((200, 80, 40, 255), (16, 16, 48, 48))
+                im.save(f)
             out.append(str(f))
         return out
 

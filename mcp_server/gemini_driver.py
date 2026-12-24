@@ -106,7 +106,8 @@ def _alpha(path) -> bool:
     with Image.open(path) as im:
         if "A" not in im.getbands() and "transparency" not in im.info:
             return False
-        return im.convert("RGBA").getchannel("A").getextrema()[0] < 128
+        low, high = im.convert("RGBA").getchannel("A").getextrema()
+        return low < 128 <= high  # an all-clear picture is empty, not a cut-out
 
 
 def image_request(prompt: str, aspect: str, quantidade: int = 1, transparente: bool = False) -> str:
@@ -427,7 +428,7 @@ class Gemini(Flow):
         solid = [Path(f).name for f in result["files"] if not _alpha(f)]
         result["transparencia_real"] = not solid
         if solid:
-            result["conferir"] = "Sem transparência de verdade em: " + ", ".join(solid) + ". Não reenviei."
+            result["conferir"] = "Fundo sólido ou imagem vazia em: " + ", ".join(solid) + ". Não reenviei."
         return result
 
 

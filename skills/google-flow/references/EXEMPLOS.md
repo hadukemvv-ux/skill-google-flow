@@ -52,7 +52,9 @@ Se houver objetos iguais, o Flow troca todos. Diga qual: "the napkin on the left
 }}
 ```
 
-Para várias figurinhas num envio só, junte `"quantidade": 4` e escreva no `subject` o que muda de uma para outra, como "a capybara, each image with a different pose: waving, sleeping, laughing, dancing". Sem isso saem quase iguais.
+Para várias figurinhas num envio só, junte `"quantidade": 4` e escreva no `subject` o que muda de uma para outra, como "a capybara, each image with a different pose: waving, sleeping, laughing, dancing". Sem isso saem quase iguais. O campo `keep` pode dizer o que se repete em todas, como as cores e o traço.
+
+Para o WhatsApp, a pessoa abre o PNG no criador de figurinhas do próprio aplicativo. A skill não monta pacote de figurinhas.
 
 Na resposta, `transparencia_real: true` confirma o recorte. Se vier `false`, o site devolveu fundo sólido: avise antes de tentar outra vez.
 
@@ -143,6 +145,10 @@ Primeiro o quadro inicial, sem gastar crédito:
 }}
 ```
 
+Se a pessoa já aprovou o vídeo e não vai responder, confira você o quadro contra a foto dela. Só siga se produto, lugar e luz estiverem iguais, e avise que escolheu por ela. Na dúvida, pare.
+
+Quando nada se desloca, como fumaça, brilho ou vapor, use a própria foto em `start_file` e `end_file` e descreva o efeito em `motion`. Esse caso ainda não foi medido no Flow real.
+
 Aprovado o quadro, o vídeo:
 
 ```json
@@ -160,7 +166,7 @@ Aprovado o quadro, o vídeo:
 }}
 ```
 
-Se passar do tempo, a resposta traz `enviado: "sim"`. Espere e chame `flow_download_video()` sem argumentos. Não gere de novo.
+Se passar do tempo, a resposta traz `enviado: "sim"`. Espere e chame `flow_download_video` com o `item_id` da mensagem. Não gere de novo.
 
 ## 9. Vídeo curto sem gastar crédito do Flow
 
