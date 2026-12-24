@@ -8,6 +8,12 @@ from PIL import Image
 
 
 class Cotas(unittest.TestCase):
+    def test_old_windows_do_not_move_the_current_one(self):
+        s = {}
+        for h in (0, 20, 30, 44, 50):
+            cotas.anotar(s, "nb3", "1K", agora=h * 3600)
+        self.assertEqual(cotas.resumo(s, 50 * 3600)["nano_banana_3"]["geradas_pelo_mcp"], 3)
+
     def test_window_starts_at_first_image(self):
         s, t = {}, 1_800_000_000
         cotas.anotar(s, "nb3", "1K", agora=t)
@@ -67,6 +73,9 @@ class Home(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(g.Gemini._check_alpha({"files": [str(clear)]})["transparencia_real"])
         r = g.Gemini._check_alpha({"files": [str(clear), str(solid)]})
         self.assertFalse(r["transparencia_real"]); self.assertIn("b.png", r["conferir"]); self.assertNotIn("a.png", r["conferir"])
+        cortada = self.home / "d.png"; cortada.write_bytes(clear.read_bytes()[:40])
+        r = g.Gemini._check_alpha({"files": [str(clear), str(cortada)]})
+        self.assertEqual(len(r["files"]), 2); self.assertIn("d.png", r["conferir"])
         vazia = self.home / "c.png"; Image.new("RGBA", (20, 20), (0, 0, 0, 0)).save(vazia)
         self.assertFalse(g.Gemini._check_alpha({"files": [str(vazia)]})["transparencia_real"])
 
@@ -226,6 +235,24 @@ class Errors(unittest.TestCase):
         after = erros.explicar(login, True)
         self.assertEqual(after["enviado"], "sim"); self.assertIn("flow_queue", after["o_que_fazer"])
         self.assertEqual(erros.explicar("Timeout", False)["enviado"], "não"); self.assertEqual(erros.explicar("Timeout", True)["enviado"], "incerto")
+
+    def test_downloading_never_says_not_sent(self):
+        for msg in ("Não achei o player do vídeo na página do item.", "Timeout",
+                    "Não está logado no Flow neste perfil: rode a ferramenta de login."):
+            r = erros.explicar(msg, False, erros.SIM)
+            self.assertEqual(r["enviado"], "sim", msg); self.assertIn("Não gere de novo", r["o_que_fazer"])
+        self.assertEqual(erros.explicar("Timeout", False, erros.INCERTO)["enviado"], "incerto")
+
+    def test_server_marks_downloads(self):
+        import asyncio
+        class Quebra:
+            def __init__(self): self.enviado = False
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def collect_video(self, item): raise RuntimeError("x")
+            async def download_pending(self): raise server.FlowError("Este chat ainda não mostra imagem nem vídeo")
+        self.assertEqual(asyncio.run(server._run(Quebra, "collect_video", "id"))["enviado"], "sim")
+        self.assertEqual(asyncio.run(server._run(Quebra, "download_pending"))["enviado"], "incerto")
 
     def test_guide_is_current(self):
         doc = Path(__file__).resolve().parents[1] / "skills/google-flow/references/ERROS.md"

@@ -84,7 +84,7 @@ def payload(agents, registry=None):
         for name in ("ESTUDIOS.md", "LABS-CLI.md", "LIMITES.md", "VIDS.md", "CENTRAL.md", "EXEMPLOS.md", "ERROS.md", "MUSE.md", "PRODUTO.md"):
             files[dest / "references" / name] = (ROOT / "skills/google-flow/references" / name).read_bytes()
         for name in ["APRENDIZADOS.md", "FINDINGS.md"]:
-            files[dest / "references" / name] = (ROOT / name).read_bytes()
+            files[dest / "references" / name] = (ROOT / name).read_bytes().replace(b"](skills/google-flow/SKILL.md)", b"](../SKILL.md)")
         tools = (ROOT / "docs/FERRAMENTAS.md").read_text("utf-8").replace("../skills/google-flow/references/", "")
         files[dest / "references" / "FERRAMENTAS.md"] = tools.encode("utf-8")
     return files

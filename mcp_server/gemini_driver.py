@@ -318,6 +318,7 @@ class Gemini(Flow):
         self._wanted = wanted, clear = note.get("quantidade", 1), note.get("transparente", False)
         srcs = []
         if media["kind"] == "imagem":
+            deadline = max(deadline, time.monotonic() + 15)
             still, last = 0, None  # pictures of one answer show up one by one
             while (len(srcs) < wanted or not still) and still < 8 and time.monotonic() < deadline:
                 srcs = await page.evaluate(JS_IMAGES)
@@ -415,20 +416,25 @@ class Gemini(Flow):
             still = still + 1 if now and now == last else 0
             last = now
             if now and ((len(now) >= wanted and still) or still >= 20):
-                return now[:wanted]
+                return now  # more than asked is still theirs
             if time.monotonic() > deadline:
                 if now:
-                    return now[:wanted]
+                    return now
                 said = (await self._last_response_text())[:300]
                 raise FlowError("Não reconheci imagem na resposta do Gemini." + self._hint()
                                 + (f" Resposta: {said}" if said else ""))
 
     @staticmethod
     def _check_alpha(result: dict) -> dict:
-        solid = [Path(f).name for f in result["files"] if not _alpha(f)]
+        def clear(f) -> bool:
+            try:
+                return _alpha(f)
+            except Exception:  # a cut file must not hide the ones already saved
+                return False
+        solid = [Path(f).name for f in result["files"] if not clear(f)]
         result["transparencia_real"] = not solid
         if solid:
-            result["conferir"] = "Fundo sólido ou imagem vazia em: " + ", ".join(solid) + ". Não reenviei."
+            result["conferir"] = "Fundo sólido, imagem vazia ou arquivo com defeito em: " + ", ".join(solid) + ". Não reenviei."
         return result
 
 

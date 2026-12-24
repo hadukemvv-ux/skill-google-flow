@@ -618,7 +618,7 @@ class Flow:
         return ids
 
     async def _submit_images(self, click, count: int = 1, timeout_s: int = 180,
-                             exclude: tuple[str, ...] = ()) -> list[tuple[list[str], str | None]]:
+                             exclude: tuple[str, ...] = (), late=None) -> list[tuple[list[str], str | None]]:
         """Run `click` and wait for `count` images. Returns [(urls, item_id), ...].
 
         Two protocols: the old one answers the click with ogiZ0b holding the images; the one
@@ -676,6 +676,8 @@ class Flow:
         finally:
             page.remove_listener("response", on)
         if jobs:
+            if late:
+                late(len(jobs))  # accepted: it may still finish and use the daily allowance
             raise FlowError(f"O Flow aceitou o pedido mas a imagem não ficou pronta em {timeout_s} s "
                             "(pode ter sido recusada); confira o projeto no Flow.")
         raise FlowError("O Flow não respondeu ao pedido de imagem (nenhum Z9cAtf/ogiZ0b).")
@@ -703,7 +705,8 @@ class Flow:
             await page.keyboard.press("End")
         await page.keyboard.insert_text(self._prompt_line(prompt))
         got = await self._submit_images(lambda: page.locator("button[type=submit]").last.click(),
-                                        count, timeout_s, exclude=tuple(ref_ids))
+                                        count, timeout_s, exclude=tuple(ref_ids),
+                                        late=lambda n: self._count_images(modelo, resolution, n))
         self._count_images(modelo, resolution, len(got))
         urls = [u for us, _ in got for u in us]
         item_id = got[0][1]
@@ -863,7 +866,8 @@ class Flow:
         # response also lists the parent, which was returned as the "new" item before
         old = set(re.findall(UUID, await self.page.evaluate("() => location.href"))) | {source, item_id}
         old |= set(st.get("files", {}).values()) | {st.get("last_item_id")}
-        got = await self._submit_images(target.click, 1, timeout_s, exclude=tuple(i for i in old if i))
+        got = await self._submit_images(target.click, 1, timeout_s, exclude=tuple(i for i in old if i),
+                                        late=lambda n: self._count_images("nb3", "2K", n))
         self._count_images("nb3", "2K")
         urls, new_id = got[0]
         if new_id:

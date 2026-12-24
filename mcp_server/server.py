@@ -191,6 +191,13 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
     async with _lock:
         obj=None
         clicou=lambda: bool(getattr(obj,"enviado",False))
+        baixa=""
+        if method in {"recover_media","collect_video","download_pending","download_video"}:
+            baixa=erros.SIM if args and args[0] else erros.INCERTO
+        if kwargs.get("references"):  # one spelling for the check, the approval and the upload
+            kwargs["references"]=[str(Path(r).expanduser()) for r in kwargs["references"]]
+        if method=="frames_video":
+            args=(*args[:1],*[str(Path(a).expanduser()) if a else a for a in args[1:3]],*args[3:])
         try:
             if budget is not None:
                 budget_info(budget)
@@ -253,10 +260,10 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
                         result["deferred"] = True
                 return result
         except FlowError as e:
-            return erros.explicar(str(e),clicou())
+            return erros.explicar(str(e),clicou(),baixa)
         except Exception as e:  # browser/page failures: report them instead of an opaque tool error
             detalhe = (str(e).splitlines() or [""])[0][:300]
-            return {**erros.explicar("",clicou()), "error": f"Falha inesperada ({e.__class__.__name__}): {detalhe}"}
+            return {**erros.explicar("",clicou(),baixa), "error": f"Falha inesperada ({e.__class__.__name__}): {detalhe}"}
 
 
 @mcp.tool()

@@ -33,7 +33,10 @@ def franquia(modelo: str) -> str:
 def anotar(state: dict, modelo: str, resolucao: str, quantidade: int = 1, agora: float | None = None) -> None:
     """Registra imagens entregues. Recusa e falha não contam na franquia do Google."""
     agora = time.time() if agora is None else agora
-    velhos = [e for e in state.get("flow_imagens", []) if e.get("at", 0) > agora - 2 * DIA]
+    # Só a janela aberta de cada franquia fica. Cortar por idade mudaria o início das janelas seguintes.
+    velhos = []
+    for f in ("nb3", "nb2"):
+        velhos += _janela([e for e in state.get("flow_imagens", []) if franquia(e["modelo"]) == f], agora)[0]
     velhos += [{"at": agora, "modelo": modelo, "res": resolucao.upper()}] * quantidade
     state["flow_imagens"] = velhos[-3000:]
 
