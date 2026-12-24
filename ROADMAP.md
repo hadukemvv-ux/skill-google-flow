@@ -3,7 +3,10 @@
 ## 2.8.0 · Novidades do Google de dezembro/2026
 
 - Feito e testado sem rede: franquia diária de imagens, sugestão entre Flow e Gemini, modelo de rascunho no Flow, fundo transparente conferido, até 10 variações por envio, estilos de marca locais e leitura dos botões das telas.
-- [ ] Teste real no Windows com `scripts/teste_real.py`: seletor de modelo do Flow, transparência e lote no Gemini.
+- [x] Teste real no Windows em 23/12/2026: 6 imagens e 1 vídeo. Seletor de modelo do Flow, transparência (2048x2048) e 3 imagens num envio funcionaram, com zero créditos do Flow.
+- [x] Corrigido depois do teste: download pelo menu de cada imagem, nomes repetidos no mesmo instante e nomes privados na leitura das telas.
+- [x] Erros dizem se algo foi enviado e o que fazer. Simulação devolve o comando final. Exemplos testados. Modo de treino em `scripts/simulador.py`. Testes no Windows com Edge a cada envio ao GitHub.
+- [ ] Repetir o teste real com a correção do download já nesta versão.
 - [ ] Mapear no Flow: Extrair (remover fundo), Cor e camadas, com os nomes reais dos botões.
 - [ ] Gerar e exportar um clipe do Vids e anotar a franquia que o painel mostrar.
 - Fora do MCP: Preencher com Gemini no Sheets e arquivos .md no Drive.

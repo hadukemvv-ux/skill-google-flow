@@ -29,6 +29,15 @@ Nada aqui é API oficial: são endpoints internos que podem mudar sem aviso.
 | Dividir clipe e editar um trecho (`flow_fix_segment`) | Sim, testado 12/12 (3 s = 9) | — | **dividir vídeo com Prolongar refaz e cobra o prolongamento** |
 | Ferramentas (SVG, camadas, mockup, resize, stringout...) | Listadas, não testadas | — | — |
 
+### Gemini depois da mudança de 23/12/2026
+
+- A imagem na conversa vem como `blob:` e a própria página não consegue mais ler esse endereço (`Failed to fetch`).
+- Não há botão de baixar à mostra. Cada imagem (`single-image`) tem um botão "Mais opções", e o menu dele traz Transferir, Copiar, Partilhar e Animar. "Mostrar mais opções", no fim da resposta, é outro menu e não baixa.
+- O arquivo baixado tem 2048x2048 no AI Pro, embora a prévia tenha 1024. Com fundo transparente vem PNG com transparência de verdade.
+- Medido: 4 imagens não mexeram no percentual da janela de 5 h, que ficou em 0%. Um vídeo de 10 s levou a janela de 0% a 15%.
+- Vídeo do app: 720x1280, 24 quadros por segundo, 10 s, com som.
+- No Flow, o seletor de modelo de imagem se chama "Selecionar a família do modelo". Nano Banana 3 e 2.1 em 1K saíram com 1024x1024 e custo zero.
+
 ### Cota do Gemini
 
 A página `gemini.google.com/usage` mostra a cota em janelas de uso (atual de ~5 h e semanal,
