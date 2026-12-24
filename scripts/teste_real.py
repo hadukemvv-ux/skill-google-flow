@@ -7,6 +7,7 @@ python scripts/teste_real.py lote      3 variações num envio só no Gemini
 python scripts/teste_real.py flow      1 imagem em 1K no Flow com Nano Banana 3
 python scripts/teste_real.py rascunho  1 imagem em 1K no Flow com Nano Banana 2.1
 python scripts/teste_real.py video     1 vídeo vertical no Gemini, sem créditos do Flow
+python scripts/teste_real.py recuperar LINK_DO_CHAT  só baixa de um chat do Gemini, sem enviar nada
 
 De recorte em diante a janela de aprovação abre e só a pessoa aprova. Nada é repetido sozinho.
 """
@@ -45,6 +46,8 @@ async def main(passo: str):
                                                 modelo="nb3" if passo == "flow" else "nb2.1", executar=True)
     if passo == "video":
         return await server.gemini_generate_video(spec=VIDEO, aspect="9:16", dry_run=False)
+    if passo == "recuperar" and len(sys.argv) > 2:
+        return await server.gemini_recuperar(chat_url=sys.argv[2])
     raise SystemExit(__doc__)
 
 
