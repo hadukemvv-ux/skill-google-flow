@@ -2,70 +2,70 @@
 
 Referência de 63 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
-Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
+Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Depois do sinal de igual vem o valor padrão. A descrição de cada ferramenta no cliente traz os valores aceitos. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
 | Ferramenta | Obrigatórios | Opcionais |
 |---|---|---|
-| `criar_midia` | `pedido` | `prompt`, `spec`, `references`, `formato`, `ferramenta`, `fallback`, `dry_run`, `imagem_inicial`, `budget`, `defer` |
-| `flow_animate_image` | `item_id` | `prompt`, `spec`, `aspect`, `model`, `resolution`, `max_credits`, `dry_run`, `budget`, `defer` |
-| `flow_apply_video_notes` | `video_item_id`, `marks` | `motion_prompt`, `motion_spec`, `instruction`, `max_credits`, `dry_run`, `aspect`, `budget` |
+| `criar_midia` | `pedido` | `prompt`, `spec`, `references`, `formato="9:16"`, `ferramenta="auto"`, `fallback=false`, `dry_run=true`, `imagem_inicial`, `budget`, `defer=false` |
+| `flow_animate_image` | `item_id` | `prompt`, `spec`, `aspect`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `budget`, `defer=false` |
+| `flow_apply_video_notes` | `video_item_id`, `marks` | `motion_prompt`, `motion_spec`, `instruction`, `max_credits=30`, `dry_run=true`, `aspect`, `budget` |
 | `flow_download_video` | — | `item_id`, `budget_id` |
-| `flow_edit_image` | — | `marks`, `instruction`, `item_id`, `file`, `references`, `pasta`, `executar` |
-| `flow_edit_video` | `item_id` | `instruction`, `spec`, `max_credits`, `dry_run`, `budget` |
-| `flow_extend_video` | `item_id` | `prompt`, `spec`, `seconds`, `max_credits`, `dry_run`, `budget` |
-| `flow_fix_segment` | `item_id`, `start`, `end` | `instruction`, `spec`, `original_file`, `max_credits`, `dry_run`, `budget` |
-| `flow_frames_video` | `start_file` | `end_file`, `prompt`, `spec`, `aspect`, `model`, `resolution`, `max_credits`, `dry_run`, `pasta`, `budget`, `defer` |
-| `flow_generate_image` | — | `prompt`, `spec`, `aspect`, `count`, `resolution`, `references`, `pasta`, `executar`, `modelo`, `estilo` |
-| `flow_generate_images` | — | `prompts`, `specs`, `aspect`, `resolution`, `pasta` |
-| `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect`, `model`, `resolution`, `max_credits`, `dry_run`, `budget`, `defer` |
+| `flow_edit_image` | — | `marks`, `instruction`, `item_id`, `file`, `references`, `pasta`, `executar=false` |
+| `flow_edit_video` | `item_id` | `instruction`, `spec`, `max_credits=30`, `dry_run=true`, `budget` |
+| `flow_extend_video` | `item_id` | `prompt`, `spec`, `seconds=4`, `max_credits=30`, `dry_run=true`, `budget` |
+| `flow_fix_segment` | `item_id`, `start`, `end` | `instruction`, `spec`, `original_file`, `max_credits=30`, `dry_run=true`, `budget` |
+| `flow_frames_video` | `start_file` | `end_file`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `pasta`, `budget`, `defer=false` |
+| `flow_generate_image` | — | `prompt`, `spec`, `aspect="16:9"`, `count=1`, `resolution="2K"`, `references`, `pasta`, `executar=false`, `modelo="nb3"`, `estilo` |
+| `flow_generate_images` | — | `prompts`, `specs`, `aspect="16:9"`, `resolution="2K"`, `pasta` |
+| `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `budget`, `defer=false` |
 | `flow_login` | — | — |
 | `flow_music_biblioteca` | — | `filtro` |
-| `flow_music_criar` | `sessao`, `comando` | `executar` |
+| `flow_music_criar` | `sessao`, `comando` | `executar=false` |
 | `flow_queue` | — | `budget_id` |
 | `flow_quota` | — | — |
-| `flow_zoom_out` | `file` | `amount`, `instruction`, `pasta`, `executar` |
-| `gemini_generate_image` | — | `prompt`, `spec`, `aspect`, `references`, `executar`, `quantidade`, `transparente`, `estilo` |
-| `gemini_generate_video` | — | `prompt`, `spec`, `aspect`, `references`, `dry_run` |
-| `gemini_recuperar` | — | `chat_url`, `listar` |
-| `gemini_tts` | `text` | `voice`, `style`, `speakers`, `executar` |
-| `google_barras` | — | `fonte`, `modelo` |
+| `flow_zoom_out` | `file` | `amount=0.7`, `instruction`, `pasta`, `executar=false` |
+| `gemini_generate_image` | — | `prompt`, `spec`, `aspect="16:9"`, `references`, `executar=false`, `quantidade=1`, `transparente=false`, `estilo` |
+| `gemini_generate_video` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `dry_run=true` |
+| `gemini_recuperar` | — | `chat_url`, `listar=false` |
+| `gemini_tts` | `text` | `voice="Kore"`, `style`, `speakers`, `executar=false` |
+| `google_barras` | — | `fonte="todas"`, `modelo` |
 | `google_central` | — | — |
-| `google_conferir_tela` | — | `tela` |
+| `google_conferir_tela` | — | `tela="gemini_imagens"` |
 | `google_criacao` | `id` | — |
-| `google_criacoes` | — | `busca`, `projeto`, `origem`, `tipo`, `favoritos`, `desde`, `ate`, `incluir_apoio`, `limite`, `inicio`, `atualizar` |
-| `google_estilos` | — | `acao`, `nome`, `cores`, `fontes`, `regras`, `referencias` |
-| `google_generate_video` | `start_file` | `prompt`, `spec`, `end_file`, `aspect`, `service`, `dry_run`, `budget`, `defer` |
-| `google_lote` | `servico`, `projeto`, `identificador`, `comandos` | `destino`, `executar` |
+| `google_criacoes` | — | `busca`, `projeto`, `origem`, `tipo`, `favoritos=false`, `desde`, `ate`, `incluir_apoio=false`, `limite=20`, `inicio=0`, `atualizar=true` |
+| `google_estilos` | — | `acao="listar"`, `nome`, `cores`, `fontes`, `regras`, `referencias` |
+| `google_generate_video` | `start_file` | `prompt`, `spec`, `end_file`, `aspect="9:16"`, `service="auto"`, `dry_run=true`, `budget`, `defer=false` |
+| `google_lote` | `servico: notebooklm / stitch / flow_music`, `projeto`, `identificador`, `comandos` | `destino`, `executar=false` |
 | `google_opcoes` | — | — |
-| `google_planejar` | `tarefa` | `somente_local`, `saldo_flow`, `custo_unitario`, `teto_lote`, `quantidade` |
-| `google_quota` | — | `incluir_barras`, `modelo_api` |
-| `google_recursos` | — | `tipo` |
+| `google_planejar` | `tarefa: campanha / roteiro / imagem / video / edicao / musica / voz / legendas / revisao / site / automacao / codigo / planilha / documento / cotas` | `somente_local=false`, `saldo_flow`, `custo_unitario`, `teto_lote`, `quantidade=1` |
+| `google_quota` | — | `incluir_barras=false`, `modelo_api` |
+| `google_recursos` | — | `tipo="todos"` |
 | `guardar_audio` | `arquivo` | `tipo`, `origem` |
-| `labs_abrir` | `servico` | — |
-| `labs_painel` | `servico` | `link`, `filtro`, `detalhes` |
-| `labs_status` | `servico` | — |
-| `muse_generate_image` | — | `prompt`, `spec`, `aspect`, `references`, `drive_folder`, `dry_run` |
-| `muse_generate_video` | — | `prompt`, `spec`, `aspect`, `references`, `imagem_inicial`, `drive_folder`, `dry_run` |
+| `labs_abrir` | `servico: stitch / notebooklm / pomelli / flow_music` | — |
+| `labs_painel` | `servico: stitch / notebooklm / pomelli / flow_music` | `link`, `filtro`, `detalhes=false` |
+| `labs_status` | `servico: stitch / notebooklm / pomelli / flow_music` | — |
+| `muse_generate_image` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `drive_folder`, `dry_run=true` |
+| `muse_generate_video` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `imagem_inicial`, `drive_folder`, `dry_run=true` |
 | `muse_login` | — | — |
 | `muse_quota` | — | — |
-| `notebooklm_ler` | `link` | `trecho`, `limite` |
-| `notebooklm_perguntar` | `link`, `pergunta` | `executar` |
+| `notebooklm_ler` | `link` | `trecho`, `limite=5000` |
+| `notebooklm_perguntar` | `link`, `pergunta` | `executar=false` |
 | `pasta_projeto` | — | `nome` |
-| `pomelli_perfil` | — | `site`, `executar` |
+| `pomelli_perfil` | — | `site`, `executar=false` |
 | `refine_prompt` | `kind` | `spec`, `prompt` |
-| `review_open` | `file` | `where` |
-| `review_result` | `review_id` | `wait_s` |
+| `review_open` | `file` | `where="claude"` |
+| `review_result` | `review_id` | `wait_s=60` |
 | `show_media` | `file` | — |
-| `stitch_design` | `comando` | `executar` |
+| `stitch_design` | `comando` | `executar=false` |
 | `stitch_projeto` | `titulo` | — |
-| `studio_inspecionar` | — | `painel`, `catalogo`, `categoria` |
-| `studio_prompt` | `modelo`, `comando` | `painel`, `ferramentas`, `executar`, `teto_entrada` |
-| `video_beats` | `file` | `start`, `end`, `every` |
-| `video_compose` | `spec` | `plan_only` |
-| `video_frame` | `file` | `at` |
+| `studio_inspecionar` | — | `painel="playground"`, `catalogo=false`, `categoria="All"` |
+| `studio_prompt` | `modelo`, `comando` | `painel="playground"`, `ferramentas`, `executar=false`, `teto_entrada=0` |
+| `video_beats` | `file` | `start=0`, `end`, `every=0.5` |
+| `video_compose` | `spec` | `plan_only=false` |
+| `video_frame` | `file` | `at="fim"` |
 | `video_seam` | `a`, `b` | — |
-| `video_watch` | `file` | `question`, `fps`, `executar` |
-| `vids_criar` | `nome` | `formato`, `executar` |
-| `vids_editar` | `documento`, `passos` | `executar`, `geracao_autorizada` |
-| `vids_exportar` | `documento` | `formato`, `executar` |
-| `vids_inspecionar` | `documento` | `painel`, `menu`, `foto`, `aba` |
+| `video_watch` | `file` | `question`, `fps=4`, `executar=false` |
+| `vids_criar` | `nome` | `formato="horizontal"`, `executar=false` |
+| `vids_editar` | `documento`, `passos` | `executar=false`, `geracao_autorizada=false` |
+| `vids_exportar` | `documento` | `formato="mp4"`, `executar=false` |
+| `vids_inspecionar` | `documento` | `painel`, `menu`, `foto=true`, `aba` |

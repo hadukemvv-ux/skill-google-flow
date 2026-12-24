@@ -52,6 +52,8 @@ Se houver objetos iguais, o Flow troca todos. Diga qual: "the napkin on the left
 }}
 ```
 
+Para várias figurinhas num envio só, junte `"quantidade": 4` e escreva no `subject` o que muda de uma para outra, como "a capybara, each image with a different pose: waving, sleeping, laughing, dancing". Sem isso saem quase iguais.
+
 Na resposta, `transparencia_real: true` confirma o recorte. Se vier `false`, o site devolveu fundo sólido: avise antes de tentar outra vez.
 
 ## 4. Variações para a pessoa escolher
@@ -91,7 +93,7 @@ Rascunhe no modelo com franquia separada. Só a ideia aprovada vai para o modelo
 }}
 ```
 
-Final: a mesma chamada com `"modelo": "nb3"` e `"resolution": "2K"`.
+Final: a mesma chamada com `"modelo": "nb3"` e `"resolution": "2K"`. Sai uma imagem nova, não o rascunho ampliado. Para manter a composição, passe o arquivo do rascunho em `references` e diga em `spec.keep` o que deve continuar igual. Quem decide se o rascunho deu certo é a pessoa.
 
 ## 6. Marca igual em todas as peças
 
@@ -131,6 +133,17 @@ O produto precisa aparecer inteiro, com margem, para o vídeo não inventar a bo
 ## 8. Vídeo que termina na foto real do produto
 
 A foto da pessoa é o quadro final. O quadro inicial é feito a partir dela e aprovado antes. O comando descreve só movimento, material, câmera, tempo e som.
+
+Primeiro o quadro inicial, sem gastar crédito:
+
+```json
+{"ferramenta": "flow_edit_image", "argumentos": {
+  "file": "C:/fotos/hamburguer.jpg",
+  "instruction": "Lift only the top bun straight up, floating far above the cheese with a clear gap, fully inside the frame. Keep the cheese, patty, bottom bun, plate, light and background identical."
+}}
+```
+
+Aprovado o quadro, o vídeo:
 
 ```json
 {"ferramenta": "flow_frames_video", "argumentos": {

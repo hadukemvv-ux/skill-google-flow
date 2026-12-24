@@ -141,6 +141,7 @@ class Gemini(Flow):
     """Same browser/profile as Flow; adds Gemini actions."""
 
     _tracked: str | None = None
+    _wanted: tuple[int, bool] = (1, False)  # pictures asked for, transparent background
 
     def _track(self, prompt: str, kind: str) -> None:
         """Once the sent request has its own address, note it. If anything fails later the file
@@ -151,7 +152,8 @@ class Gemini(Flow):
         self._tracked = url
         try:
             _set_pending(url, {"chat_url": url, "tipo": kind, "pedido": prompt[:60],
-                               "projeto": pastas.project(), "at": int(time.time())})
+                               "projeto": pastas.project(), "at": int(time.time()),
+                               "quantidade": self._wanted[0], "transparente": self._wanted[1]})
         except Exception:
             pass  # a busy state file must not interrupt a request already sent
 
@@ -232,7 +234,7 @@ class Gemini(Flow):
         out = {"files": files, "chat_url": self.page.url.split("?")[0], "baixado_por": " e ".join(sorted(ways))}
         if lost:
             out["aviso"] = f"{lost} imagem(ns) não baixaram." + self._hint()
-        elif self._tracked:
+        elif self._tracked and len(files) >= self._wanted[0]:
             try:
                 _set_pending(self._tracked, None)
             except Exception:
@@ -312,10 +314,26 @@ class Gemini(Flow):
             await page.wait_for_timeout(1000)
         await page.wait_for_timeout(1000)
         media = await page.evaluate(JS_MEDIA) or media
-        srcs = await page.evaluate(JS_IMAGES) if media["kind"] == "imagem" else []
-        if len(srcs) > 1:
-            return {**await self._save_images(srcs, note.get("pedido") or "recuperado"), "recuperado": True, "envios": 0}
-        return {**await self._save_media(media, note.get("pedido") or "recuperado"), "recuperado": True, "envios": 0}
+        self._wanted = wanted, clear = note.get("quantidade", 1), note.get("transparente", False)
+        srcs = []
+        if media["kind"] == "imagem":
+            still, last = 0, None  # pictures of one answer show up one by one
+            while (len(srcs) < wanted or not still) and still < 8 and time.monotonic() < deadline:
+                srcs = await page.evaluate(JS_IMAGES)
+                still, last = (still + 1 if srcs == last else 0), srcs
+                await page.wait_for_timeout(1000)
+        name = note.get("pedido") or "recuperado"
+        result = await (self._save_images(srcs, name) if len(srcs) > 1 or wanted > 1 else self._save_media(media, name))
+        if wanted > len(result["files"]):
+            result["faltam"] = wanted - len(result["files"])
+            result["conferir"] = (f"Pedidas {wanted}, o chat mostra {len(result['files'])}. O pedido continua na lista de pendentes. "
+                                  "Abra o chat_url para ver as outras. Só gere mais com o ok da pessoa.")
+        if clear:
+            missing = result.get("conferir")
+            result = self._check_alpha(result)
+            if missing:
+                result["conferir"] = missing + (" " + result["conferir"] if not result["transparencia_real"] else "")
+        return {**result, "recuperado": True, "envios": 0}
 
     async def _open_chat(self) -> None:
         page = self.page
@@ -339,6 +357,7 @@ class Gemini(Flow):
         """One request to Gemini (Nano Banana 3): 1 to 10 images, optionally with a transparent background."""
         if type(quantidade) is not int or not 1 <= quantidade <= MAX_IMAGES:
             raise FlowError(f"quantidade deve ser de 1 a {MAX_IMAGES}. Nada enviado.")
+        self._wanted = quantidade, bool(transparente)
         page = self.page
         q=(await self.quota()).get("gemini",{})
         if any((q.get(k) or {}).get("used_pct") is None or q[k]["used_pct"]>=GEMINI_LIMIT_PCT for k in ("weekly","current_5h")):

@@ -98,7 +98,8 @@ def google_planejar(tarefa: Task, somente_local: bool = False,
         raise ValueError("Quantidade inválida")
     if any(v is not None for v in values) or quantidade != 1:
         if not any(o.nome in ("Flow vídeo", "Flow edição") for o in options):
-            raise ValueError("Simulação de créditos disponível apenas quando há vídeo do Flow.")
+            raise ValueError("quantidade e os campos de crédito só simulam vídeo do Flow (tarefa video ou edicao). "
+                             "Para as demais tarefas, chame sem eles.")
         if any(type(v) is not int or v < 0 for v in values) or custo_unitario == 0:
             raise ValueError("Informe saldo, preço positivo e teto do lote em créditos inteiros.")
         total = custo_unitario * quantidade

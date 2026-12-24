@@ -16,6 +16,16 @@ Quase todo pedido segue os mesmos quatro passos.
 3. **Plano:** chame a ferramenta sem `executar` (imagem) ou com `dry_run=true` (vídeo). Volta o comando final, já conferido. Nada sai do computador.
 4. **Envio:** com o ok da pessoa, repita a mesma chamada com `executar=true` ou `dry_run=false`. A janela de aprovação abre no computador e só ela clica.
 
+Dúvidas comuns nesses passos:
+
+- **Como mostrar o plano:** um resumo no idioma da pessoa, com serviço, quantidade, formato, o que muda, o que fica e o gasto. O comando inteiro em inglês, só se ela pedir.
+- **"Já aprovo, pode mandar":** vale para o envio que ela descreveu. Faça o plano, confira e envie sem perguntar de novo. O clique na janela continua sendo dela. Se a janela vencer, pare e avise.
+- **Ela não respondeu e falta um dado:** siga com a escolha mais segura e diga qual foi. Nunca invente ingrediente, preço, texto ou cenário.
+- **Formato, se ela não disse:** 4:5 no feed do Instagram, 9:16 em Reels, Stories e TikTok, 16:9 em site e YouTube. Aplicativo de delivery muda o formato, então confira a exigência dele.
+- **Variações:** num envio só, Gemini com `quantidade`. Se a janela do Gemini estiver no fim, ofereça o Flow com `modelo="nb2.1"`, um envio por imagem. **Aceitar os próximos 10**, na janela, cobre os seguintes do mesmo tipo.
+- **Serviço já escolhido por ela:** não precisa de google_opcoes. Use quando houver dúvida entre serviços.
+- **Valores padrão de cada ferramenta:** [FERRAMENTAS.md](../../docs/FERRAMENTAS.md).
+
 | A pessoa quer | Ferramenta | Gasta |
 |---|---|---|
 | Foto nova, capa, banner | `flow_generate_image` | franquia diária do Flow |
@@ -85,7 +95,7 @@ Para mapear recursos, consulte [LABS-CLI.md](references/LABS-CLI.md) e google_re
 
 ## Escolha obrigatória e cotas
 
-Leia [LIMITES.md](references/LIMITES.md) antes de usar um gerador. Consulte google_opcoes e mostre apenas opções aplicáveis, incluindo processamento local. Se o servidor não tiver google_opcoes, abra um processo atualizado antes de gerar. Nunca use outro serviço, modelo, nova tentativa ou outra chave sem escolha explícita. Uma referência não autoriza upload em todos os serviços. Nenhum agente pode preencher, clicar ou aprovar a janela de autorização.
+Leia [LIMITES.md](references/LIMITES.md) antes de usar um gerador. Se a pessoa ainda não escolheu o serviço, consulte google_opcoes e mostre apenas opções aplicáveis, incluindo processamento local. Se o servidor não tiver google_opcoes, abra um processo atualizado antes de gerar. Nunca use outro serviço, modelo, nova tentativa ou outra chave sem escolha explícita. Uma referência não autoriza upload em todos os serviços. Nenhum agente pode preencher, clicar ou aprovar a janela de autorização.
 
 Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para medir o contexto de um comando autorizado. Não clique Run sem pedido específico. Diferencie uso no site sem chave, custo hipotético da API e limite diário por modelo. Live e Decisions têm apenas inspeção. Não assuma que um modelo pago está incluído no plano.
 
@@ -131,8 +141,8 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
    foto), preço ou oferta, texto da marca, formato (16:9 ou 9:16) e o que não pode mudar.
    Nunca deduza ingrediente pela foto: no hambúrguer, "queijo" era cream cheese e "batata
    palha" era farofa de bacon. Só use nomes genéricos se o usuário disser que é teste.
-2. **Foto do usuário = referência.** Passe o caminho em `references` e diga em `spec.keep` o
-   que fica idêntico (logo, bandeira, embalagem, cores). Anexo do chat: use o caminho de origem
+2. **Foto do usuário = referência.** Para criar algo com ela, passe o caminho em `references` e diga em `spec.keep` o
+   que fica idêntico (logo, bandeira, embalagem, cores). Para melhorar a própria foto, use `file` e `instruction` em `flow_edit_image`. Anexo do chat: use o caminho de origem
    ("Image: source: ..."). Nunca gere "parecido" sem a foto.
 3. **Comando completo é obrigatório:** prefira `spec`; `prompt` vago é recusado. Todo comando
    diz **pra que** serve e o que quem vê deve sentir (`purpose`), e é específico em cada
@@ -162,7 +172,7 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
    **Produto que se monta em camadas** (hambúrguer, açaí, sobremesa): dois trechos de Frames,
    inicial → meio → final, com o quadro do meio e o inicial feitos por `flow_edit_image` a partir
    do final (`Change: … Keep: … Avoid: …`). Num trecho só o pão caía duas vezes; em dois, uma
-   camada de cada (13/12). No quadro inicial, o que vai se mexer começa LONGE do lugar final:
+   camada de cada (13/12). Se só UMA peça se move (o pão que fecha), um trecho basta. No quadro inicial, o que vai se mexer começa LONGE do lugar final:
    camada que já começa quase no lugar faz o modelo inventar uma cópia. Emenda pelo quadro do
    meio é a mesma imagem nos dois trechos: confira com `video_seam` (SSIM ~0,99 = sem salto).
    **Líquido que escorre** (cheddar, calda, leite condensado) vai para o Frames com a gota já no
@@ -225,7 +235,8 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
 14. **Entregue os arquivos:** um MCP não consegue anexar vídeo na conversa (o cliente só mostra
     imagem vinda do MCP; vídeo vira caminho em disco). Todo resultado traz `anexar.arquivos`:
     logo depois de gerar, envie cada um com a ferramenta de envio do cliente (no Claude:
-    `SendUserFile`, `display: "render"`). Sem isso o usuário não vê o vídeo.
+    `SendUserFile`, `display: "render"`). Sem isso o usuário não vê o vídeo. Se o cliente não tiver
+    envio de arquivos, dê o caminho completo.
 
 ## Opções por serviço
 

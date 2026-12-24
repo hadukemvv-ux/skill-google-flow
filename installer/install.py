@@ -45,6 +45,7 @@ def skill(agent):
     text = (ROOT / "skills/google-flow/SKILL.md").read_text("utf-8")
     for doc in ["APRENDIZADOS.md", "FINDINGS.md"]:
         text = text.replace("../../" + doc, "references/" + doc)
+    text = text.replace("../../docs/FERRAMENTAS.md", "references/FERRAMENTAS.md")
     if agent == "codex":
         text = re.sub(r"description:.*?\n---", """description: >
   Instala e atualiza o Google Flow MCP. Opera o MCP google-flow no Edge dedicado para Google Flow, AI Studio Playground, Gemini, Google Vids, Muse, Pomelli, Stitch, NotebookLM e Flow Music. Use para
@@ -84,6 +85,8 @@ def payload(agents, registry=None):
             files[dest / "references" / name] = (ROOT / "skills/google-flow/references" / name).read_bytes()
         for name in ["APRENDIZADOS.md", "FINDINGS.md"]:
             files[dest / "references" / name] = (ROOT / name).read_bytes()
+        tools = (ROOT / "docs/FERRAMENTAS.md").read_text("utf-8").replace("../skills/google-flow/references/", "")
+        files[dest / "references" / "FERRAMENTAS.md"] = tools.encode("utf-8")
     return files
 
 

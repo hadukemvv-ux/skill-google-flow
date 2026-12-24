@@ -406,7 +406,9 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
     references: the user's own images to copy something from (a logo, a product).
     item_id / file: which image; a file this MCP downloaded is resolved to its item. A local file
       that did not come from Flow works with `instruction` only (no marks): it becomes a new
-      generation with the file as the reference.
+      generation with the file as the reference, always Nano Banana 3, 2K, in the photo's own shape.
+      Say what changes and what stays ("Relight ... Keep the food and the table"). For another shape,
+      use flow_generate_image with the photo in references and the aspect you need.
     pasta: folder to save the result in too."""
     marks = marks or []
     for i, m in enumerate(marks, 1):
@@ -427,8 +429,8 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
                             "partir da foto.")
             if not Path(file).is_file():
                 return _err(f"Arquivo não encontrado: {file}")
-            final = ("Edit the attached photo. Change ONLY this: " + instruction.strip() + " Keep everything "
-                     "else identical: same framing, camera angle, product, colours, light and background.")
+            final = ("Edit the attached photo. " + instruction.strip().rstrip(".") + ". Whatever this does not mention stays "
+                     "exactly as in the photo: framing, camera angle, product, food, objects and place. Add nothing, remove nothing else.")
             if not executar:
                 return _plano("Flow", final, [file] + list(references or []), formato=_closest_aspect(file), resolucao="2K", modelo="nb3")
             r = await _run(Flow, "generate_image", final, aspect=_closest_aspect(file), count=1,

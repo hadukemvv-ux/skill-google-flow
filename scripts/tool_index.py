@@ -1,6 +1,7 @@
 """Generate an offline tool reference from the public MCP stdio schema."""
 import argparse
 import asyncio
+import json
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -38,16 +39,25 @@ def render(tools):
         "Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.",
         "", "Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). "
         "Os parâmetros opcionais também podem ser obrigatórios para um envio real. "
+        "Depois do sinal de igual vem o valor padrão. A descrição de cada ferramenta no cliente traz os valores aceitos. "
         "Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.",
         "", "| Ferramenta | Obrigatórios | Opcionais |", "|---|---|---|"
     ]
-    def names(items):
-        return ", ".join(f"`{item}`" for item in items) or "—"
+    def names(items, props):
+        def one(item):
+            spec = props.get(item, {})
+            enum = spec.get("enum")
+            default = spec.get("default")
+            tail = ": " + " / ".join(map(str, enum)) if enum else (
+                "=" + json.dumps(default, ensure_ascii=False) if default not in (None, "") else "")
+            return f"`{item}{tail}`"
+        return ", ".join(map(one, items)) or "—"
     for tool in tools:
         schema = tool.model_dump(by_alias=True)["inputSchema"]
+        props = schema.get("properties", {})
         required = schema.get("required", [])
         optional = [key for key in schema.get("properties", {}) if key not in required]
-        lines.append(f"| `{tool.name}` | {names(required)} | {names(optional)} |")
+        lines.append(f"| `{tool.name}` | {names(required, props)} | {names(optional, props)} |")
     return "\n".join(lines) + "\n"
 
 

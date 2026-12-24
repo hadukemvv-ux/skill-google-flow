@@ -11,7 +11,7 @@ NAO, SIM, INCERTO = "não", "sim", "incerto"
 CASOS = (
     ("Enviado e não baixado", r"JÁ FOI ENVIADO|já foi enviado", SIM,
      "O Gemini gerou, mas o arquivo não chegou.",
-     "Chame gemini_recuperar com o chat_url da mensagem. Só baixa. Não gere de novo."),
+     "Chame gemini_recuperar com o chat_url da mensagem. Só baixa. Se vier `faltam`, o chat mostra menos imagens que o pedido: avise a pessoa. Não gere de novo."),
     ("Prolongamento refeito pelo Flow", r"começou a refazer um prolongamento", SIM,
      "Dividir a cena fez o Flow refazer o Prolongar, que gasta créditos.",
      "Pare e confira a cena no Flow com a pessoa. Não divida de novo."),

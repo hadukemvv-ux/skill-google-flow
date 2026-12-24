@@ -53,6 +53,7 @@ class Home(unittest.IsolatedAsyncioTestCase):
         for bad in (dict(cores=["verde"]), dict(referencias=["nada.png"]), {}):
             with self.assertRaises(ValueError): estilos.salvar("x", **bad)
         with self.assertRaises(ValueError): estilos.aplicar("A", "outro")
+        self.assertIn("Inter", texto); self.assertNotIn("Inter", estilos.aplicar("A poster. No text.", "marca-um")[0])
 
     def test_broken_style_file_is_not_overwritten(self):
         f = estilos._file(); f.parent.mkdir(parents=True); f.write_text("{", encoding="utf-8")
@@ -86,6 +87,18 @@ class Home(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(r["files"]), 1); self.assertIn("gemini_recuperar", r["aviso"]); self.assertTrue(g.pending())
         o._fetch = AsyncMock(return_value=b.getvalue())
         self.assertEqual(len(set((await o._save_images(["1", "2"], "pizza"))["files"])), 2); self.assertFalse(g.pending())
+
+    async def test_recovery_knows_what_was_asked(self):
+        import io
+        b = io.BytesIO(); Image.new("RGB", (9, 9)).save(b, "PNG")
+        url = "https://gemini.google.com/app/abc123def456"
+        o = g.Gemini(); o.page = MagicMock(url=url); o.page.goto = AsyncMock(); o.page.wait_for_timeout = AsyncMock()
+        o._wanted = (3, True); o._track("capivara", "imagem"); o._tracked = None
+        o.page.evaluate = AsyncMock(side_effect=lambda js: {"kind": "imagem", "src": "a"} if js == g.JS_MEDIA else ["a", "b"])
+        o._fetch = AsyncMock(return_value=b.getvalue())
+        r = await o.recover_media(url)
+        self.assertEqual((len(r["files"]), r["faltam"], r["transparencia_real"]), (2, 1, False))
+        self.assertIn("Pedidas 3", r["conferir"]); self.assertTrue(g.pending())
 
     async def test_bad_input_never_opens_anything(self):
         prompt = ("Commercial photo of a pizza on a wooden table in a dark kitchen, centred composition, 50 mm lens, "

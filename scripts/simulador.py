@@ -58,9 +58,12 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
         if metodo == "inspect_ui":
             return {"tela": "treino", "envios": 0, "pronta": True, "faltando": []}
         if metodo in ("recover_media", "download_video", "download_pending", "collect_video"):
-            return {"files": midia("mp4" if dados.get("ultimo") == "video" else "png", 1), "recuperado": True, "envios": 0}
+            n, claro = dados.get("pedido", [1, False])
+            r = {"files": midia("mp4" if dados.get("ultimo") == "video" else "png", n, claro), "recuperado": True, "envios": 0}
+            return {**r, "transparencia_real": True} if claro else r
         if kw.get("dry_run"):
-            return {"dry_run": True, "envios": 0, "credits_cost": 24 if flow else 0, "servico": cls.__name__}
+            return {"dry_run": True, "envios": 0, "credits_cost": 24 if flow else 0, "servico": cls.__name__,
+                    **{k: v for k, v in kw.items() if k in ("aspect", "model", "resolution", "max_credits")}, "budget": budget}
         try:
             pastas.require_project()
         except ValueError as e:
@@ -71,13 +74,17 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
             return erros.explicar(falta or "Informe budget com id e limit para o lote. Nada enviado.")
         dados["envios"] += 1
         dados["ultimo"] = "video" if video else "imagem"
+        dados["pedido"] = [kw.get("quantidade", 1), kw.get("transparente", False)]
+        if flow and video:
+            dados["creditos"] -= 24
         falhas = cenario.get("falhas", {}).get(nome, [])
         usadas = dados.setdefault("falhas", {}).get(nome, 0)
         if usadas < len(falhas):
             dados["falhas"][nome] = usadas + 1
-            return erros.explicar(falhas[usadas])
-        if flow and video:
-            dados["creditos"] -= 24
+            r = erros.explicar(falhas[usadas])
+            if flow and video and r["enviado"] == "não":
+                dados["creditos"] += 24
+            return r
         n = kw.get("quantidade", 1)
         r = {"files": midia("mp4" if video else "png", n, kw.get("transparente", False)), "credits_cost": 24 if flow and video else 0,
              "item_id": f"00000000-0000-0000-0000-{dados['envios']:012d}"}
@@ -103,7 +110,7 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
     fn = ferramentas.get(nome) or (getattr(server, nome, None) if nome.startswith(("flow_", "gemini_", "google_", "pasta_", "refine_", "guardar_",
                                                                                  "video_compose", "show_media")) else None)
     if not fn:
-        r = {"error": f"Ferramenta fora do treino: {nome}"}
+        r = {"error": f"Ferramenta fora do treino: {nome}. Siga sem ela."}
     else:
         try:
             inspect.signature(fn).bind(**args)

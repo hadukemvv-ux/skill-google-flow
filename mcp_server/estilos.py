@@ -95,7 +95,7 @@ def aplicar(prompt: str, nome: str, references: list[str] | None = None) -> tupl
     partes = []
     if e["cores"]:
         partes.append("Exact brand colours: " + ", ".join(e["cores"]) + ".")
-    if e["fontes"]:
+    if e["fontes"] and not re.search(r"\bno text\b|sem texto", prompt, re.I):  # naming a font invites lettering
         partes.append("Typography for any text: " + ", ".join(e["fontes"]) + ".")
     if e["regras"]:
         partes.append("Brand rules: " + e["regras"].rstrip(".") + ".")

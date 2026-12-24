@@ -91,6 +91,8 @@ def sugerir(flow: dict, gemini: dict, teto_gemini: int = 85) -> dict:
     if servico != "Nenhum" and not livre_flow and livre_gem is None:
         servico, motivo = "Nenhum", "Flow esgotado e Gemini sem leitura."
     return {"sugestao": servico, "motivo": motivo, "livre_flow_pct": livre_flow, "livre_gemini_pct": livre_gem,
-            "so_no_gemini": "Fundo transparente e várias imagens num envio só.",
+            "so_no_gemini": "Fundo transparente e várias imagens num envio só. Nesses pedidos a sugestão não vale, use o Gemini se couber.",
             "rascunho": "Para rascunho no Flow use modelo='nb2.1', que tem franquia separada.",
+            "gasto_do_gemini": "O Google não publica o gasto por imagem. Medido em 23/12/2026: 4 imagens não moveram o "
+                               f"percentual. A skill para de enviar imagens quando uma das janelas chega a {teto_gemini}%.",
             "autorizado": False}
