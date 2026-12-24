@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import secrets
 import shutil
 import subprocess
@@ -78,6 +79,8 @@ def preview(path: str | Path) -> bytes | None:
     if ext in IMAGE_EXT:
         return _jpeg(Image.open(p))
     if ext in VIDEO_EXT:
+        if os.environ.get("GOOGLE_FLOW_MCP_PREVIA_VIDEO", "1") == "0":
+            return None  # machines where ffmpeg must wait for its own turn
         d = _duration(p)
         frames = _video_frames(p, [d * f for f in (0.05, 0.35, 0.65, 0.95)])
         if not frames:

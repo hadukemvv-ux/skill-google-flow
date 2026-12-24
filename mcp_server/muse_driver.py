@@ -411,6 +411,7 @@ class Muse(Flow):
         await box.click()
         await box.fill(text)
         await page.wait_for_timeout(600)
+        self.enviado = True
         await page.keyboard.press("Enter")
 
     async def _wait_media(self, rx_open: re.Pattern, before: int, sent: str, timeout_s: int) -> None:
@@ -456,7 +457,7 @@ class Muse(Flow):
             await item.first.click()
         dl = await info.value
         ext = (dl.suggested_filename.rsplit(".", 1)[-1] if "." in dl.suggested_filename else ext_default).lower()
-        path = pastas.out_dir(pastas.kind_for_ext(ext)) / f"{time.strftime('%Y%m%d-%H%M%S')}_muse_{kind}_{slug}.{ext}"
+        path = pastas.livre(pastas.out_dir(pastas.kind_for_ext(ext)) / f"{time.strftime('%Y%m%d-%H%M%S')}_muse_{kind}_{slug}.{ext}")
         await dl.save_as(path)
         await page.keyboard.press("Escape")
         return str(path)

@@ -1,0 +1,32 @@
+# Testes no Windows com o Edge de verdade. Páginas locais: não entra em conta Google, não gera e não gasta cota.
+name: testes
+on:
+  pull_request:
+  push:
+    branches: ["claude/**"]
+permissions:
+  contents: read
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -q -r mcp_server/requirements.txt
+      - name: Testes com unittest
+        run: python -B -m unittest discover -s tests -v
+      - name: Testes em script
+        shell: bash
+        run: for t in frames muse refiner; do python -B "tests/test_$t.py"; done
+      - name: Índice de ferramentas e guia de erros em dia
+        shell: bash
+        run: python -B scripts/tool_index.py --check && python -B scripts/guia_erros.py --check

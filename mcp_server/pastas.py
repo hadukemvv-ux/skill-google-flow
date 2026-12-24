@@ -126,6 +126,28 @@ def out_dir(kind):
     return d
 
 
+def guardar(folder: Path, nome: str, ext: str, data: bytes) -> Path:
+    """Write a new file and never touch an existing one, even when two saves happen at the same instant."""
+    n = 1
+    while True:
+        path = folder / (f"{nome}.{ext}" if n == 1 else f"{nome}-{n}.{ext}")
+        try:
+            with open(path, "xb") as f:
+                f.write(data)
+            return path
+        except FileExistsError:
+            n += 1
+
+
+def livre(path: Path) -> Path:
+    """A free name for tools that write the file themselves (browser download, ffmpeg)."""
+    n, out = 1, path
+    while out.exists():
+        n += 1
+        out = path.with_stem(f"{path.stem}-{n}")
+    return out
+
+
 def projects():
     found = set()
     for base in ([BASE, PICTURES, VIDEOS] if SPLIT else [BASE]):

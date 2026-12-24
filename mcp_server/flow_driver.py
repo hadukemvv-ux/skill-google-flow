@@ -25,6 +25,7 @@ PROFILE = HOME / "edge-profile"
 STATE = HOME / "state.json"
 import cotas_imagem
 import pastas
+import telas
 
 OUT = pastas.BASE  # root only: files go to pastas.out_dir(kind), <projeto>/<tipo>
 FLOW = "https://flow.google.com"
@@ -335,6 +336,8 @@ def _close_leftovers(grace_s: float = 5) -> int:
 class Flow:
     """One browser session. Use as `async with Flow() as f: ...`."""
 
+    enviado = False  # turns True just before the click that sends: errors after it are never "nothing sent"
+
     def __init__(self, headless: bool | None = None):
         # Headless by default (no window, no taskbar icon). GOOGLE_FLOW_MCP_HEADLESS=0 shows a
         # browser kept off-screen; GOOGLE_FLOW_MCP_SHOW=1 on top of that puts it on screen.
@@ -522,7 +525,7 @@ class Flow:
             await page.wait_for_timeout(700)
         found = await page.evaluate(JS_CONTROLS)
         await page.keyboard.press("Escape")
-        return {"tela": "flow", "envios": 0, "controles": found}
+        return telas.limpar("flow", found)
 
     async def ensure_image_mode(self, aspect: str = "16:9", count: int = 1, resolution: str = "2K",
                                 modelo: str = "nb3") -> int:
@@ -659,6 +662,7 @@ class Flow:
 
         page.on("response", on)
         try:
+            self.enviado = True
             await click()
             deadline = time.monotonic() + timeout_s
             while time.monotonic() < deadline:
@@ -1042,6 +1046,7 @@ class Flow:
         await self._prepare_paid_prompt(box, prompt, cost)
         page.on("response", collect)
         async with page.expect_response(lambda r: "rpcids=eb1hJf" in r.url, timeout=60000) as info:
+            self.enviado = True
             await page.locator("button[type=submit]").last.click()
         body = await (await info.value).text()
         if "eb1hJf" not in body or "wrb.fr" not in body:
@@ -1353,6 +1358,7 @@ class Flow:
         before = await steps.count()
         old_src, _ = await self._video_now()
         await self._prepare_paid_prompt(box, prompt, cost)
+        self.enviado = True
         await page.locator("button[type=submit]").last.click()
         await page.wait_for_timeout(5000)
         deadline = time.monotonic() + timeout_s
@@ -1538,6 +1544,7 @@ class Flow:
         if dry_run:
             return {"dry_run": True, **out}
         await self._prepare_paid_prompt(box, instruction, cost)
+        self.enviado = True
         await page.locator("button[type=submit]").last.click()
         await page.wait_for_timeout(8000)
         deadline = time.monotonic() + timeout_s
@@ -1553,7 +1560,7 @@ class Flow:
         zero, px, y = await self._ruler()
         await page.mouse.click(zero + px * (start + end) / 2, y + 75, button="right")
         await page.wait_for_timeout(1000)
-        fixed = pastas.out_dir("video") / f"{time.strftime('%Y%m%d-%H%M%S')}_trecho_consertado.mp4"
+        fixed = pastas.livre(pastas.out_dir("video") / f"{time.strftime('%Y%m%d-%H%M%S')}_trecho_consertado.mp4")
         async with page.expect_download(timeout=120000) as info:
             await page.get_by_role("menuitem", name=re.compile(r"transferir|download", re.I)).first.click()
         await (await info.value).save_as(fixed)
@@ -1682,14 +1689,11 @@ class Flow:
             r = await self.ctx.request.get(url)
             if not r.ok:
                 raise FlowError(f"Falha ao baixar o arquivo gerado (HTTP {r.status}).")
-            path = folder / f"{stamp}_{slug}_{i}.{ext}"
             data = await r.body()
             if ext == "mp4":
                 if b"ftyp" not in data[:64] or b"mdat" not in data or b"moov" not in data:
                     raise FlowError("Resposta sem vídeo MP4 válido. Tente baixar de novo.")
-                path = folder / f"{stamp}_{slug}_{i}_{time.time_ns()}.mp4"
-            path.write_bytes(data)
-            saved.append(str(path))
+            saved.append(str(pastas.guardar(folder, f"{stamp}_{slug}_{i}", ext, data)))
         return saved
 
     async def quota(self) -> dict:

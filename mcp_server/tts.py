@@ -127,7 +127,7 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
     pcm = base64.b64decode(part["data"])
     rate = int((re.search(r"rate=(\d+)", part.get("mimeType", "")) or [0, 24000])[1])
     slug = re.sub(r"[^a-z0-9]+", "_", re.sub(r"\[[^\]]*\]", "", text.lower()))[:30].strip("_") or name
-    wav = pastas.out_dir("audio") / f"{time.strftime('%Y%m%d-%H%M%S')}_tts_{slug}.wav"
+    wav = pastas.livre(pastas.out_dir("audio") / f"{time.strftime('%Y%m%d-%H%M%S')}_tts_{slug}.wav")
     p = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
                         "-i", "-", str(wav)], input=pcm, capture_output=True)
     if p.returncode:

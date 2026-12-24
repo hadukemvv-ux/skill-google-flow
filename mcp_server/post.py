@@ -591,7 +591,7 @@ def compose(spec: dict) -> dict:
         graph += mixes
 
         name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in spec.get("name", "montagem"))[:40]
-        final = pastas.out_dir("montagem") / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}_{aspect.replace(':', 'x')}.mp4"
+        final = pastas.livre(pastas.out_dir("montagem") / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}_{aspect.replace(':', 'x')}.mp4")
         args += ["-filter_complex", ";".join(graph), "-map", vlabel, "-map", "[aout]", "-t", f"{L:.3f}",
                  *VENC,
                  "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(final)]

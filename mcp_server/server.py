@@ -39,6 +39,7 @@ import review  # noqa: E402
 import pastas  # noqa: E402
 import cotas_imagem  # noqa: E402
 import estilos  # noqa: E402
+import erros  # noqa: E402
 import creations
 import inspect
 
@@ -57,7 +58,29 @@ _lock = asyncio.Lock()  # one browser per server process; a file lock covers oth
 
 
 def _err(msg: str) -> list:
-    return [json.dumps({"error": msg}, ensure_ascii=False)]
+    return [json.dumps(erros.explicar(msg), ensure_ascii=False)]
+
+
+def _faltam(files) -> str | None:
+    """A missing photo is found here, before the approval window and the browser."""
+    for f in files:
+        if f and not Path(f).expanduser().is_file():
+            return f"Arquivo não encontrado: {f}. Nada enviado."
+    return None
+
+
+def _plano(servico: str, comando: str | None, references: list[str] | None = None, **escolhas) -> list:
+    """What would be sent, already checked. Nothing is opened, reserved or sent."""
+    falta = _faltam(references or [])
+    if falta:
+        return _err(falta)
+    return [json.dumps({"plano": True, "envios": 0, "servico": servico, "projeto": pastas.project(), "comando_final": comando,
+                        "referencias": [str(r) for r in references or []],
+                        **{k: v for k, v in escolhas.items() if v is not None},
+                        "proximo": "Mostre este plano. Com o ok da pessoa, repita a mesma chamada com executar=true. "
+                                   "A janela de aprovação abre no computador e só ela aprova."
+                                   + ("" if pastas.project() != pastas.NO_PROJECT else " Antes, chame pasta_projeto.")},
+                       ensure_ascii=False, indent=1)]
 
 
 def _refine(prompt: str | None, spec: dict | None, kind: str,
@@ -166,6 +189,8 @@ def _with_previews(result: dict) -> list:
 
 async def _run(cls, method: str, *args, budget=None, defer=False, destination=None, **kwargs):
     async with _lock:
+        obj=None
+        clicou=lambda: bool(getattr(obj,"enviado",False))
         try:
             if budget is not None:
                 budget_info(budget)
@@ -174,7 +199,7 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
                 "extend_video","edit_video","fix_segment","apply_video_notes"}
             info=dict(servico=cls.__name__,acao=method,projeto=pastas.project(),args=args,parametros=kwargs)
             if method in {"generate_images","apply_video_notes"}:
-                return {"error":"Use etapas individuais. O modo composto pode fazer vários envios."}
+                return erros.explicar("Use etapas individuais. O modo composto pode fazer vários envios. Nada enviado.")
             if cls in (Gemini,Muse) and kwargs.get("dry_run"):
                 return {"dry_run":True,"envios":0,"plano":info,"sem_upload":True}
             if method=="fix_segment" and kwargs.get("dry_run"):
@@ -183,22 +208,31 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
                 try:
                     pastas.require_project()
                 except ValueError as e:
-                    return {"error":str(e)}
+                    return erros.explicar(str(e))
+                falta=_faltam([*(kwargs.get("references") or []),*([a for a in args[1:3]] if method=="frames_video" else [])])
+                if falta:
+                    return erros.explicar(falta)
                 if video:
                     if not budget:
-                        return {"error":"Informe budget com id e limit para o lote."}
+                        return erros.explicar("Informe budget com id e limit para o lote. Nada enviado.")
                     if method=="fix_segment":
-                        await consent.ask("Flow divisão de cena",info)
+                        try:
+                            await consent.ask("Flow divisão de cena",info)
+                        except ValueError as e:
+                            return erros.explicar(str(e))
                 else:
                     if kwargs.get("count",1)!=1:
-                        return {"error":"Somente x1 por aprovação"}
-                    await consent.ask(cls.__name__+" "+method,info)
+                        return erros.explicar("Somente x1 por aprovação. Nada enviado.")
+                    try:
+                        await consent.ask(cls.__name__+" "+method,info)
+                    except ValueError as e:  # window closed, time over or a local ceiling: nothing left this computer
+                        return erros.explicar(str(e))
             async with cls() as obj:
                 obj.request_info=info
                 if video and not kwargs.get("dry_run"):
                     balance=await obj.quota()
                     if not balance.get("resets_at") or not balance.get("credits"):
-                        return {"error":"Saldo ou ciclo não confirmado."}
+                        return erros.explicar("Saldo ou ciclo não confirmado. Nada enviado.")
                 obj.budget, obj.defer = budget, defer
                 if defer and destination:
                     obj.destination = str(Path(destination).expanduser().resolve())
@@ -219,10 +253,10 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
                         result["deferred"] = True
                 return result
         except FlowError as e:
-            return {"error": str(e)}
+            return erros.explicar(str(e),clicou())
         except Exception as e:  # browser/page failures: report them instead of an opaque tool error
-            return {"error": f"Falha inesperada ({e.__class__.__name__}): {str(e).splitlines()[0][:300]}. "
-                             "Se algo foi enviado, confira antes de repetir (Flow: flow_queue. Gemini: gemini_recuperar)."}
+            detalhe = (str(e).splitlines() or [""])[0][:300]
+            return {**erros.explicar("",clicou()), "error": f"Falha inesperada ({e.__class__.__name__}): {detalhe}"}
 
 
 @mcp.tool()
@@ -328,10 +362,8 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
     To pull the camera back (zoom out / show more around the subject) use flow_zoom_out: asking
       for "zoom out" here returns the same picture.
     Afterwards offer review_open so the user can circle and comment on what to change."""
-    if not executar:
-        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
-    if not 1 <= count <= 4:
-        return _err("count deve ser de 1 a 4.")
+    if count != 1:
+        return _err("count deve ser 1. Para variações num envio só, use gemini_generate_image com quantidade.")
     if resolution.upper() not in ("1K", "2K"):
         return _err("resolution deve ser 1K ou 2K.")
     if modelo not in cotas_imagem.MODELOS:
@@ -342,6 +374,10 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
     final, references, err = _style(final, estilo, references)
     if err:
         return err
+    if aspect not in IMAGE_ASPECTS:
+        return _err("aspect deve ser " + ", ".join(IMAGE_ASPECTS) + ".")
+    if not executar:
+        return _plano("Flow", final, references, formato=aspect, resolucao=resolution.upper(), modelo=modelo, estilo=estilo or None)
     r = await _run(Flow, "generate_image", final, aspect=aspect, count=count, resolution=resolution,
                    references=references, modelo=modelo)
     return _done(r, final, pasta)
@@ -372,10 +408,10 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
       that did not come from Flow works with `instruction` only (no marks): it becomes a new
       generation with the file as the reference.
     pasta: folder to save the result in too."""
-    if not executar:
-        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
     marks = marks or []
     for i, m in enumerate(marks, 1):
+        if any(type(m.get(k)) not in (int, float) or not 0 <= m[k] <= 1 for k in ("x", "y")):
+            return _err(f"Marcação {i}: x e y devem ser números de 0 a 1 (fração da largura e da altura). Valor inválido.")
         if len(str(m.get("comment", "")).split()) < 4:
             return _err(f"Marcação {i}: comentário vago. Descreva a mudança com detalhes concretos.")
     if instruction:
@@ -393,9 +429,15 @@ async def flow_edit_image(marks: list[dict] | None = None, instruction: str = ""
                 return _err(f"Arquivo não encontrado: {file}")
             final = ("Edit the attached photo. Change ONLY this: " + instruction.strip() + " Keep everything "
                      "else identical: same framing, camera angle, product, colours, light and background.")
+            if not executar:
+                return _plano("Flow", final, [file] + list(references or []), formato=_closest_aspect(file), resolucao="2K", modelo="nb3")
             r = await _run(Flow, "generate_image", final, aspect=_closest_aspect(file), count=1,
                            resolution="2K", references=[file] + list(references or []))
             return _done(r, final, pasta)
+    if not (marks or instruction or references):
+        return _err("Nada para editar. Use marks, instruction ou references. Valor inválido.")
+    if not executar:
+        return _plano("Flow", instruction or None, references, item_id=item_id or "último item do projeto", marcacoes=marks or None)
     return _with_previews(_to_folder(await _run(Flow, "edit_image", marks, instruction, item_id=item_id,
                                                 references=references), pasta))
 
@@ -421,13 +463,14 @@ async def flow_zoom_out(file: str, amount: float = 0.7, instruction: str = "",
     amount: size of the original inside the new frame (0.5-0.9; 0.7 = the photo fills 70%).
     instruction: optional detail for what the border should show (e.g. "the rest of the round
       pizza on the same wooden board"). Keeps the photo's aspect."""
-    if not executar:
-        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
     if not 0.4 <= amount <= 0.95:
         return _err("amount deve ficar entre 0.4 e 0.95 (0.7 = a foto ocupa 70% do quadro novo).")
     src = Path(file)
     if not src.is_file():
         return _err(f"Arquivo não encontrado: {file}")
+    if not executar:
+        return _plano("Flow", ZOOM_OUT_PROMPT + (" Border detail: " + instruction.strip() if instruction.strip() else ""), [file],
+                      formato=_closest_aspect(str(src)), resolucao="2K", modelo="nb3", foto_ocupa=amount)
     from PIL import Image as _Img
     with _Img.open(src) as im:
         im = im.convert("RGB")
@@ -775,8 +818,6 @@ async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspe
     transparente: transparent background for stickers, logos and cut-outs. The file is checked, and
       transparencia_real=false means the site returned a solid background.
     estilo: a brand style saved with google_estilos."""
-    if not executar:
-        return ["Plano local. Nenhum envio. Exige executar=true e aprovação local."]
     if type(quantidade) is not int or not 1 <= quantidade <= 10:
         return _err("quantidade deve ser de 1 a 10.")
     final, err = _refine(prompt, spec, "image")
@@ -785,6 +826,8 @@ async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspe
     final, references, err = _style(final, estilo, references)
     if err:
         return err
+    if not executar:
+        return _plano("Gemini", final, references, formato=aspect, quantidade=quantidade, transparente=transparente, estilo=estilo or None)
     r = await _run(Gemini, "generate_image", final, aspect=aspect, references=references,
                    quantidade=quantidade, transparente=transparente)
     return _done(r, final)
@@ -792,12 +835,13 @@ async def gemini_generate_image(prompt: str = "", spec: dict | None = None, aspe
 
 @mcp.tool()
 async def google_conferir_tela(tela: str = "gemini_imagens") -> dict:
-    """Lê os nomes dos botões de uma tela, sem clicar em gerar e sem gastar cota. tela: gemini_imagens,
-    gemini_estilos ou flow (painel de imagem). Use quando o Google mudar o site ou antes do primeiro teste."""
+    """Confere se os botões de que a skill depende ainda estão na tela, sem gerar e sem gastar cota. tela:
+    gemini_imagens, gemini_estilos ou flow (painel de imagem). Leia `faltando`. Títulos de chats, arquivos e a conta
+    nunca aparecem, só a contagem. Use quando o Google mudar o site ou antes do primeiro teste."""
     if tela == "flow":
         return await _run(Flow, "inspect_ui")
     if tela not in ("gemini_imagens", "gemini_estilos"):
-        return {"error": "tela deve ser gemini_imagens, gemini_estilos ou flow."}
+        return erros.explicar("tela deve ser gemini_imagens, gemini_estilos ou flow.")
     return await _run(Gemini, "inspect_ui", tela)
 
 

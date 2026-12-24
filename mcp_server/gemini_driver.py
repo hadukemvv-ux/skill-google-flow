@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import pastas
+import telas
 from flow_driver import JS_CONTROLS, Flow, FlowError, _load_state, _update
 
 GEMINI = "https://gemini.google.com/app"
@@ -62,6 +63,7 @@ def videos_left(usage):
 
 RX_CHAT = re.compile(r"^https://gemini\.google\.com/(?:u/\d+/)?app/[0-9a-zA-Z_-]{6,}$")
 RX_ANY_DL = re.compile(r"transferir|baixar|descarregar|download", re.I)
+RX_MORE = re.compile(r"^\s*(mais opções|more options)\s*$", re.I)
 PENDING_DAYS = 7
 # Newest answer only. The host filter leaves out avatars, icons and web-search thumbnails.
 JS_MEDIA = """() => {
@@ -174,29 +176,60 @@ class Gemini(Flow):
                 continue
         return None
 
+    async def _menu_download(self, src: str) -> bytes | None:
+        """One picture through its own "Mais opções > Transferir" menu. Since December 2026 Gemini shows
+        pictures as blob: addresses that the page itself can no longer read, so this is the main path."""
+        page = self.page
+        try:
+            box = page.locator("model-response").last.locator("single-image")
+            box = box.filter(has=page.locator(f'img[src="{src}"]')).first
+            await box.locator("img").first.hover(timeout=5000)
+            await box.get_by_role("button", name=RX_MORE).first.click(timeout=5000)
+            async with page.expect_download(timeout=45000) as info:
+                await page.get_by_role("menuitem", name=RX_ANY_DL).first.click(timeout=5000)
+            got = Path(await (await info.value).path()).read_bytes()
+            return got if _media_ext(got) in ("png", "jpg", "webp") else None
+        except Exception:
+            try:
+                await page.keyboard.press("Escape")  # an open menu would cover the next picture
+            except Exception:
+                pass
+            return None
+
+    async def _picture(self, src: str) -> tuple[bytes | None, str]:
+        """Best way first: the menu for blob: pictures, the address for the older layout, then the other one."""
+        async def menu():
+            return await self._menu_download(src), "menu Mais opções"
+
+        async def shown():
+            return await self._fetch(src), "arquivo exibido no chat"
+        for way in ((menu, shown) if src.startswith("blob:") else (shown, menu)):
+            data, how = await way()
+            if data is not None:
+                return data, how
+        return None, ""
+
     @staticmethod
     def _write(data: bytes, name: str, want_video: bool = False) -> Path:
         ext = _media_ext(data)
         slug = re.sub(r"[^a-z0-9]+", "_", name.lower())[:40].strip("_") or "gemini"
         mark = "gemini_video" if want_video else "gemini"
-        path = pastas.out_dir(pastas.kind_for_ext(ext)) / f"{time.strftime('%Y%m%d-%H%M%S')}_{mark}_{slug}.{ext}"
-        if path.exists():
-            path = path.with_stem(f"{path.stem}_{time.time_ns()}")
-        path.write_bytes(data)
-        return path
+        return pastas.guardar(pastas.out_dir(pastas.kind_for_ext(ext)),
+                              f"{time.strftime('%Y%m%d-%H%M%S')}_{mark}_{slug}", ext, data)
 
     async def _save_images(self, srcs: list[str], name: str) -> dict:
         """Save every picture of the newest answer. The chat stays pending while one is missing."""
-        files, lost = [], 0
+        files, ways, lost = [], set(), 0
         for src in srcs:
-            data = await self._fetch(src)
+            data, how = await self._picture(src)
             if data is None:
                 lost += 1
             else:
                 files.append(str(self._write(data, name)))
+                ways.add(how)
         if not files:
             raise FlowError("As imagens apareceram no Gemini, mas não consegui baixar." + self._hint())
-        out = {"files": files, "chat_url": self.page.url.split("?")[0], "baixado_por": "arquivo exibido no chat"}
+        out = {"files": files, "chat_url": self.page.url.split("?")[0], "baixado_por": " e ".join(sorted(ways))}
         if lost:
             out["aviso"] = f"{lost} imagem(ns) não baixaram." + self._hint()
         elif self._tracked:
@@ -212,8 +245,7 @@ class Gemini(Flow):
         if "accounts.google.com" in self.page.url:
             raise FlowError("Não está logado no Google neste perfil: rode a ferramenta de login.")
         await self.page.wait_for_timeout(5000)
-        return {"tela": tela, "envios": 0, "endereco": self.page.url.split("?")[0],
-                "controles": await self.page.evaluate(JS_CONTROLS)}
+        return telas.limpar(tela, await self.page.evaluate(JS_CONTROLS))
 
     async def _save_media(self, media: dict, name: str) -> dict:
         """Save what the newest answer shows: Gemini's own button first, then the media itself."""
@@ -238,8 +270,10 @@ class Gemini(Flow):
                     break
             except Exception:
                 continue
-        if data is None:
-            data, how = await self._fetch(media["src"], want_video), "arquivo exibido no chat"
+        if data is None and want_video:
+            data, how = await self._fetch(media["src"], True), "arquivo exibido no chat"
+        elif data is None:
+            data, how = await self._picture(media["src"])
         if data is None:
             raise FlowError("A mídia apareceu no Gemini, mas não consegui baixar." + self._hint())
         path = self._write(data, name, want_video)
@@ -322,6 +356,7 @@ class Gemini(Flow):
         await field.fill(line)
         if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
             raise FlowError("Comando divergente. Nada enviado.")
+        self.enviado = True
         await field.press("Enter")
         timeout_s += 45 * (quantidade - 1)
         deadline = time.monotonic() + timeout_s
@@ -459,6 +494,7 @@ class Gemini(Flow):
         await field.fill(line)
         if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
             raise FlowError("Comando divergente. Nada enviado.")
+        self.enviado = True
         await field.press("Enter")
         deadline = time.monotonic() + timeout_s
         src = None

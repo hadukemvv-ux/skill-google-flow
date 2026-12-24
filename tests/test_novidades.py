@@ -1,9 +1,9 @@
 """Novidades de dezembro/2026. Sem navegador, sem rede e sem cota."""
-import os, sys, tempfile, time, unittest
+import json, os, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mcp_server"))
-import consent, cotas_imagem as cotas, estilos, flow_driver as d, gemini_driver as g, google_catalog, pastas, router, server
+import consent, cotas_imagem as cotas, erros, estilos, flow_driver as d, gemini_driver as g, google_catalog, pastas, router, server, telas
 from PIL import Image
 
 
@@ -80,6 +80,7 @@ class Home(unittest.IsolatedAsyncioTestCase):
         b = io.BytesIO(); Image.new("RGB", (9, 9)).save(b, "PNG")
         o = g.Gemini(); o.page = MagicMock(url="https://gemini.google.com/app/abc123def456"); o._tracked = o.page.url
         g._set_pending(o.page.url, {"chat_url": o.page.url, "at": time.time()})
+        o._menu_download = AsyncMock(return_value=None)
         o._fetch = AsyncMock(side_effect=[b.getvalue(), None])
         r = await o._save_images(["1", "2"], "pizza")
         self.assertEqual(len(r["files"]), 1); self.assertIn("gemini_recuperar", r["aviso"]); self.assertTrue(g.pending())
@@ -102,6 +103,131 @@ class Home(unittest.IsolatedAsyncioTestCase):
         cm.return_value.__aexit__ = AsyncMock(return_value=None); cm.__name__ = "Gemini"
         with patch.object(server, "Gemini", cm), patch.object(consent, "ask", side_effect=AssertionError):
             self.assertEqual((await server.google_conferir_tela())["envios"], 0)
+
+
+class Names(Home):
+    def test_same_instant_never_overwrites(self):
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(8) as t:
+            paths = list(t.map(lambda i: pastas.guardar(self.home, "foto", "png", bytes([i])), range(40)))
+        self.assertEqual(len(set(paths)), 40)
+        self.assertEqual({p.read_bytes() for p in paths}, {bytes([i]) for i in range(40)})
+        self.assertEqual(pastas.livre(self.home / "foto.png").name, "foto-41.png")
+
+    async def test_flow_downloads_in_the_same_second(self):
+        o = d.Flow(); r = MagicMock(ok=True); r.body = AsyncMock(side_effect=[b"a", b"b"])
+        o.ctx = MagicMock(); o.ctx.request.get = AsyncMock(return_value=r)
+        with patch.object(d.time, "strftime", return_value="20261224-120000"):
+            a, b = [(await o._download(["https://x/y"], "pizza", "jpg"))[0] for _ in range(2)]
+        self.assertNotEqual(a, b); self.assertEqual((Path(a).read_bytes(), Path(b).read_bytes()), (b"a", b"b"))
+
+
+class Plans(Home):
+    PROMPT = ("Commercial photo of a pizza on a wooden table in a dark kitchen, centred composition, 50 mm lens, "
+              "warm side lighting at 3200 K, realistic style, no text. Purpose: menu picture that makes the viewer hungry.")
+
+    async def test_simulation_shows_the_final_command_and_opens_nothing(self):
+        estilos.salvar("marca", ["verde #00D395"], referencias=[str(self.ref)])
+        with patch.object(server, "_run", side_effect=AssertionError):
+            for call in (server.flow_generate_image(self.PROMPT, estilo="marca", references=[str(self.ref)]),
+                         server.gemini_generate_image(self.PROMPT, estilo="marca", quantidade=4),
+                         server.flow_zoom_out(str(self.ref)),
+                         server.flow_edit_image(file=str(self.ref), instruction="Change the napkin to #1A73E8. Keep the food identical.")):
+                r = json.loads((await call)[0])
+                self.assertTrue(r["plano"]); self.assertEqual(r["envios"], 0); self.assertTrue(r["comando_final"])
+            r = json.loads((await server.flow_generate_image(self.PROMPT, estilo="marca"))[0])
+            self.assertIn("#00D395", r["comando_final"]); self.assertEqual(len(r["referencias"]), 1)
+
+    async def test_bad_plan_is_refused_early(self):
+        with patch.object(server, "_run", side_effect=AssertionError):
+            for call, tipo in ((server.flow_generate_image(self.PROMPT, references=["nada.jpg"]), "Arquivo não encontrado"),
+                               (server.flow_generate_image("uma pizza"), "Comando vago"),
+                               (server.flow_generate_image(self.PROMPT, aspect="7:3"), "Entrada fora do permitido"),
+                               (server.flow_generate_image(self.PROMPT, count=3), "Entrada fora do permitido"),
+                               (server.flow_edit_image(marks=[{"x": 40, "y": 0.2, "comment": "make this napkin dark blue"}]), "Entrada fora do permitido"),
+                               (server.flow_edit_image(), "Entrada fora do permitido")):
+                r = json.loads((await call)[0])
+                self.assertEqual((r["tipo"], r["enviado"]), (tipo, "não"), r["error"])
+
+    async def test_missing_photo_never_reaches_the_approval_window(self):
+        with patch.object(consent, "ask", side_effect=AssertionError), patch.object(d.Flow, "__aenter__", side_effect=AssertionError):
+            r = await server._run(server.Flow, "frames_video", "x", "nada.jpg", None, budget={"id": "a", "limit": 30})
+            self.assertEqual(r["tipo"], "Arquivo não encontrado")
+
+    async def test_refused_window_is_not_an_unexpected_failure(self):
+        with patch.object(consent, "ask", side_effect=ValueError("O prazo de 10 minutos para aprovar acabou. Nada enviado, nada gasto.")):
+            r = await server._run(server.Gemini, "generate_image", "x")
+        self.assertEqual((r["tipo"], r["enviado"]), ("Aprovação vencida ou fechada", "não"))
+
+
+    async def test_failure_after_the_click_is_never_reported_as_not_sent(self):
+        async def boom(self, *a, **k):
+            self.enviado = k.get("aspect") == "sent"
+            raise RuntimeError("Timeout 30000ms exceeded")
+        async def enter(self): return self
+        async def leave(self, *a): return None
+        with patch.object(consent, "ask", AsyncMock()), patch.object(g.Gemini, "__aenter__", enter), patch.object(g.Gemini, "__aexit__", leave), \
+                patch.object(g.Gemini, "generate_image", boom):
+            self.assertEqual((await server._run(server.Gemini, "generate_image", "x", aspect="1:1"))["enviado"], "não")
+            self.assertEqual((await server._run(server.Gemini, "generate_image", "x", aspect="sent"))["enviado"], "incerto")
+
+
+class Errors(unittest.TestCase):
+    def test_messages_from_the_code(self):
+        for msg, tipo, enviado in (
+                ("A mídia apareceu no Gemini, mas não consegui baixar. O pedido JÁ FOI ENVIADO. Não gere de novo", "Enviado e não baixado", "sim"),
+                ("O vídeo foi pedido (créditos: 24) mas não ficou pronto em 420s.", "Ainda em produção", "sim"),
+                ("Teto insuficiente em Gemini", "Teto local atingido", "não"),
+                ("Este vídeo custaria 42 créditos, acima do teto de 30. Abortei.", "Teto local atingido", "não"),
+                ("Não está logado no Google neste perfil: rode a ferramenta de login.", "Sem login", "não"),
+                ("O Flow não mostrou o seletor de modelo de imagem. Nada enviado.", "Botão mudou no site", "não"),
+                ("Não reconheci imagem na resposta do Gemini. O pedido pode ter sido enviado.", "Recusa do serviço", "incerto"),
+                ("Saldo ou ciclo mudou. Reserva mantida.", "Franquia ou cota no fim", "incerto"),
+                ("algo novo", "Falha sem classificação", "incerto"), ("algo novo. Nada enviado.", "Falha sem classificação", "não")):
+            r = erros.explicar(msg)
+            self.assertEqual((r["tipo"], r["enviado"]), (tipo, enviado), msg); self.assertTrue(r["o_que_fazer"])
+
+    def test_every_message_in_the_drivers_is_classified(self):
+        """A new message must get an instruction, so an agent never has to guess whether to resend."""
+        import re
+        root, loose = Path(server.__file__).parent, []
+        for name in ("flow_driver.py", "gemini_driver.py", "muse_driver.py"):
+            for m in re.finditer(r'raise FlowError\(\s*f?"((?:[^"\\]|\\.)*)"', (root / name).read_text(encoding="utf-8")):
+                text = re.sub(r"\{[^}]*\}", "8", m.group(1))
+                if erros.explicar(text)["tipo"] == erros.PADRAO[0]:
+                    loose.append(text)
+        self.assertEqual("\n".join(loose), "")
+
+    def test_the_click_beats_the_wording(self):
+        login = "Não está logado no Flow neste perfil: rode a ferramenta de login."
+        self.assertEqual(erros.explicar(login, False)["enviado"], "não")
+        after = erros.explicar(login, True)
+        self.assertEqual(after["enviado"], "sim"); self.assertIn("flow_queue", after["o_que_fazer"])
+        self.assertEqual(erros.explicar("Timeout", False)["enviado"], "não"); self.assertEqual(erros.explicar("Timeout", True)["enviado"], "incerto")
+
+    def test_guide_is_current(self):
+        doc = Path(__file__).resolve().parents[1] / "skills/google-flow/references/ERROS.md"
+        self.assertEqual(doc.read_text(encoding="utf-8"), erros.guia())
+
+
+class Screens(unittest.TestCase):
+    FLOW = ["button: Página inicial", "button: Mais opções para o projeto", "button: Conta Google: Fulana de Tal (fulana@exemplo.com), Subscrição",
+            "button: Gato segurando lâmpada", "button: ref_150622_1_foto_secreta.jpg", "textbox: O que quer criar?", "button: Acionador de definições",
+            "radio: image Imagem", "radio: videocam Vídeo", "button: Formato: 16:9", "button: Selecionar a família do modelo", "radio: 1K", "radio: 2K",
+            "radio: x1", "radio: x4", "button: Iniciar geração", "button: Transferir"]
+
+    def test_nothing_private_gets_through(self):
+        r = telas.limpar("flow", self.FLOW); text = json.dumps(r, ensure_ascii=False)
+        for word in ("Fulana", "@", "Gato", "secreta", ".jpg", "projeto"):
+            self.assertNotIn(word, text)
+        self.assertEqual((r["pronta"], r["faltando"], r["nomes_ocultados"]), (True, [], 4))
+        r = telas.limpar("gemini_estilos", ["button: Editar nome do estilo: Lançamento sigiloso", "button: Editar cores"])
+        self.assertNotIn("sigiloso", json.dumps(r, ensure_ascii=False)); self.assertIn("fontes", r["faltando"])
+        r = telas.limpar("gemini_imagens", ["button: Mais opções para Dúvida de saúde", "button: Design"])
+        self.assertNotIn("saúde", json.dumps(r, ensure_ascii=False)); self.assertFalse(r["pronta"])
+
+    def test_missing_model_picker_is_reported(self):
+        self.assertEqual(telas.limpar("flow", [c for c in self.FLOW if "modelo" not in c])["faltando"], ["modelo"])
 
 
 class Text(unittest.TestCase):

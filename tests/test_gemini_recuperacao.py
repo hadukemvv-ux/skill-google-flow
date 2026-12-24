@@ -80,6 +80,24 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(r["transparencia_real"])
         self.assertEqual(await self.o.page.evaluate("window.sent"), 1)
 
+    async def test_december_layout_blob_and_menu(self):
+        """Layout seen live on 23/12/2026: unreadable blob:, and Transferir inside each picture's own menu."""
+        one = "<single-image><img id=i%d><button aria-label='Mais opções' onclick='openMenu(%d)'>x</button></single-image>"
+        self.html = page_html("".join(one % (i, i) for i in range(2)) + "<button aria-label='Mostrar mais opções'>y</button>", answer=False).replace(
+            "</script>", """
+            const urls=[]; const old=show; show=()=>{}; const pics=%s;
+            const draw=()=>{old(); pics.forEach((b,i)=>{const bin=Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+              const u=URL.createObjectURL(new Blob([bin],{type:'image/png'})); document.getElementById('i'+i).onload=()=>URL.revokeObjectURL(u);
+              document.getElementById('i'+i).src=u;})};
+            window.openMenu=i=>{const m=document.createElement('div');m.id='m';m.innerHTML="<a id=dl download='x.png'></a><button role=menuitem>Transferir</button>";
+              document.body.append(m);dl.href='data:image/png;base64,'+pics[i];m.lastChild.onclick=()=>{dl.click();m.remove()}};
+            box.addEventListener('keydown',e=>{if(e.key=='Enter')setTimeout(draw,400)});</script>""" % json.dumps(
+                [__import__("base64").b64encode(png(900 + i, 600)).decode() for i in range(2)])).replace("const show=", "let show=")
+        r = await self.o.generate_image("pizza", timeout_s=30, quantidade=2)
+        self.assertEqual(r["baixado_por"], "menu Mais opções")
+        self.assertEqual(sorted(Image.open(f).width for f in r["files"]), [900, 901])
+        self.assertEqual(await self.o.page.evaluate("window.sent"), 1)
+
     async def test_text_only_answer(self):
         self.html = page_html("", answer=False)
         with self.assertRaises(d.FlowError) as e:
