@@ -37,6 +37,8 @@ Nada aqui é API oficial: são endpoints internos que podem mudar sem aviso.
 - Medido: 4 imagens não mexeram no percentual da janela de 5 h, que ficou em 0%. Um vídeo de 10 s levou a janela de 0% a 15%.
 - Vídeo do app: 720x1280, 24 quadros por segundo, 10 s, com som.
 - No Flow, o seletor de modelo de imagem se chama "Selecionar a família do modelo". Nano Banana 3 e 2.1 em 1K saíram com 1024x1024 e custo zero.
+- Repetido em 25/12/2026 com o download pelo menu: 1 recorte PNG transparente e um lote de 3, todos em 2048x2048, sem recuperação e com nomes diferentes.
+- Em 25/12 o painel do Flow não mostrou 1K nem 2K. A hipótese é que o painel mostra as opções do último modelo usado, que foi o 2.1. Falta confirmar com `google_conferir_tela(tela="flow")`, que agora diz o modelo na tela.
 
 ### Cota do Gemini
 

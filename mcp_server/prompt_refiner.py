@@ -75,7 +75,7 @@ SIGNALS = {
     "style": r"photo|photograph|render|illustration|painting|cinematic|realistic|editorial|3d|vector|anime|watercolor|"
              r"foto|ilustra|pintura|realista",
     "setting": r"background|on a|in a|at a|inside|outside|table|street|studio|forest|room|board|surface|fundo|mesa|"
-               r"cenário|cenario|estúdio|estudio",
+               r"\bsetting\b|on the|beach|outdoors|indoors|landscape|praia|ao ar livre|cenário|cenario|estúdio|estudio",
     "camera_move": r"camera|push|pull|dolly|orbit|pan|tilt|crane|static|handheld|zoom|tracking|câmera|camera fixa",
     "motion": r"move|moving|spin|rotate|fall|drop|rise|walk|turn|fly|flow|slide|assemble|stack|explode|"
               r"gira|cai|sobe|anda|monta|move",

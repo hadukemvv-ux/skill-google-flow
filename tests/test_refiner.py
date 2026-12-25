@@ -68,6 +68,14 @@ def test_free_text_needs_purpose():
     assert "purpose" not in r.check(ok, "image"), r.check(ok, "image")
 
 
+
+def test_setting_is_recognised_outdoors():
+    text = ("Candid smartphone photo. Setting: beach in northeastern Brazil, pale sand. Subject: a wooden raft 30 metres ahead. "
+            "Composition: eye level, wide shot. Camera: 28 mm lens. Natural light from the left, 5000 K. "
+            "Purpose: opening picture of a story, the viewer should feel a happy day. No text.")
+    assert "setting" not in r.check(text, "image")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
