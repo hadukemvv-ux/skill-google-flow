@@ -75,7 +75,6 @@ Conferido em 23/12/2026 na [ajuda do Google Flow](https://support.google.com/flo
 |---|---|---|---|
 | Nano Banana 3 em 1K | 20 | 150 | 600 |
 | Nano Banana 3 em 2K | não tem | 75 | 300 |
-| Nano Banana 2.1 e 2 Lite, somados | 400 | 1.000 | 1.000 |
 
 A renovação ocorre 24 h depois da primeira imagem. Falha e recusa não contam. O Flow não mostra o que resta, então o MCP conta o que ele mesmo gerou, com 2K valendo duas de 1K por prudência. Imagens feitas direto no site ficam fora da conta. Em outro plano, defina a variável GOOGLE_FLOW_MCP_PLANO como gratis, plus, pro ou ultra. No app Gemini a imagem gasta a janela de 5 h e a semanal, sem número fixo publicado.
 

@@ -5,7 +5,6 @@ python scripts/teste_real.py cota      mostra a franquia de imagens e a sugestã
 python scripts/teste_real.py recorte   1 imagem com fundo transparente no Gemini
 python scripts/teste_real.py lote      3 variações num envio só no Gemini
 python scripts/teste_real.py flow      1 imagem em 1K no Flow com Nano Banana 3
-python scripts/teste_real.py rascunho  1 imagem em 1K no Flow com Nano Banana 2.1
 python scripts/teste_real.py video     1 vídeo vertical no Gemini, sem créditos do Flow
 python scripts/teste_real.py recuperar LINK_DO_CHAT  só baixa de um chat do Gemini, sem enviar nada
 
@@ -41,9 +40,9 @@ async def main(passo: str):
         return await server.gemini_generate_image(FOTO.format(fundo="isolated on a transparent background"), aspect="1:1", transparente=True, executar=True)
     if passo == "lote":
         return await server.gemini_generate_image(FOTO.format(fundo=CENARIO), aspect="1:1", quantidade=3, executar=True)
-    if passo in ("flow", "rascunho"):
+    if passo == "flow":
         return await server.flow_generate_image(FOTO.format(fundo=CENARIO), aspect="1:1", resolution="1K",
-                                                modelo="nb3" if passo == "flow" else "nb2.1", executar=True)
+                                                modelo="nb3", executar=True)
     if passo == "video":
         return await server.gemini_generate_video(spec=VIDEO, aspect="9:16", dry_run=False)
     if passo == "recuperar" and len(sys.argv) > 2:

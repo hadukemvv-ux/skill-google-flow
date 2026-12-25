@@ -363,7 +363,7 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
       pass the photo when the user gives or mentions one, and state in spec.keep what must stay
       identical (brand, logo, packaging, shape, colours).
     count: only 1 per confirmation. resolution: "1K" or "2K" (2K has half the daily allowance).
-    modelo: "nb3" (final pieces), "nb2.1" or "nb2lite" (drafts, separate and larger daily allowance).
+    modelo: always "nb3" (Nano Banana 3). The skill picks it on screen and sends nothing if it cannot.
     estilo: a brand style saved with google_estilos (exact colours, fonts, rules, references).
     pasta: folder to save the result in too (the user's project folder), e.g. the kit folder.
     To pull the camera back (zoom out / show more around the subject) use flow_zoom_out: asking
@@ -374,7 +374,7 @@ async def flow_generate_image(prompt: str = "", spec: dict | None = None, aspect
     if resolution.upper() not in ("1K", "2K"):
         return _err("resolution deve ser 1K ou 2K.")
     if modelo not in cotas_imagem.MODELOS:
-        return _err("modelo deve ser " + ", ".join(cotas_imagem.MODELOS) + ".")
+        return _err("modelo deve ser nb3. A skill só usa o Nano Banana 3.")
     final, err = _refine(prompt, spec, "image", anchored=bool(references))
     if err:
         return err

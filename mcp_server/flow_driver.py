@@ -64,8 +64,6 @@ VIDEO_MODELS = {
 }
 IMAGE_MODELS = {  # the picker text can run straight into an icon name ("Nano Banana 3arrow_drop_down")
     "nb3": re.compile(r"nano\s*banana\s*3(?!\.?\d)", re.I),
-    "nb2.1": re.compile(r"nano\s*banana\s*2\.1", re.I),
-    "nb2lite": re.compile(r"nano\s*banana\s*2\s*lite", re.I),
 }
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 RX_COST = re.compile(r"usar\s+(\d+)\s*cr[ée]ditos?|use\s+(\d+)\s*credits?", re.I)
@@ -484,13 +482,13 @@ class Flow:
         return int(next(g for g in m.groups() if g)) if m else -1
 
     async def _pick_image_model(self, modelo: str) -> None:
-        """Flow remembers the last model, so check it on every call. Free drafts have their own daily pool."""
+        """Flow remembers the last model, so check it on every call. Without proof of the model nothing is sent."""
         page, rx = self.page, IMAGE_MODELS[modelo]
         picker = page.locator("button,[role=button]").filter(has_text="arrow_drop_down")
         picker = picker.filter(has_text=re.compile(r"nano\s*banana", re.I)).first
-        if not await picker.count():
-            if modelo == "nb3":
-                return  # single-model layout: nothing to choose
+        try:
+            await picker.wait_for(timeout=3000)
+        except Exception:
             raise FlowError("O Flow não mostrou o seletor de modelo de imagem. Nada enviado.")
         if rx.search(await picker.inner_text()):
             return
@@ -550,7 +548,7 @@ class Flow:
         await self._pick_image_model(modelo)
         # Options live in radio groups; scope to them so item cards ("16:9" etc.) are not hit.
         groups = page.locator("[role=radiogroup]")
-        await self._pick_image_resolution(groups, resolution.upper(), modelo)
+        await self._pick_image_resolution(groups, resolution.upper())
         opt = groups.get_by_role("radio", name=f"x{count}", exact=True)
         if await opt.count():
             await opt.first.click()
@@ -565,19 +563,18 @@ class Flow:
             raise FlowError("Não consegui trocar o Flow para o modo Imagem.")
         return cost
 
-    async def _pick_image_resolution(self, groups, resolution: str, modelo: str) -> None:
-        """Only Nano Banana 3 shows 1K/2K. A 2K request it cannot honour stops here, before the daily allowance is used."""
+    async def _pick_image_resolution(self, groups, resolution: str) -> None:
+        """A 2K request the panel cannot honour stops here, before the daily allowance is used."""
         opt = groups.get_by_role("radio", name=resolution, exact=True).first
-        if modelo == "nb3":  # the options are redrawn after a model change
-            try:
-                await opt.wait_for(timeout=3000)
-            except Exception:
-                pass
+        try:  # the options are redrawn after a model change
+            await opt.wait_for(timeout=3000)
+        except Exception:
+            pass
         self.sem_resolucao = not await opt.count()
         if not self.sem_resolucao:
             await opt.click()
             await self.page.wait_for_timeout(250)
-        if modelo == "nb3" and resolution == "2K" and (
+        if resolution == "2K" and (
                 self.sem_resolucao or await opt.get_attribute("aria-checked") != "true"):
             await self.page.keyboard.press("Escape")
             raise FlowError("O Flow não ofereceu 2K com o Nano Banana 3. Nada enviado. Peça resolution=\"1K\" ou confira o plano da conta.")
@@ -732,7 +729,7 @@ class Flow:
         _set_last_item(item_id)
         files = _remember(await self._download(urls, prompt, "jpg"), item_id)
         result = {"files": files, "credits_cost": 0, "item_id": item_id, "modelo": modelo}
-        if self.sem_resolucao and (modelo == "nb3" or resolution.upper() == "2K"):  # the draft models have a single size
+        if self.sem_resolucao:
             result["aviso"] = f"O Flow não mostrou a opção {resolution.upper()}. Confira o tamanho do arquivo."
         return result
 

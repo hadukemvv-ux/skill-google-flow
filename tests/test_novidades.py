@@ -25,7 +25,6 @@ class Cotas(unittest.TestCase):
     def test_separate_pool_and_plan(self):
         s = {}
         cotas.anotar(s, "nb2.1", "1K", 3); cotas.anotar(s, "nb2lite", "1K")
-        self.assertEqual(cotas.resumo(s)["nano_banana_2"]["restam"], 996)
         self.assertEqual(cotas.resumo(s)["nano_banana_3"]["restam_1k"], 150)
         with patch.dict(os.environ, GOOGLE_FLOW_MCP_PLANO="gratis"):
             self.assertEqual(cotas.resumo(s)["nano_banana_3"]["restam_2k"], 0)
@@ -287,28 +286,43 @@ class Screens(unittest.TestCase):
 
 
 class Resolution(unittest.IsolatedAsyncioTestCase):
-    async def pick(self, modelo, resolution, shown=True, checked="true"):
+    async def pick(self, resolution, shown=True, checked="true"):
         opt = MagicMock(); opt.count = AsyncMock(return_value=int(shown)); opt.click = AsyncMock()
         opt.wait_for = AsyncMock(side_effect=None if shown else TimeoutError()); opt.get_attribute = AsyncMock(return_value=checked)
         groups = MagicMock(); groups.get_by_role.return_value.first = opt
         f = d.Flow(); f.page = MagicMock(); f.page.wait_for_timeout = AsyncMock(); f.page.keyboard.press = AsyncMock()
-        await f._pick_image_resolution(groups, resolution, modelo)
+        await f._pick_image_resolution(groups, resolution)
         return f.sem_resolucao, opt.click.await_count
 
     async def test_missing_2k_stops_before_sending(self):
-        self.assertEqual(await self.pick("nb3", "2K"), (False, 1))
+        self.assertEqual(await self.pick("2K"), (False, 1))
         for kw in ({"shown": False}, {"checked": "false"}):
             with self.assertRaises(d.FlowError) as e:
-                await self.pick("nb3", "2K", **kw)
+                await self.pick("2K", **kw)
             r = erros.explicar(str(e.exception)); self.assertEqual((r["tipo"], r["enviado"]), ("Botão mudou no site", "não"))
-        self.assertEqual(await self.pick("nb3", "1K", shown=False), (True, 0))
-        self.assertEqual(await self.pick("nb2.1", "2K", shown=False), (True, 0))
+        self.assertEqual(await self.pick("1K", shown=False), (True, 0))
+
+    async def test_only_nano_banana_3(self):
+        async def run(texts, options=1):
+            picker = MagicMock(); picker.wait_for = AsyncMock(side_effect=None if texts else TimeoutError())
+            picker.inner_text = AsyncMock(side_effect=texts); picker.click = AsyncMock()
+            f = d.Flow(); f.page = MagicMock(); f.page.wait_for_timeout = AsyncMock(); f.page.keyboard.press = AsyncMock()
+            f.page.locator.return_value.filter.return_value.filter.return_value.first = picker
+            item = f.page.get_by_role.return_value.or_.return_value; item.count = AsyncMock(return_value=options); item.first.click = AsyncMock()
+            await f._pick_image_model("nb3")
+            return item.first.click.await_count
+        self.assertEqual(await run(["Nano Banana 3"]), 0)
+        self.assertEqual(await run(["Nano Banana 2.1", "Nano Banana 3"]), 1)
+        for texts, options in (([], 1), (["Nano Banana 2.1"], 0), (["Nano Banana 2.1", "Nano Banana 2.1"], 1)):
+            with self.assertRaises(d.FlowError) as e:
+                await run(texts, options)
+            self.assertIn("Nada enviado", str(e.exception))
 
 
 class Text(unittest.TestCase):
     def test_model_names(self):
-        for text, key in (("Nano Banana 3arrow_drop_down", "nb3"), ("Nano Banana 2.1", "nb2.1"), ("🍌 Nano Banana 2 Lite", "nb2lite")):
-            self.assertEqual([k for k, rx in d.IMAGE_MODELS.items() if rx.search(text)], [key])
+        for text, keys in (("Nano Banana 3arrow_drop_down", ["nb3"]), ("Nano Banana 2.1", []), ("🍌 Nano Banana 2 Lite", [])):
+            self.assertEqual([k for k, rx in d.IMAGE_MODELS.items() if rx.search(text)], keys)
         self.assertFalse(d.IMAGE_MODELS["nb3"].search("Nano Banana 3.1"))
         self.assertEqual(set(d.IMAGE_MODELS), set(cotas.MODELOS))
 

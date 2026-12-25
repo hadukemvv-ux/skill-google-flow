@@ -30,7 +30,7 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 - Imagem com fundo transparente e até 10 variações por envio no Gemini (Nano Banana 3).
 - Estilos de marca salvos no computador, usados no Flow e no Gemini com `estilo="nome"`.
 - `google_quota` mostra a franquia diária de imagens do Flow e sugere onde sobra mais.
-- Rascunhos no Flow com Nano Banana 2.1 ou 2 Lite, que têm franquia separada.
+- Imagem no Flow sempre com o Nano Banana 3. A skill escolhe o modelo na tela e não envia se não conseguir.
 
 ## Começar sem consumir cota
 

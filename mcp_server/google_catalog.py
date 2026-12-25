@@ -13,7 +13,7 @@ LABS = {
 }
 NOVIDADES = {
     "Nano Banana 3": dict(uso="Imagem no Flow e no Gemini. Fundo transparente, cor por código e até 10 variações por envio no AI Pro.",
-        limite="Flow no AI Pro: 150 por dia em 1K ou 75 em 2K. Nano Banana 2.1 e 2 Lite: 1.000 por dia. No Gemini gasta a janela de 5 h e a semanal.",
+        limite="Flow no AI Pro: 150 por dia em 1K ou 75 em 2K. No Gemini gasta a janela de 5 h e a semanal.",
         ferramentas=["flow_generate_image", "flow_edit_image", "gemini_generate_image", "google_estilos"],
         fonte="https://support.google.com/flow/answer/16729550"),
     "Nano Banana Pro": dict(uso="Aposentado no Flow em 22/12/2026. Use o Nano Banana 3.", limite="—", ferramentas=[],

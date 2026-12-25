@@ -11,14 +11,14 @@ import time
 FONTE = "https://support.google.com/flow/answer/16729550"
 CONFERIDO = "2026-12-23"
 DIA = 86400
-# Imagens por dia. "nb2" é a franquia única do Nano Banana 2.1 e do 2 Lite.
+# Imagens por dia no Nano Banana 3, o único modelo que a skill usa.
 LIMITES = {
-    "gratis": {"nb3_1k": 20, "nb3_2k": 0, "nb2": 400},
-    "plus": {"nb3_1k": 150, "nb3_2k": 75, "nb2": 1000},
-    "pro": {"nb3_1k": 150, "nb3_2k": 75, "nb2": 1000},
-    "ultra": {"nb3_1k": 600, "nb3_2k": 300, "nb2": 1000},
+    "gratis": {"nb3_1k": 20, "nb3_2k": 0},
+    "plus": {"nb3_1k": 150, "nb3_2k": 75},
+    "pro": {"nb3_1k": 150, "nb3_2k": 75},
+    "ultra": {"nb3_1k": 600, "nb3_2k": 300},
 }
-MODELOS = ("nb3", "nb2.1", "nb2lite")
+MODELOS = ("nb3",)
 
 
 def plano() -> str:
@@ -27,6 +27,7 @@ def plano() -> str:
 
 
 def franquia(modelo: str) -> str:
+    """Older versions also logged 2.1 and 2 Lite, which never used this allowance."""
     return "nb3" if modelo == "nb3" else "nb2"
 
 
@@ -58,7 +59,6 @@ def resumo(state: dict, agora: float | None = None) -> dict:
     lim = LIMITES[plano()]
     eventos = state.get("flow_imagens", [])
     nb3, volta3 = _janela([e for e in eventos if franquia(e["modelo"]) == "nb3"], agora)
-    nb2, volta2 = _janela([e for e in eventos if franquia(e["modelo"]) == "nb2"], agora)
     # A ajuda lista 1K e 2K separados, sem dizer se somam. Conta prudente: uma 2K vale duas 1K.
     gasto = sum(2 if e["res"] == "2K" else 1 for e in nb3)
     em_2k = sum(e["res"] == "2K" for e in nb3)
@@ -69,8 +69,6 @@ def resumo(state: dict, agora: float | None = None) -> dict:
         "nano_banana_3": {"limite_1k": lim["nb3_1k"], "limite_2k": lim["nb3_2k"], "geradas_pelo_mcp": len(nb3),
                           "restam_1k": sobra, "restam_2k": max(0, min(lim["nb3_2k"] - em_2k, sobra // 2)),
                           "renova": hora(volta3)},
-        "nano_banana_2": {"limite": lim["nb2"], "geradas_pelo_mcp": len(nb2),
-                          "restam": max(0, lim["nb2"] - len(nb2)), "renova": hora(volta2)},
         "creditos": 0,
         "aviso": "Estimativa. Não vê o que foi gerado direto no site. O Google pode mudar os limites.",
         "fonte": FONTE, "conferido_em": CONFERIDO,
@@ -95,7 +93,6 @@ def sugerir(flow: dict, gemini: dict, teto_gemini: int = 85) -> dict:
         servico, motivo = "Nenhum", "Flow esgotado e Gemini sem leitura."
     return {"sugestao": servico, "motivo": motivo, "livre_flow_pct": livre_flow, "livre_gemini_pct": livre_gem,
             "so_no_gemini": "Fundo transparente e várias imagens num envio só. Nesses pedidos a sugestão não vale, use o Gemini se couber.",
-            "rascunho": "Para rascunho no Flow use modelo='nb2.1', que tem franquia separada.",
             "gasto_do_gemini": "O Google não publica o gasto por imagem. Medido em 23/12/2026: 4 imagens não moveram o "
                                f"percentual. A skill para de enviar imagens quando uma das janelas chega a {teto_gemini}%.",
             "autorizado": False}

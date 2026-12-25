@@ -23,14 +23,14 @@ Dúvidas comuns nesses passos:
 - **Ela não respondeu e falta um dado:** siga com a escolha mais segura e diga qual foi. Nunca invente ingrediente, preço, texto ou cenário.
 - **Formato, se ela não disse:** 4:5 no feed do Instagram, 9:16 em Reels, Stories e TikTok, 16:9 em site e YouTube, 1:1 em capa de podcast, foto de perfil e figurinha. Cada aplicativo de delivery exige um formato: veja na tela de envio da foto ou na ajuda dele. `flow_edit_image` mantém o formato original. Para adaptar, abra espaço com `flow_zoom_out` ou deixe a pessoa cortar no próprio aplicativo.
 - **Várias figurinhas ou variações:** olhe cada arquivo antes de dizer qual é qual. A ordem não é garantida.
-- **Variações:** num envio só, Gemini com `quantidade`. Se a janela do Gemini estiver no fim, ou se forem só rascunhos, ofereça o Flow com `modelo="nb2.1"`, um envio por imagem. **Aceitar os próximos 10**, na janela, cobre os seguintes do mesmo tipo.
+- **Variações:** num envio só, Gemini com `quantidade`. Se a janela do Gemini estiver no fim, ofereça o Flow, um envio por imagem. **Aceitar os próximos 10**, na janela, cobre os seguintes do mesmo tipo.
 - **Serviço já escolhido por ela:** não precisa de google_opcoes. Use quando houver dúvida entre serviços.
 - **Valores padrão de cada ferramenta:** [FERRAMENTAS.md](../../docs/FERRAMENTAS.md).
 
 | A pessoa quer | Ferramenta | Gasta |
 |---|---|---|
 | Foto nova, capa, banner | `flow_generate_image` | franquia diária do Flow |
-| Rascunho para escolher ideia | `flow_generate_image` com `modelo="nb2.1"` | franquia separada, maior |
+| Rascunho para escolher ideia | `flow_generate_image` com `resolution="1K"` | mesma franquia, metade do gasto do 2K |
 | Melhorar uma foto real | `flow_edit_image` com `file` e `instruction` | franquia diária do Flow |
 | Trocar um pedaço ou acertar uma cor | `flow_edit_image` com `item_id` e `marks` | franquia diária do Flow |
 | Recorte, figurinha, logo sem fundo | `gemini_generate_image` com `transparente=true` | janela do Gemini |
@@ -109,7 +109,7 @@ Use studio_inspecionar para consultar o Google AI Studio e studio_prompt para me
 ## Imagem com as novidades de dezembro/2026
 
 - **Escolha pela cota.** Antes de cada tarefa de imagem chame google_quota e leia `imagem`: quanto resta da franquia diária do Flow (estimativa local), a janela do Gemini e a `sugestao`. A sugestão não autoriza nem envia.
-- **O Flow não é ilimitado.** No AI Pro o Nano Banana 3 dá 150 imagens por dia em 1K ou 75 em 2K, renovadas 24 h depois da primeira. Rascunho vai em `modelo="nb2.1"` ou `"nb2lite"` (1.000 por dia, franquia separada). Peça final em `"nb3"`. O Nano Banana Pro saiu do Flow em 22/12/2026.
+- **O Flow não é ilimitado.** No AI Pro o Nano Banana 3 dá 150 imagens por dia em 1K ou 75 em 2K, renovadas 24 h depois da primeira. Use só o Nano Banana 3: a skill não aceita outro modelo de imagem. Rascunho em 1K, peça final em 2K. O Nano Banana Pro saiu do Flow em 22/12/2026.
 - **Fundo transparente:** gemini_generate_image com `transparente=true`. O arquivo é conferido. Se vier `transparencia_real=false`, avise e não reenvie sozinho. Testado ao vivo em 23/12/2026: PNG de 2048x2048.
 - **Variações:** gemini_generate_image com `quantidade` de 2 a 10 num envio só. Cada uma gasta a janela do Gemini, então combine o número antes.
 - **Trocar só um pedaço ou acertar a cor:** flow_edit_image com marcação e o código no comentário, como "mude o guardanapo para #1A73E8". Em foto real de prato, diga em `keep` que a comida fica idêntica.

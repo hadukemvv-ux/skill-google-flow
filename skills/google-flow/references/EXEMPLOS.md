@@ -80,11 +80,11 @@ Primeiro combine o número. Cada variação gasta um pouco da janela do Gemini.
 
 ## 5. Rascunho barato, final caprichado
 
-Rascunhe no modelo com franquia separada. Só a ideia aprovada vai para o modelo final, em 2K.
+Rascunhe em 1K, que gasta metade da franquia do 2K. Só a ideia aprovada vai para 2K. O modelo é sempre o Nano Banana 3.
 
 ```json
 {"ferramenta": "flow_generate_image", "argumentos": {
-  "modelo": "nb2.1", "resolution": "1K", "aspect": "16:9",
+  "resolution": "1K", "aspect": "16:9",
   "spec": {
     "purpose": "site banner that makes the visitor feel the shop is open and welcoming",
     "style": "cinematic photograph", "subject": "a small bakery counter with fresh bread",
@@ -95,7 +95,7 @@ Rascunhe no modelo com franquia separada. Só a ideia aprovada vai para o modelo
 }}
 ```
 
-Final: a mesma chamada com `"modelo": "nb3"` e `"resolution": "2K"`. Sai uma imagem nova, não o rascunho ampliado. Para manter a composição, passe o arquivo do rascunho em `references` e diga em `spec.keep` o que deve continuar igual. Quem decide se o rascunho deu certo é a pessoa.
+Final: a mesma chamada com `"resolution": "2K"`. Sai uma imagem nova, não o rascunho ampliado. Para manter a composição, passe o arquivo do rascunho em `references` e diga em `spec.keep` o que deve continuar igual. Quem decide se o rascunho deu certo é a pessoa.
 
 ## 6. Marca igual em todas as peças
 
