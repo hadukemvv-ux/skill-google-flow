@@ -524,8 +524,10 @@ class Flow:
             await tab.click()
             await page.wait_for_timeout(700)
         found = await page.evaluate(JS_CONTROLS)
+        picker = page.locator("button,[role=button]").filter(has_text=re.compile(r"nano\s*banana", re.I)).first
+        model = await picker.inner_text() if await picker.count() else ""
         await page.keyboard.press("Escape")
-        return telas.limpar("flow", found)
+        return telas.limpar("flow", found, model)
 
     async def ensure_image_mode(self, aspect: str = "16:9", count: int = 1, resolution: str = "2K",
                                 modelo: str = "nb3") -> int:
@@ -548,6 +550,7 @@ class Flow:
         await self._pick_image_model(modelo)
         # Options live in radio groups; scope to them so item cards ("16:9" etc.) are not hit.
         groups = page.locator("[role=radiogroup]")
+        self.sem_resolucao = not await groups.get_by_role("radio", name=resolution.upper(), exact=True).count()
         for label in (resolution.upper(), f"x{count}"):
             opt = groups.get_by_role("radio", name=label, exact=True)
             if await opt.count():
@@ -712,7 +715,10 @@ class Flow:
         item_id = got[0][1]
         _set_last_item(item_id)
         files = _remember(await self._download(urls, prompt, "jpg"), item_id)
-        return {"files": files, "credits_cost": 0, "item_id": item_id, "modelo": modelo}
+        result = {"files": files, "credits_cost": 0, "item_id": item_id, "modelo": modelo}
+        if modelo == "nb3" and self.sem_resolucao:  # the two drafts models have a single size
+            result["aviso"] = f"O Flow não mostrou a opção {resolution.upper()}. Confira o tamanho do arquivo."
+        return result
 
     async def generate_images(self, prompts: list[str], aspect: str = "16:9", resolution: str = "2K",
                               timeout_s: int = 300) -> dict:

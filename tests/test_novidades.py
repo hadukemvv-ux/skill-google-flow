@@ -275,6 +275,13 @@ class Screens(unittest.TestCase):
         r = telas.limpar("gemini_imagens", ["button: Mais opções para Dúvida de saúde", "button: Design"])
         self.assertNotIn("saúde", json.dumps(r, ensure_ascii=False)); self.assertFalse(r["pronta"])
 
+    def test_resolution_depends_on_the_model(self):
+        sem = [c for c in self.FLOW if c not in ("radio: 1K", "radio: 2K")]
+        r = telas.limpar("flow", sem, "Nano Banana 2.1\narrow_drop_down")
+        self.assertEqual((r["modelo_na_tela"], r["faltando"]), ("Nano Banana 2.1", [])); self.assertIn("Nano Banana 3", r["aviso"])
+        self.assertEqual(telas.limpar("flow", sem, "Nano Banana 3")["faltando"], ["1K", "2K"])
+        self.assertIn("radio: Alta 4K", telas.limpar("flow", self.FLOW + ["radio: Alta 4K"])["outros_botoes"])
+
     def test_missing_model_picker_is_reported(self):
         self.assertEqual(telas.limpar("flow", [c for c in self.FLOW if "modelo" not in c])["faltando"], ["modelo"])
 

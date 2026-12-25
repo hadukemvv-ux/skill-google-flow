@@ -14,6 +14,7 @@ cd $dir
 $py = "$HOME\.google-flow-mcp\venv-npx\Scripts\python.exe"
 $env:GOOGLE_FLOW_MCP_PREVIA_VIDEO = "0"
 git log -1 --format=%h
+$env:PYTHONPATH = "tests"
 & $py -B -m unittest tests/test_novidades.py tests/test_gemini_recuperacao.py
 & $py -B scripts/teste_real.py telas
 & $py -B scripts/teste_real.py recorte
