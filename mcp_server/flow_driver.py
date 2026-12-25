@@ -550,12 +550,11 @@ class Flow:
         await self._pick_image_model(modelo)
         # Options live in radio groups; scope to them so item cards ("16:9" etc.) are not hit.
         groups = page.locator("[role=radiogroup]")
-        self.sem_resolucao = not await groups.get_by_role("radio", name=resolution.upper(), exact=True).count()
-        for label in (resolution.upper(), f"x{count}"):
-            opt = groups.get_by_role("radio", name=label, exact=True)
-            if await opt.count():
-                await opt.first.click()
-                await page.wait_for_timeout(250)
+        await self._pick_image_resolution(groups, resolution.upper(), modelo)
+        opt = groups.get_by_role("radio", name=f"x{count}", exact=True)
+        if await opt.count():
+            await opt.first.click()
+            await page.wait_for_timeout(250)
         if await groups.get_by_role("radio",name=f"x{count}",exact=True).first.get_attribute("aria-checked")!="true":
             raise FlowError("Quantidade de imagens não confirmada.")
         await self._pick_image_aspect(aspect)
@@ -565,6 +564,23 @@ class Flow:
         if checked != "true":
             raise FlowError("Não consegui trocar o Flow para o modo Imagem.")
         return cost
+
+    async def _pick_image_resolution(self, groups, resolution: str, modelo: str) -> None:
+        """Only Nano Banana 3 shows 1K/2K. A 2K request it cannot honour stops here, before the daily allowance is used."""
+        opt = groups.get_by_role("radio", name=resolution, exact=True).first
+        if modelo == "nb3":  # the options are redrawn after a model change
+            try:
+                await opt.wait_for(timeout=3000)
+            except Exception:
+                pass
+        self.sem_resolucao = not await opt.count()
+        if not self.sem_resolucao:
+            await opt.click()
+            await self.page.wait_for_timeout(250)
+        if modelo == "nb3" and resolution == "2K" and (
+                self.sem_resolucao or await opt.get_attribute("aria-checked") != "true"):
+            await self.page.keyboard.press("Escape")
+            raise FlowError("O Flow não ofereceu 2K com o Nano Banana 3. Nada enviado. Peça resolution=\"1K\" ou confira o plano da conta.")
 
     async def _pick_image_aspect(self, aspect: str) -> None:
         """Image aspect is a dropdown button ("Formato: 16:9") with menuitemradio options."""
@@ -716,7 +732,7 @@ class Flow:
         _set_last_item(item_id)
         files = _remember(await self._download(urls, prompt, "jpg"), item_id)
         result = {"files": files, "credits_cost": 0, "item_id": item_id, "modelo": modelo}
-        if modelo == "nb3" and self.sem_resolucao:  # the two drafts models have a single size
+        if self.sem_resolucao and (modelo == "nb3" or resolution.upper() == "2K"):  # the draft models have a single size
             result["aviso"] = f"O Flow não mostrou a opção {resolution.upper()}. Confira o tamanho do arquivo."
         return result
 
