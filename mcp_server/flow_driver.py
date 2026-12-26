@@ -879,6 +879,9 @@ class Flow:
             await self._add_references(references)
         apply_btn = page.get_by_role("button", name=RX_APPLY)
         target = apply_btn.first if await apply_btn.count() else page.get_by_role("button", name="Iniciar geração").first
+        cost = await self._cost_shown()
+        if cost > 0:
+            raise FlowError(f"O Flow diz que esta edição custaria {cost} créditos; esperado 0 para imagem. Abortei.")
         source = (await self.page.evaluate("() => location.pathname")).rsplit("/", 1)[-1]
         st = _load_state()
         # never hand back an image we already had (the edited one or any earlier item): the

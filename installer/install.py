@@ -250,11 +250,12 @@ def parse_args(registry):
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--fonts", action="store_true")
     p.add_argument("--shortcut",choices=("ask","no"))
+    p.add_argument("--aprovar", choices=("chat", "janela"))
     p.add_argument("--config", type=Path)
     p.add_argument("--format", choices=["mcpServers", "servers", "opencode", "copilot"])
     args = p.parse_args()
-    if args.action != "install" and (args.fonts or args.dry_run or args.shortcut):
-        p.error("--fonts, --shortcut e --dry-run só se aplicam à instalação")
+    if args.action != "install" and (args.fonts or args.dry_run or args.shortcut or args.aprovar):
+        p.error("--fonts, --shortcut, --aprovar e --dry-run só se aplicam à instalação")
     if args.action not in ("install", "doctor") and (args.agent or args.config):
         p.error("--agent e --config são opções de install e doctor")
     if args.format and not (args.config or args.action == "config"):
@@ -379,6 +380,10 @@ def main():
                             "--shortcut", args.shortcut or "ask"], check=True)
         except (OSError, subprocess.SubprocessError):
             print("Atalho indisponível. A instalação foi preservada. Confira o PySide6 e tente install --shortcut ask.", file=sys.stderr)
+    if args.aprovar:
+        subprocess.run([sorted(interpreters)[0], "-B", str(SERVER.parent / "celular.py"), "--aprovar", args.aprovar],
+                       check=True, stdout=subprocess.DEVNULL)
+        print("Aprovação pelo chat ligada." if args.aprovar == "chat" else "Aprovação pela janela no computador.")
     if args.fonts:
         subprocess.run([sorted(interpreters)[0], "-B", str(SERVER.parent / "fonts.py")], check=True)
     if skipped:

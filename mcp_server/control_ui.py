@@ -985,18 +985,20 @@ class Console(QWidget):
             choice.addItem("Aceitar este", "one")
             choice.addItem("Aceitar os próximos 10", "ten")
             choice.addItem("Aceitar todos", "all")
+            choice.addItem("Aprovar pelo chat de agora em diante", "chat")
 
             def describe():
                 prefix = {
                     "one": "Somente este envio. O próximo pedirá confirmação.",
                     "ten": "Este + 10 seguintes hoje.",
                     "all": "Todos até meia-noite.",
+                    "chat": "Este envio, e a janela não abre mais. O que gasta crédito ou não tem preço pede seu ok no chat.",
                 }[choice.currentData()]
                 hint.setText(
                     prefix
                     + (
                         " Mesma operação e modelo em projetos com limite. Revogue em Limites locais."
-                        if choice.currentIndex()
+                        if choice.currentData() in ("ten", "all")
                         else ""
                     )
                 )
@@ -1011,6 +1013,25 @@ class Console(QWidget):
                 revoke_btn.setText("Revogar aprovações (0)")
 
             revoke_btn = button(foot, f"Revogar aprovações ({consent.active_count()})", revoke)
+            import celular
+
+            def phone():
+                if celular.ligado():
+                    celular.desligar()
+                elif self.alert(
+                    "Aprovar pelo chat",
+                    "A janela deixa de abrir. Imagem e vídeo inclusos no plano seguem com o seu pedido no chat, dentro dos "
+                    "limites. O que gasta crédito ou não tem preço pede seu ok no chat, com o valor. O programa não consegue "
+                    "conferir quem respondeu no chat. Ligar?",
+                    True,
+                ):
+                    celular.ligar()
+                phone_btn.setText(phone_text())
+
+            def phone_text():
+                return "Aprovação: pelo chat" if celular.ligado() else "Aprovação: janela no PC"
+
+            phone_btn = button(foot, phone_text(), phone)
         msg = label(foot, "", 13, MINT, 500, 1, True)
         button(foot, "Cancelar" if data else "Fechar", self.close)
         button(

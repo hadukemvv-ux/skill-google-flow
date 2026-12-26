@@ -25,6 +25,12 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 
 **[Guia da central](skills/google-flow/references/CENTRAL.md)** · [Cotas e aprovação](skills/google-flow/references/LIMITES.md) · [Editor Vids](skills/google-flow/references/VIDS.md) · [Google Labs e terminal](skills/google-flow/references/LABS-CLI.md) · [Referência das ferramentas](docs/FERRAMENTAS.md)
 
+## Novidades 2.9.0
+
+- **Aprovar pelo celular.** O que está incluso no plano segue com o seu pedido no chat, sem janela. O que gasta crédito pede seu ok ali mesmo, com o valor. Desligado por padrão, veja [como funciona](skills/google-flow/references/LIMITES.md#aprovar-pelo-celular).
+- **Gasto antes de gerar.** Todo plano traz `gasto_previsto`, marcado como exato, estimado ou desconhecido.
+- **Parar tudo.** Diga "pare" no chat e nenhum envio novo sai.
+
 ## Novidades 2.8.0
 
 - Imagem com fundo transparente e até 10 variações por envio no Gemini (Nano Banana 3).
@@ -95,7 +101,7 @@ npx -y github:hadukemvv-ux/skill-google-flow#main install --agent codex
 npx -y github:hadukemvv-ux/skill-google-flow#main doctor
 ```
 
-Use o ambiente Python com PySide6 Essentials para a janela de aprovação. Sem interface gráfica ou sem aprovação, o MCP não libera a geração. Reinicie o cliente depois da atualização e confira a presença de `google_planejar`. Não use um processo antigo para contornar a proteção.
+Use o ambiente Python com PySide6 Essentials para a janela de aprovação. Sem interface gráfica ou sem aprovação, o MCP não libera a geração, salvo no modo celular. Reinicie o cliente depois da atualização e confira a presença de `google_planejar`. Não use um processo antigo para contornar a proteção.
 
 Se configurou apenas um cliente, repita a opção usada antes, por exemplo `--agent codex`. Para conferir a atualização, substitua `install` por `doctor`. Se houver conflito com arquivos editados manualmente, confira o aviso e preserve suas alterações. Reinicie o agente e abra uma conversa nova.
 
@@ -195,7 +201,7 @@ Para edição local de vídeo, instale FFmpeg com FFprobe no PATH. A montagem re
 ## Login e privacidade
 
 Você faz login **uma vez**, num Edge normal: `flow_login` para o Google e `muse_login` para a
-conta Meta (mesmo perfil). O navegador roda em segundo plano. A confirmação de cada envio aparece em uma janela local. Os cookies ficam só na sua máquina; o MCP não digita senha nem contorna verificação.
+conta Meta (mesmo perfil). O navegador roda em segundo plano. A confirmação de cada envio aparece em uma janela local, ou no chat se você ligar o modo celular. Os cookies ficam só na sua máquina; o MCP não digita senha nem contorna verificação.
 
 ## Créditos
 

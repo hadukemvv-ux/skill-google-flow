@@ -81,7 +81,8 @@ async def google_lote(
         aviso="Custo variável por envio. Cada pedido pode produzir várias saídas. Reservas mantidas em caso de falha.",
     )
     if not executar:
-        return dict(**summary, envios=0, simulacao=True)
+        import gastos
+        return dict(**summary, envios=0, simulacao=True, gasto_previsto=gastos.previsao("Labs"))
     pool = "Labs " + servico
     date = consent.day()
     await asyncio.to_thread(

@@ -304,7 +304,8 @@ def register(mcp, Image):
         if not passos or any(x.get("acao")=="gerar" for x in passos[:-1]):
             raise ValueError("Use um plano não vazio com geração apenas no fim")
         if not executar:
-            return dict(simulacao=True,link=url,passos=passos,validacao="sem abrir o editor")
+            import gastos
+            return dict(simulacao=True,link=url,gasto_previsto=gastos.previsao("Vids") if passos[-1].get("acao")=="gerar" else "Exato: nada. Só edição.",passos=passos,validacao="sem abrir o editor")
         if passos[-1]["acao"]=="gerar" and not geracao_autorizada:
             raise ValueError("Confirme custo e autorização primeiro")
         async with Flow(True) as f:

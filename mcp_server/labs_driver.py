@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from contextlib import asynccontextmanager
 from playwright.async_api import Error as BrowserError
 import consent
+import gastos
 from flow_driver import Flow, FlowError, open_login_window
 
 Service = Literal["stitch", "notebooklm", "pomelli", "flow_music"]
@@ -157,6 +158,7 @@ def brief(service, command, destination):
         "comando": command,
         "envios": 0,
         "simulacao": True,
+        "gasto_previsto": gastos.previsao("Labs"),
         "aviso": "Simulação local. Não abre o site nem mede saldo.",
     }
 

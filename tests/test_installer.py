@@ -192,6 +192,11 @@ class TestInstaller(unittest.TestCase):
         with self.assertRaises(app.Problem):
             self.invoke("doctor")
 
+    def test_phone_mode_only_on_request(self):
+        def asked(): return [c.args[0][-2:] for c in self.launch.call_args_list if "celular.py" in str(c)]
+        self.invoke("install", "--agent", "generic"); self.assertEqual(asked(), [])
+        self.invoke("install", "--agent", "generic", "--aprovar", "chat"); self.assertEqual(asked(), [["--aprovar", "chat"]])
+
     def test_package_metadata(self):
         pkg = json.loads((app.ROOT / "package.json").read_text("utf-8"))
         self.assertTrue((app.ROOT / pkg["bin"]["google-flow-mcp"]).is_file())

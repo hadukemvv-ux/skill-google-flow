@@ -9,6 +9,12 @@ import re
 NAO, SIM, INCERTO = "não", "sim", "incerto"
 # (nome, trecho da mensagem, enviado, o que significa, o que fazer). A primeira linha que casar vale.
 CASOS = (
+    ("Falta o ok no chat", r"Falta o ok da pessoa no chat", NAO,
+     "Modo celular: este envio gasta crédito ou não tem preço conhecido.",
+     "Mostre à pessoa serviço, quantidade e gasto e pergunte se pode. Com a resposta dela, chame google_ok com o código e as palavras dela, e repita a mesma chamada sem mudar nada. Nunca responda por ela."),
+    ("Envios parados", r"Envios parados pela pessoa", NAO,
+     "A pessoa mandou parar tudo.",
+     "Não envie nada. Só ela manda voltar. Aí chame google_aprovacao com acao=voltar."),
     ("Enviado e não baixado", r"JÁ FOI ENVIADO|já foi enviado", SIM,
      "O Gemini gerou, mas o arquivo não chegou.",
      "Chame gemini_recuperar com o chat_url da mensagem. Só baixa. Se vier `faltam`, o chat mostra menos imagens que o pedido: avise a pessoa. Não gere de novo."),

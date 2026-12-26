@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2.9.0 · Aprovar pelo celular
+
+- Modo celular em `mcp_server/celular.py`, desligado em instalação nova. Nenhuma ferramenta MCP liga o modo nem aumenta teto.
+- `gasto_previsto` em todos os planos (`mcp_server/gastos.py`).
+- Limite conhecido: o programa não prova que o ok veio da pessoa. Um aviso direto no telefone, fora do agente, resolveria isso e ainda não existe.
+
 ## 2.8.0 · Novidades do Google de dezembro/2026
 
 - Feito e testado sem rede: franquia diária de imagens, sugestão entre Flow e Gemini, modelo de rascunho no Flow, fundo transparente conferido, até 10 variações por envio, estilos de marca locais e leitura dos botões das telas.

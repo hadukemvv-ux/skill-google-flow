@@ -31,7 +31,7 @@ A quantidade simula cenários. Aprovar um cenário não libera o lote. Os valore
 - **Local**. Preparação, composição e revisão de arquivos sem inferência remota. Alguns recursos exigem FFmpeg, FFprobe, fontes ou NVENC.
 - **Leitura**. `google_quota` consulta Flow e o app Gemini. `incluir_barras=true` adiciona os dados da API e do Antigravity. Para uma fonte isolada use `google_barras`. A tabela da API indica picos por projeto. A CLI mostra o restante por grupo. O Playground não tem saldo diário verificável no painel consultado.
 - **Edição**. `vids_inspecionar` lê a cena. Primeiro simule `vids_editar`. Verifique o alvo antes de executar, pois há salvamento automático. Consulte [Vids](VIDS.md).
-- **Geração**. Confirme serviço, modelo, entrada, quantidade, preço ou incerteza, destino e teto com o usuário. A janela local é exclusiva da pessoa. Nunca a opere ou dispare novamente para investigar. Consulte [limites](LIMITES.md).
+- **Geração**. Confirme serviço, modelo, entrada, quantidade, preço ou incerteza, destino e teto com o usuário. No modo celular o ok vem pelo chat. A janela local é exclusiva da pessoa. Nunca a opere ou dispare novamente para investigar. Consulte [limites](LIMITES.md).
 - **API**. Análise remota e síntese por chave podem ser cobradas e transferem conteúdo. Não há garantia de preço zero nem de teto em dinheiro.
 - **Catálogo**. [Pomelli, Stitch, NotebookLM e Flow Music](ESTUDIOS.md) usam o Edge dedicado. As leituras não iniciam gerações. Cada envio conta nos limites locais e exige autorização individual ou por lote fechado. Use google_barras(fonte="labs") para as cotas visíveis. Pomelli sem saldo confirmado. O catálogo não executa agentes ou comandos. Consulte [Labs e CLI](LABS-CLI.md).
 

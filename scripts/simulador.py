@@ -66,6 +66,7 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
             return {**r, "transparencia_real": True} if claro else r
         if kw.get("dry_run"):
             return {"dry_run": True, "envios": 0, "credits_cost": 24 if flow else 0, "servico": cls.__name__,
+                    "gasto_previsto": gastos.previsao(f"{cls.__name__} {metodo}", 24 if flow else None),
                     **{k: v for k, v in kw.items() if k in ("aspect", "model", "resolution", "max_credits")}, "budget": budget}
         try:
             pastas.require_project()
@@ -75,6 +76,13 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
         video = "video" in metodo or metodo in ("animate", "fix_segment")
         if falta or (flow and video and not budget):
             return erros.explicar(falta or "Informe budget com id e limit para o lote. Nada enviado.")
+        if celular.ligado() or celular.parado():
+            pool = "Flow vídeo" if flow and video else f"{cls.__name__} {metodo}"
+            try:
+                consent.authorize(pool, {"args": args, "kw": kw}, 24 if flow and video else 0,
+                                  time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + 9 * 86400)))
+            except ValueError as e:
+                return erros.explicar(str(e))
         dados["envios"] += 1
         dados["ultimo"] = "video" if video else "imagem"
         dados["pedido"] = [kw.get("quantidade", 1), kw.get("transparente", False)]
@@ -100,6 +108,11 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
 
     async def nunca(*a, **k):
         raise ValueError("Treino: esta ferramenta abriria um serviço. Nada enviado.")
+    import celular
+    import gastos
+    if cenario.get("aprovacao") == "chat" and not dados.get("celular"):
+        celular.ligar(cenario.get("creditos_dia"))
+        dados["celular"] = True
     server._run, consent.ask = run, nunca
     args = json.loads(argumentos or "{}")
     ferramentas = {}
@@ -109,6 +122,7 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
             return lambda f: ferramentas.setdefault(f.__name__, f)
     for modulo in (server.estilos, server.google_catalog):
         modulo.register(Registro())
+    celular.register(Registro())
     ferramentas.update(google_planejar=server.google_planejar, google_criacoes=server.creations.google_criacoes)
     fn = ferramentas.get(nome) or (getattr(server, nome, None) if nome.startswith(("flow_", "gemini_", "google_", "pasta_", "refine_", "guardar_",
                                                                                  "video_compose", "show_media")) else None)

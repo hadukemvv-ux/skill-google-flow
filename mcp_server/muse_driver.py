@@ -513,6 +513,9 @@ class Muse(Flow):
         page = self.page
         rx_open = RX_OPEN_VIDEO if kind == "video" else RX_OPEN_IMAGE
         before_q = (await self.quota())["muse"]
+        import celular
+        if not dry_run and celular.ligado() and before_q.get("free_plan_used_pct", 100) >= 98:
+            raise FlowError("A cota gratuita do Muse está no fim ou não apareceu. Sem margem para enviar pelo chat. Nada enviado.")
         await self._home()
         await self._new_thread()
         if references:

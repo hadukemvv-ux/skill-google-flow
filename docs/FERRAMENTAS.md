@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 63 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 65 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Depois do sinal de igual vem o valor padrão. A descrição de cada ferramenta no cliente traz os valores aceitos. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -28,6 +28,7 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `gemini_generate_video` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `dry_run=true` |
 | `gemini_recuperar` | — | `chat_url`, `listar=false` |
 | `gemini_tts` | `text` | `voice="Kore"`, `style`, `speakers`, `executar=false` |
+| `google_aprovacao` | — | `acao="ver"` |
 | `google_barras` | — | `fonte="todas"`, `modelo` |
 | `google_central` | — | — |
 | `google_conferir_tela` | — | `tela="gemini_imagens"` |
@@ -36,6 +37,7 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `google_estilos` | — | `acao="listar"`, `nome`, `cores`, `fontes`, `regras`, `referencias` |
 | `google_generate_video` | `start_file` | `prompt`, `spec`, `end_file`, `aspect="9:16"`, `service="auto"`, `dry_run=true`, `budget`, `defer=false` |
 | `google_lote` | `servico: notebooklm / stitch / flow_music`, `projeto`, `identificador`, `comandos` | `destino`, `executar=false` |
+| `google_ok` | `codigo`, `resposta` | — |
 | `google_opcoes` | — | — |
 | `google_planejar` | `tarefa: campanha / roteiro / imagem / video / edicao / musica / voz / legendas / revisao / site / automacao / codigo / planilha / documento / cotas` | `somente_local=false`, `saldo_flow`, `custo_unitario`, `teto_lote`, `quantidade=1` |
 | `google_quota` | — | `incluir_barras=false`, `modelo_api` |

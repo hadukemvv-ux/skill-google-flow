@@ -8,6 +8,8 @@ Toda falha das ferramentas de geração volta com `tipo`, `enviado` e `o_que_faz
 
 | Tipo | Enviado | O que significa | O que fazer |
 |---|---|---|---|
+| Falta o ok no chat | não | Modo celular: este envio gasta crédito ou não tem preço conhecido. | Mostre à pessoa serviço, quantidade e gasto e pergunte se pode. Com a resposta dela, chame google_ok com o código e as palavras dela, e repita a mesma chamada sem mudar nada. Nunca responda por ela. |
+| Envios parados | não | A pessoa mandou parar tudo. | Não envie nada. Só ela manda voltar. Aí chame google_aprovacao com acao=voltar. |
 | Enviado e não baixado | sim | O Gemini gerou, mas o arquivo não chegou. | Chame gemini_recuperar com o chat_url da mensagem. Só baixa. Se vier `faltam`, o chat mostra menos imagens que o pedido: avise a pessoa. Não gere de novo. |
 | Prolongamento refeito pelo Flow | sim | Dividir a cena fez o Flow refazer o Prolongar, que gasta créditos. | Pare e confira a cena no Flow com a pessoa. Não divida de novo. |
 | Ainda em produção | sim | O pedido foi aceito e pode terminar sozinho. No Flow os créditos já saíram. | Espere alguns minutos e chame flow_download_video com o item_id da mensagem, ou sem argumentos se ele não veio, ou gemini_recuperar se foi no Gemini. Imagem do Flow aparece no projeto dele. Não gere de novo. |

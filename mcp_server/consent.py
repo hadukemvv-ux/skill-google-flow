@@ -1,4 +1,5 @@
-"""Local, per-operation approval. No MCP method can approve or lift a ceiling."""
+"""Local, per-operation approval: a window on the computer, or the chat when the person turned that on (celular.py).
+No MCP method can lift a ceiling, turn the chat mode on or press the window."""
 
 import asyncio
 import hashlib
@@ -295,6 +296,13 @@ def authorize(
         or datetime.datetime.fromisoformat(renewal) <= datetime.datetime.now()
     ):
         raise ValueError("Renovação não confirmada")
+    import celular
+
+    if celular.parado():
+        raise ValueError("Envios parados pela pessoa. Nada enviado.")
+    if celular.ligado():
+        celular.autorizar(pool, details, credits, renewal, quantity, batch, project)
+        return
     date = day()
     rows = listing(scopes(pool, project, quantity, credits, renewal))
     scope = (
@@ -305,6 +313,7 @@ def authorize(
     if scope and update(
         rows, [r["cap"] for r in rows], date, reserve_now=True, scope=scope, mode="auto"
     ):
+        celular.registrar(pool, project, quantity, credits, "janela, contínua")
         return
     mode = "one"
     payload = dict(
@@ -332,7 +341,7 @@ def authorize(
             raise subprocess.TimeoutExpired("consent", WINDOW_S)
         if isinstance(values, dict) and scope:
             mode = values["mode"]
-            if mode not in ("ten", "all"):
+            if mode not in ("ten", "all", "chat"):
                 raise ValueError()
             values = values["caps"]
         if not isinstance(values, list):
@@ -355,14 +364,28 @@ def authorize(
         raise ValueError("Sem confirmação local válida. Nada enviado.") from None
     if credits and datetime.datetime.fromisoformat(renewal) <= datetime.datetime.now():
         raise ValueError("Ciclo alterado.")
-    update(rows, values, date, reserve_now=True, batch=batch, scope=scope, mode=mode)
+    chat = mode == "chat"
+    update(rows, values, date, reserve_now=True, batch=batch, scope=scope, mode="one" if chat else mode)
+    if chat:  # the person picked it in the window, on their own computer
+        celular.ligar()
+    celular.registrar(pool, project, quantity, credits, "janela")
+
+
+class Recusa(ValueError):
+    """Approval missing or refused. Nothing left this computer."""
 
 
 async def ask(*args):
+    import celular
     from control_batch import consume
 
+    if celular.parado():  # also stops the rest of a list already approved
+        raise Recusa("Envios parados pela pessoa. Nada enviado.")
     if not consume(args[0], args[1]):
-        await asyncio.to_thread(authorize, *args)
+        try:
+            await asyncio.to_thread(authorize, *args)
+        except ValueError as e:
+            raise Recusa(str(e)) from None
 
 
 if __name__ == "__main__":
