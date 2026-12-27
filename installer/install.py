@@ -81,7 +81,7 @@ def payload(agents, registry=None):
             continue
         dest = skills / "google-flow"
         files[dest / "SKILL.md"] = skill(agent)
-        for name in ("ESTUDIOS.md", "LABS-CLI.md", "LIMITES.md", "VIDS.md", "CENTRAL.md", "EXEMPLOS.md", "ERROS.md", "MUSE.md", "PRODUTO.md"):
+        for name in ("ESTUDIOS.md", "LABS-CLI.md", "LIMITES.md", "VIDS.md", "CENTRAL.md", "EXEMPLOS.md", "ERROS.md", "MUSE.md", "PRODUTO.md", "PLANO.md"):
             files[dest / "references" / name] = (ROOT / "skills/google-flow/references" / name).read_bytes()
         for name in ["APRENDIZADOS.md", "FINDINGS.md"]:
             files[dest / "references" / name] = (ROOT / name).read_bytes().replace(b"](skills/google-flow/SKILL.md)", b"](../SKILL.md)")
