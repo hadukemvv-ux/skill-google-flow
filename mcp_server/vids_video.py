@@ -1,8 +1,8 @@
 """Vídeo com IA no Google Vids, do comando ao MP4, numa chamada só.
 
-Os nomes dos botões vêm da ajuda oficial (https://support.google.com/docs/answer/16143507, 27/12/2026) e do que a skill já
-conhecia da tela em português. O caminho inteiro ainda não rodou numa conta real: qualquer botão que não apareça para a
-chamada ANTES do envio. O histórico do painel some quando a aba fecha, então o clipe é baixado e inserido na mesma sessão.
+Os nomes dos botões vêm da tela real em português, lida em 27/12/2026, e da ajuda oficial
+(https://support.google.com/docs/answer/16143507). Qualquer botão que não apareça para a chamada ANTES do envio. A própria tela
+mostra quantos segundos restam no mês e quantos a geração vai usar: os dois são conferidos antes do clique. O histórico do painel some quando a aba fecha, então o clipe é baixado e inserido na mesma sessão.
 """
 from __future__ import annotations
 
@@ -16,7 +16,11 @@ import pastas
 from flow_driver import Flow, FlowError, _load_state, _update
 
 RX_TAB = re.compile(r"^\s*(criar|create)\s*$", re.I)
-RX_CONFIG = re.compile(r"^(defini[cç][oõ]es de gera|configura[cç][oõ]es de gera|generation settings)|\bomni\b", re.I)
+RX_CONFIG = re.compile(r"^(defini[cç][oõ]es de gera|configura[cç][oõ]es de gera|generation settings)", re.I)
+RX_DURATION = re.compile(r"dura[cç][aã]o|duration", re.I)
+RX_ONE = re.compile(r"^(x|×)?1( varia[cç][aã]o| variation)?$", re.I)
+RX_LEFT = re.compile(r"(\d[\d.,]*)\s*(?:segundos|seconds)\s*(?:restantes|remaining|left)", re.I)
+RX_USES = re.compile(r"(?:vai usar|will use)\s*(\d+)\s*(?:segundos?|seconds?)", re.I)
 RX_ORIENT = {"16:9": re.compile(r"horizontal|paisagem|landscape|16:9", re.I), "9:16": re.compile(r"vertical|retrato|portrait|9:16", re.I)}
 RX_INGREDIENTS = re.compile(r"ingredientes|ingredients", re.I)
 RX_UPLOAD = re.compile(r"carregar|fazer upload|upload", re.I)
@@ -56,7 +60,7 @@ def saldo(segundos: int) -> dict:
 
 def gasto(segundos: int) -> str:
     v = menu.vids(_load_state())
-    return (f"Estimado: {segundos} dos {v['restam']} segundos que restam no mês, contando só o que a skill gerou. Renova {v['renova']}. "
+    return (f"Estimado: {segundos} dos {v['restam']} segundos que restam no mês{', pela última leitura da tela' if v['lido'] else ', contando só o que a skill gerou'}. Renova {v['renova']}. "
             "Falta confirmar no primeiro teste que não gasta crédito.")
 
 
@@ -64,7 +68,7 @@ class VidsVideo:
     """Steps on an open Vids editor page. `enviado` turns true right before the only click that spends."""
 
     def __init__(self, page, ctx=None):
-        self.p, self.ctx, self.enviado = page, ctx, False
+        self.p, self.ctx, self.enviado, self.restam = page, ctx, False, None
 
     async def _side(self):
         import vids_driver
@@ -96,10 +100,11 @@ class VidsVideo:
                 await p.wait_for_timeout(3500)
         config = await self._need(side.get_by_role("button", name=RX_CONFIG), "as definições do vídeo")
         await config.click()
-        await p.wait_for_timeout(500)
-        await self._pick(RX_ORIENT[aspect], "o formato " + aspect)
-        await self._pick(re.compile(rf"\b{resolucao}\b", re.I), "a resolução " + resolucao)
-        slider = await self._need(p.get_by_role("slider"), "a duração")
+        dialog = await self._need(p.get_by_role("dialog", name=RX_CONFIG), "o quadro de definições")
+        await self._radio(dialog, RX_ORIENT[aspect], "o formato " + aspect)
+        await self._radio(dialog, RX_ONE, "1 variação")
+        await self._resolucao(dialog, resolucao)
+        slider = await self._need(dialog.get_by_role("slider", name=RX_DURATION), "a duração")
         await slider.focus()
         await p.keyboard.press("Home")
         for _ in range(segundos - menu.VIDS_MIN):
@@ -107,6 +112,16 @@ class VidsVideo:
         lido = await slider.evaluate("e => e.getAttribute('aria-valuenow') ?? e.value")
         if not lido or float(lido) != segundos:
             raise FlowError(f"Não consegui escolher {segundos} s no Vids, a tela mostra {lido}. Nada enviado.")
+        await p.wait_for_timeout(400)
+        tela = " ".join((await dialog.inner_text()).split())
+        usa, restam = RX_USES.search(tela), RX_LEFT.search(tela)
+        if not usa or int(usa.group(1)) != segundos:
+            raise FlowError(f"O Vids não mostrou que vai usar {segundos} segundos. Nada enviado.")
+        self.restam = int(re.sub(r"\D", "", restam.group(1))) if restam else None
+        if self.restam is None:
+            raise FlowError("Cota indisponível no Vids: a tela não mostrou os segundos restantes. Nada enviado.")
+        if self.restam < segundos:
+            raise FlowError(f"Sem margem no Vids: restam {self.restam} segundos no mês. Nada enviado.")
         await p.keyboard.press("Escape")
         await p.wait_for_timeout(400)
         await field.fill(prompt)
@@ -114,22 +129,42 @@ class VidsVideo:
         aviso = await side.inner_text()
         if m := RX_LIMIT.search(aviso):
             raise FlowError("Sem margem no Vids. A tela diz: " + m.group(0).strip()[:200] + ". Nada enviado.")
-        await self._need(side.get_by_role("button", name=RX_GENERATE), "o botão Gerar")
-        return {"definicoes_na_tela": (await config.get_attribute("aria-label") or await config.inner_text() or "").strip()[:160]}
+        gerar = await self._need(side.get_by_role("button", name=RX_GENERATE), "o botão Gerar")
+        for _ in range(10):  # it wakes up a moment after the text is typed
+            if await gerar.is_enabled():
+                break
+            await p.wait_for_timeout(300)
+        else:
+            raise FlowError("O botão Gerar do Vids não ficou disponível. Nada enviado.")
+        rotulo = (await config.get_attribute("aria-label") or await config.inner_text() or "").strip()[:160]
+        if resolucao not in rotulo or not RX_ORIENT[aspect].search(rotulo) or not re.search(rf"\b{segundos} s", rotulo):
+            raise FlowError(f"Não consegui escolher as definições do Vids, a tela mostra: {rotulo}. Nada enviado.")
+        return {"definicoes_na_tela": rotulo, "segundos_restantes": self.restam, "vai_usar": segundos}
 
-    async def _pick(self, rx, nome: str) -> None:
-        p = self.p
-        for papel in ("radio", "menuitemradio", "option", "button"):
-            alvo = p.get_by_role(papel, name=rx)
-            if papel == "button":  # the pill itself can carry the same words
-                alvo = p.locator("[role=menu],[role=dialog],[role=listbox]").get_by_role("button", name=rx)
+    async def _radio(self, dialog, rx, nome: str) -> None:
+        alvo = await self._need(dialog.get_by_role("radio", name=rx), nome)
+        if not await alvo.is_checked():
+            await alvo.click()
+            await self.p.wait_for_timeout(300)
+        if not await alvo.is_checked():
+            raise FlowError(f"Não consegui escolher {nome} no Vids. Nada enviado.")
+
+    async def _resolucao(self, dialog, resolucao: str) -> None:
+        """The dialog shows the current value on a button that opens a short list."""
+        p, qual = self.p, re.compile(rf"^\s*{resolucao}\b", re.I)
+        atual = await self._need(dialog.get_by_role("button", name=re.compile(r"^\s*\d{3,4}p\b", re.I)), "a resolução")
+        if qual.search(await atual.inner_text()):
+            return
+        await atual.click()
+        await p.wait_for_timeout(500)
+        for papel in ("menuitemradio", "menuitem", "option", "radio"):
+            alvo = p.get_by_role(papel, name=qual)
             if await alvo.count():
                 await alvo.last.click()
-                await p.wait_for_timeout(300)
-                if papel in ("radio", "menuitemradio") and await alvo.last.get_attribute("aria-checked") == "false":
-                    break
-                return
-        raise FlowError(f"Não consegui escolher {nome} no Vids. Nada enviado.")
+                await p.wait_for_timeout(400)
+                break
+        if not qual.search(await atual.inner_text()):
+            raise FlowError(f"Não consegui escolher a resolução {resolucao} no Vids. Nada enviado.")
 
     @staticmethod
     async def _conferir_texto(field, prompt: str) -> None:
@@ -203,9 +238,12 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
             e.enviado, e.documento = v.enviado, link
             raise
         finally:
-            if v.enviado:
+            if v.restam is not None or v.enviado:
                 with _update() as state:
-                    menu.anotar_vids(state, segundos)
+                    if v.restam is not None:
+                        menu.ler_vids(state, v.restam)
+                    if v.enviado:
+                        menu.anotar_vids(state, segundos)
         out = {"documento": link, "no_documento": preso, **pronto}
         if data:
             slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "vids"

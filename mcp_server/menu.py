@@ -30,19 +30,28 @@ def _pacifico(agora: float) -> datetime.datetime:
     return datetime.datetime.fromtimestamp(agora, datetime.timezone(datetime.timedelta(hours=-8)))
 
 
+def _mes(state: dict, agora: float | None) -> tuple[dict, datetime.datetime]:
+    hoje = _pacifico(time.time() if agora is None else agora)
+    u = state.get("vids_segundos", {})
+    return (dict(u) if u.get("mes") == hoje.strftime("%Y-%m") else {"mes": hoje.strftime("%Y-%m"), "usados": 0}), hoje
+
+
 def anotar_vids(state: dict, segundos: int, agora: float | None = None) -> None:
-    mes = _pacifico(time.time() if agora is None else agora).strftime("%Y-%m")
-    usado = state.get("vids_segundos", {})
-    state["vids_segundos"] = {"mes": mes, "usados": segundos + (usado.get("usados", 0) if usado.get("mes") == mes else 0)}
+    u, _ = _mes(state, agora)
+    state["vids_segundos"] = {**u, "usados": u["usados"] + segundos}
+
+
+def ler_vids(state: dict, restam: int, agora: float | None = None) -> None:
+    """The balance shown by Vids itself. It replaces the local count and also covers what was made on the site."""
+    u, hoje = _mes(state, agora)
+    state["vids_segundos"] = {"mes": u["mes"], "usados": 0, "tela": restam, "lido": hoje.timestamp()}
 
 
 def vids(state: dict, agora: float | None = None) -> dict:
-    hoje = _pacifico(time.time() if agora is None else agora)
-    limite = VIDS_SEGUNDOS[cotas_imagem.plano()]
-    usado = state.get("vids_segundos", {})
-    gasto = usado.get("usados", 0) if usado.get("mes") == hoje.strftime("%Y-%m") else 0
+    u, hoje = _mes(state, agora)
+    limite = max(VIDS_SEGUNDOS[cotas_imagem.plano()], u.get("tela", 0))
     virada = (hoje.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
-    return {"limite": limite, "restam": max(0, limite - gasto), "renova": virada.strftime("%d/%m")}
+    return {"limite": limite, "restam": max(0, u.get("tela", limite) - u["usados"]), "renova": virada.strftime("%d/%m"), "lido": u.get("lido")}
 
 
 def validar(state: dict, servico: str) -> None:
@@ -126,7 +135,7 @@ def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segun
         v = vids(state, agora)
         custo = segundos * quantidade
         x = {"servico": "Google Vids", "ferramenta": "vids_gerar_video", "certeza": "estimado", "gasta": f"{custo} s",
-             "resta": f"{v['restam']} de {v['limite']} s no mês", "renova": v["renova"],
+             "resta": f"{v['restam']} de {v['limite']} s no mês", "renova": v["renova"], "lido": v["lido"],
              "livre": round(100 * v["restam"] / v["limite"]), "cabe": v["restam"] >= custo, "duracao": f"{segundos} s"}
         if not VIDS_MIN <= segundos <= VIDS_MAX:
             x.update(cabe=False, aviso=f"Aceita de {VIDS_MIN} a {VIDS_MAX} segundos.")
@@ -205,6 +214,9 @@ def texto(menu: dict, lido: str = "") -> str:
     fim = f"Sugiro o {menu['sugestao']}. {menu['motivo']}" if menu["sugestao"] else menu["motivo"]
     contagem = [x["servico"] for x in menu["opcoes"] if x["servico"] in ("Flow", "Google Vids")]
     nota = f" No {contagem[0]} eu conto só o que a skill gerou." if contagem else ""
+    lida = next((x["lido"] for x in menu["opcoes"] if x.get("lido")), None)
+    if lida:
+        nota = f" O saldo do Vids é da tela dele, lido em {time.strftime('%d/%m às %H:%M', time.localtime(lida))}."
     linhas += ["", fim, "", "Responda com o número." + (f" Li os saldos às {lido}." if lido else "") + nota]
     return "\n".join(linhas)
 

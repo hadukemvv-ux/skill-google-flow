@@ -78,6 +78,12 @@ class Menu(unittest.TestCase):
         self.assertEqual(menu.vids(s, T + 6 * 86400)["restam"], 500)
         self.assertEqual(menu.vids(s, 1798790400 - 60)["restam"], 482)  # 31/12 23:59 Pacífico = 1/1 07:59 UTC, still December
 
+    def test_vids_balance_from_the_screen_wins(self):
+        s = {}; menu.anotar_vids(s, 100, T); menu.ler_vids(s, 482, T); self.assertEqual(menu.vids(s, T)["restam"], 482)
+        menu.anotar_vids(s, 3, T); self.assertEqual(menu.vids(s, T)["restam"], 479)
+        t = menu.texto(menu.montar("video", LIDO, s, agora=T)); self.assertIn("resta 479 de 500 s", t); self.assertIn("é da tela dele", t)
+        self.assertEqual((menu.vids(s, T + 6 * 86400)["restam"], menu.vids(s, T + 6 * 86400)["lido"]), (500, None))
+
     def test_text_fits_a_phone(self):
         for tipo in ("video", "imagem"):
             t = menu.texto(menu.montar(tipo, LIDO, {}, agora=T), "20:00")
