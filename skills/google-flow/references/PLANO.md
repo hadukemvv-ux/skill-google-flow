@@ -14,7 +14,7 @@ Google AI Pro, conferido nas páginas oficiais em 27/12/2026. Os números mudam,
 | Google Fotos | Foto em vídeo, com limite por dia | Sem ligação |
 | AI Studio | Limites maiores por modelo, sem saldo na tela | `studio_inspecionar`, `studio_prompt` |
 
-A ajuda do Google tem dois números para vídeo no Vids: a tabela de limites diz 500 segundos e [outra página](https://support.google.com/docs/answer/16143507) fala em 50 vídeos por mês. A skill conta os segundos que ela mesma gerou.
+A ajuda do Google tem dois números para vídeo no Vids: a tabela de limites diz 500 segundos e [outra página](https://support.google.com/docs/answer/16143507) fala em 50 vídeos por mês. A tela do Vids mostra o saldo em segundos, e é ele que a skill usa.
 
 ## Ordem para ligar o que falta
 

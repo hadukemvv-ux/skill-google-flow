@@ -130,6 +130,10 @@ def gerar(prompt: str, aspect: str, references: list[str] | None) -> dict:
         if not achadas:
             if re.search(r"429|quota|exhausted|rate limit", disse + r.stderr, re.I):
                 raise FlowError("O Antigravity não gerou: a cota de imagens dele acabou. Costuma voltar em 3 a 5 horas.")
+            if saida.get("response") and len(onde) > 1:  # it answered and its own folder holds no image: nothing to recover
+                dica = (" Ele só cria imagem por um subagente, e uma regra da pessoa no GEMINI.md não deixou. Só ela muda essa regra."
+                        if re.search(r"subagent", disse, re.I) else "")
+                raise FlowError(f"O Antigravity respondeu sem criar imagem.{dica} Resposta: {disse}")
             raise FlowError("O Antigravity não gerou a imagem. Resposta: " + (disse or f"código {r.returncode}"))
         _, data, ext = achadas[-1]
         slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "antigravity"

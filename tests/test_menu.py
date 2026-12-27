@@ -31,6 +31,8 @@ class Menu(unittest.TestCase):
 
     def test_vids_wins_only_after_a_real_file(self):
         s = {}; menu.validar(s, "Google Vids")
+        self.assertEqual(menu.montar("video", LIDO, s, agora=T)["sugestao"], "Gemini")  # no reading, no claim of more room
+        menu.ler_vids(s, 482, T)
         self.assertEqual(menu.montar("video", LIDO, s, agora=T)["sugestao"], "Google Vids")
         self.assertEqual(menu.montar("video", LIDO, s, segundos=20, agora=T)["sugestao"], "Gemini")
 
@@ -83,6 +85,15 @@ class Menu(unittest.TestCase):
         menu.anotar_vids(s, 3, T); self.assertEqual(menu.vids(s, T)["restam"], 479)
         t = menu.texto(menu.montar("video", LIDO, s, agora=T)); self.assertIn("resta 479 de 500 s", t); self.assertIn("é da tela dele", t)
         self.assertEqual((menu.vids(s, T + 6 * 86400)["restam"], menu.vids(s, T + 6 * 86400)["lido"]), (500, None))
+
+    def test_vids_without_reading_says_unknown(self):
+        t = menu.texto(menu.montar("video", LIDO, {}, agora=T))
+        self.assertIn("gasta 8 s (estimado), saldo sem leitura", t); self.assertIn("Não sei quanto resta", t); self.assertNotIn("resta 500", t)
+
+    def test_antigravity_answer_without_image_is_not_uncertain(self):
+        import erros
+        r = erros.explicar("O Antigravity respondeu sem criar imagem. Resposta: no tool")
+        self.assertEqual((r["tipo"], r["enviado"]), ("Antigravity sem imagem", "sim")); self.assertIn("Não repita", r["o_que_fazer"])
 
     def test_text_fits_a_phone(self):
         for tipo in ("video", "imagem"):

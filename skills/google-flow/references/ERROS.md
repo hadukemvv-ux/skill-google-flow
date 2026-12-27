@@ -33,6 +33,7 @@ Toda falha das ferramentas de geração volta com `tipo`, `enviado` e `o_que_faz
 | Sem pendência | incerto | Não há arquivo pronto para baixar aqui. | Confira flow_queue ou gemini_recuperar(listar=true). Espere alguns minutos se o pedido é recente. |
 | Perfil ocupado | não | Outro chat está usando o mesmo Edge dedicado. | Espere a outra tarefa terminar. Não abra outro navegador nem encerre processos. |
 | Botão mudou no site | não | O Google mudou a tela, ou a página carregou pela metade. | Chame google_conferir_tela para ver o que falta. Se repetir, avise a pessoa e registre o nome do botão. Não insista. |
+| Antigravity sem imagem | sim | O pedido chegou e pode ter gasto cota, mas não existe imagem para baixar. | Conte à pessoa o motivo citado. Não repita e não contorne a regra dela. Ofereça o Gemini ou o Flow. |
 | Recusa do serviço | incerto | O serviço recusou ou respondeu sem mídia. | Leia a resposta citada e confira o histórico no site. Mude o pedido com a pessoa antes de uma nova tentativa. |
 | Entrada fora do permitido | não | Um valor está fora das opções aceitas. | Troque pelo valor listado na mensagem e repita. |
 | Falha sem classificação | incerto | Não deu para saber se o pedido saiu. | Confira antes de repetir: flow_queue no Flow, gemini_recuperar(listar=true) no Gemini, o histórico no site nos demais. |

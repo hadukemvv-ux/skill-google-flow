@@ -51,7 +51,7 @@ def vids(state: dict, agora: float | None = None) -> dict:
     u, hoje = _mes(state, agora)
     limite = max(VIDS_SEGUNDOS[cotas_imagem.plano()], u.get("tela", 0))
     virada = (hoje.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
-    return {"limite": limite, "restam": max(0, u.get("tela", limite) - u["usados"]), "renova": virada.strftime("%d/%m"), "lido": u.get("lido")}
+    return {"limite": limite, "restam": max(0, u.get("tela", limite) - u["usados"]), "usados": u["usados"], "renova": virada.strftime("%d/%m"), "lido": u.get("lido")}
 
 
 def validar(state: dict, servico: str) -> None:
@@ -135,8 +135,10 @@ def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segun
         v = vids(state, agora)
         custo = segundos * quantidade
         x = {"servico": "Google Vids", "ferramenta": "vids_gerar_video", "certeza": "estimado", "gasta": f"{custo} s",
-             "resta": f"{v['restam']} de {v['limite']} s no mês", "renova": v["renova"], "lido": v["lido"],
-             "livre": round(100 * v["restam"] / v["limite"]), "cabe": v["restam"] >= custo, "duracao": f"{segundos} s"}
+             "resta": f"{v['restam']} de {v['limite']} s no mês" if v["lido"] else "não consegui ler", "renova": v["renova"], "lido": v["lido"],
+             "livre": round(100 * v["restam"] / v["limite"]) if v["lido"] else None, "cabe": v["restam"] >= custo, "duracao": f"{segundos} s"}
+        if not v["lido"]:  # the plan's allowance is not the balance: videos made on the site also count
+            x["aviso"] = f"O plano dá {v['limite']} s por mês. Não sei quanto resta até abrir a tela do Vids, e ela confere antes do envio."
         if not VIDS_MIN <= segundos <= VIDS_MAX:
             x.update(cabe=False, aviso=f"Aceita de {VIDS_MIN} a {VIDS_MAX} segundos.")
         elif referencias > VIDS_REFERENCIAS:
@@ -212,7 +214,7 @@ def texto(menu: dict, lido: str = "") -> str:
         marca = " (sugestão)" if x["servico"] == menu["sugestao"] else ""
         linhas.append(f"{x['numero']}. **{x['servico']}{marca}:** " + ". ".join(frases) + "." + (f" {x['aviso']}" if x.get("aviso") else ""))
     fim = f"Sugiro o {menu['sugestao']}. {menu['motivo']}" if menu["sugestao"] else menu["motivo"]
-    contagem = [x["servico"] for x in menu["opcoes"] if x["servico"] in ("Flow", "Google Vids")]
+    contagem = [x["servico"] for x in menu["opcoes"] if x["servico"] == "Flow"]
     nota = f" No {contagem[0]} eu conto só o que a skill gerou." if contagem else ""
     lida = next((x["lido"] for x in menu["opcoes"] if x.get("lido")), None)
     if lida:

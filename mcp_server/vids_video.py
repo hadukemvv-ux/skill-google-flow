@@ -60,7 +60,9 @@ def saldo(segundos: int) -> dict:
 
 def gasto(segundos: int) -> str:
     v = menu.vids(_load_state())
-    return (f"Estimado: {segundos} dos {v['restam']} segundos que restam no mês{', pela última leitura da tela' if v['lido'] else ', contando só o que a skill gerou'}. Renova {v['renova']}. "
+    resta = (f"{segundos} dos {v['restam']} segundos que restavam na última leitura da tela" if v["lido"] else
+             f"{segundos} segundos. O plano dá {v['limite']} por mês, e o saldo real só aparece na tela do Vids, conferida antes do envio")
+    return (f"Estimado: {resta}. Renova {v['renova']}. "
             "Falta confirmar no primeiro teste que não gasta crédito.")
 
 

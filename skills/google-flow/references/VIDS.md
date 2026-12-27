@@ -65,7 +65,7 @@ Exemplo de plano para documento autorizado com duas cenas
 
 ## Franquia de vídeos com IA
 
-Atualizado em 27/12/2026: a [tabela oficial](https://support.google.com/docs/answer/15609411) dá 500 segundos por mês no AI Pro, renovados à meia-noite do Pacífico no dia 1. A skill conta os segundos que ela gerou.
+Atualizado em 27/12/2026: a [tabela oficial](https://support.google.com/docs/answer/15609411) dá 500 segundos por mês no AI Pro, renovados à meia-noite do Pacífico no dia 1. A tela de vídeo do Vids mostra quantos segundos restam, contando também o que foi feito no site. A skill lê esse número antes de cada envio. Sem leitura no mês, ela diz que não sabe o saldo.
 
 Conferido em 23/12/2026. O modelo é o Omni 1.2 Flash, com clipes de até 15 s, imagens de referência e ampliação para 1080p. O Google [anunciou 25 vídeos por mês](https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026/) até 31/01/2027 para qualquer conta. Leia o painel de vídeo com vids_inspecionar antes de gerar e mostre o que ele informar. A franquia é separada dos créditos do Flow.
 
