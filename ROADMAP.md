@@ -1,5 +1,12 @@
 # Roadmap
 
+## 2.10.0 · Usar o plano inteiro
+
+- Feito e testado sem rede: menu com saldo, gasto e sugestão, vídeo no Vids, imagem no Antigravity, envio adiado no Gemini, modo celular e tetos pelo chat.
+- [ ] Teste real no Windows: tela de vídeo do Gemini, vídeo de 3 s no Vids e uma imagem no Antigravity. Passos em [TESTE-CURTO.md](docs/TESTE-CURTO.md).
+- [ ] Depois do teste, decidir se Vids e Antigravity passam a contar como inclusos no plano. Hoje cada envio pede o ok.
+- [ ] Próximos: narração do Vids, download do Flow Music. Ordem em [PLANO.md](skills/google-flow/references/PLANO.md).
+
 ## 2.9.0 · Aprovar pelo celular
 
 - Modo celular em `mcp_server/celular.py`, desligado em instalação nova. Nenhuma ferramenta MCP liga o modo nem aumenta teto.

@@ -27,7 +27,7 @@ O [catálogo do Google Labs](https://labs.google/) inclui Stax para avaliar prom
 
 | Ferramenta | Uso indicado | Limite |
 |---|---|---|
-| [Antigravity CLI](https://antigravity.google/docs/cli/reference/) | Consultar cotas com agy usage --json em versões compatíveis | Sem delegar tarefas durante diagnóstico |
+| [Antigravity CLI](https://antigravity.google/docs/cli/reference/) | Consultar cotas com agy usage --json em versões compatíveis | Sem delegar tarefas durante diagnóstico. Imagem só por `antigravity_generate_image`, com ok a cada envio. Veja [PLANO.md](PLANO.md) |
 | [Gemini CLI](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals) | Identificar fluxos legados | Login Google de consumidor descontinuado em 18/06/2026. Não ligar a API para compensar |
 | [gwscli](https://developers.google.com/workspace/guides/workspace-cli) | CLI oficial para Drive, Docs e Sheets. Útil para catálogo e relatórios | Usa quotas Workspace. Diferente do projeto comunitário gws. Preferir conectores existentes |
 | [clasp](https://developers.google.com/apps-script/guides/clasp) | Versionar Apps Script para rotinas em planilhas | Separar código local de publicação |

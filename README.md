@@ -25,6 +25,13 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 
 **[Guia da central](skills/google-flow/references/CENTRAL.md)** · [Cotas e aprovação](skills/google-flow/references/LIMITES.md) · [Editor Vids](skills/google-flow/references/VIDS.md) · [Google Labs e terminal](skills/google-flow/references/LABS-CLI.md) · [Referência das ferramentas](docs/FERRAMENTAS.md)
 
+## Novidades 2.10.0
+
+- **Onde você quer criar?** `google_onde_criar` mostra no chat Gemini, Vids, Flow e Antigravity com saldo, gasto e sugestão, para foto e vídeo.
+- **Vídeo no Google Vids** com `vids_gerar_video`, de 3 a 15 segundos, e **imagem no Antigravity** com `antigravity_generate_image`. Os dois ainda sem teste numa conta real.
+- **Tudo pelo chat.** Diga "resolve pelo chat" e a janela do computador deixa de abrir. Tetos também mudam por frase.
+- [O que o plano dá por mês](skills/google-flow/references/PLANO.md) e o que falta ligar.
+
 ## Novidades 2.9.0
 
 - **Aprovar pelo celular.** O que está incluso no plano segue com o seu pedido no chat, sem janela. O que gasta crédito pede seu ok ali mesmo, com o valor. Desligado por padrão, veja [como funciona](skills/google-flow/references/LIMITES.md#aprovar-pelo-celular).
@@ -181,7 +188,8 @@ Para edição local de vídeo, instale FFmpeg com FFprobe no PATH. A montagem re
 | Recurso | Custo |
 |---|---|
 | Google AI Studio | Inspeção do catálogo e Playground sem chave, limite diário variável |
-| Google Vids | Edição, exportação e recursos de IA com autorização específica |
+| Google Vids | Vídeo com IA pela franquia mensal, edição e exportação |
+| Antigravity | Imagem em cerca de 1K pela cota própria, com ok a cada envio |
 | Flow | Imagem x1 com custo zero confirmado, vídeo com simulação e teto por lote e ciclo |
 | Gemini | Consulte as duas janelas. API de voz e análise separada com possível cobrança |
 | Muse | Cota própria, sem troca automática |

@@ -19,9 +19,9 @@ NOVIDADES = {
     "Nano Banana Pro": dict(uso="Aposentado no Flow em 22/12/2026. Use o Nano Banana 3.", limite="—", ferramentas=[],
         fonte="https://support.google.com/flow/answer/16729550"),
     "Google Vids com Omni 1.2 Flash": dict(uso="Clipes de até 15 s com imagens de referência, ampliação para 1080p.",
-        limite="Conta comum: 25 vídeos por mês até 31/01/2027. AI Pro: 500 segundos por mês segundo levantamento de terceiros, confirme no painel do Vids.",
-        ferramentas=["vids_criar", "vids_editar", "vids_exportar"],
-        fonte="https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026/"),
+        limite="AI Pro: 500 segundos por mês. Conta comum: 60 segundos, com promoção de 25 vídeos até 31/01/2027.",
+        ferramentas=["vids_gerar_video", "vids_editar", "vids_exportar"],
+        fonte="https://support.google.com/docs/answer/15609411"),
     "Google Sheets, Preencher com Gemini": dict(uso="Preenche, classifica ou pesquisa células e cita a fonte de cada uma.",
         limite="Até 3.000 células por pedido, no AI Pro e Ultra. Sem integração neste MCP: abra a planilha no navegador.",
         ferramentas=[], fonte="https://workspaceupdates.googleblog.com/2026/10/fill-with-gemini-now-provides-cell-level-citations-for-web-sources-and-supports-larger-requests.html"),
@@ -30,7 +30,7 @@ NOVIDADES = {
         ferramentas=[], fonte="https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026/"),
 }
 CLI = {
-    "agy": "Antigravity CLI. Consulte google_barras com fonte antigravity. Não inicie agente ou use excedentes.",
+    "agy": "Antigravity CLI. Consulte google_barras com fonte antigravity. Imagem só por antigravity_generate_image. Não use excedentes.",
     "gemini": "Gemini CLI legado. Login Google de consumidor descontinuado. Não ativar API como substituto.",
     "gwscli": "CLI oficial do Workspace. Drive, Docs e Sheets. Preferir conectores já autenticados.",
     "gws": "CLI da comunidade, distinta de gwscli.",

@@ -2,6 +2,8 @@
 
 ## Comece pela decisão
 
+Para uma imagem ou um vídeo, vá direto a `google_onde_criar`: ele mostra no chat saldo, gasto e sugestão de cada serviço. A central é um extra do computador, e nada depende dela.
+
 Use `google_planejar` antes de abrir um serviço. Recebe uma categoria, sem o briefing, as fotos ou a identidade do cliente. Retorna apenas alternativas registradas e uma indicação de custo ou requisito. Não escolhe serviço, não roda CLI, não consulta conta e não cria reservas.
 
 | Necessidade | Valor de tarefa | Primeiro passo |

@@ -50,9 +50,24 @@ Exemplo de plano para documento autorizado com duas cenas
 - preparar com painel e valor confere o comando sem enviar. Use executar=true para preencher o campo temporariamente. Para narração e avatar, informe também voz com o nome selecionado e valor com o roteiro exato. Não confunda roteiro salvo com áudio sintetizado.
 - gerar só no último passo, com autorização explícita e geracao_autorizada=true. Confira custo e cota antes. Se não houver preço ou condição de uso clara, pare. Não deduza a franquia do Vids pelas cotas do Flow. Use botao exato e, para vídeo, configuracao igual ao rótulo completo das definições. O retorno confirma o clique, não a renderização. Não repita após dúvida ou timeout.
 
+## Vídeo com IA numa chamada
+
+`vids_gerar_video` cria ou abre o documento, escreve o comando, escolhe formato, duração de 3 a 15 s e resolução, envia uma vez, baixa o MP4 e deixa o clipe no documento.
+
+```json
+{"spec":{"start":"...","motion":"...","physics":"...","camera_move":"...","pace":"...","end":"...","sound":"..."},"aspect":"9:16","segundos":8,"resolucao":"1080p","dry_run":true}
+```
+
+- `dry_run=true` é plano local. `conferir_tela=true` abre o Vids, preenche tudo e para antes de Gerar. Não gasta segundos, mas cria um documento em branco no Drive.
+- Aceita até 7 fotos em `references`. Não termina numa foto exata: para isso use `flow_frames_video`.
+- O histórico do painel some quando a aba fecha. Se algo falhar depois do envio, a resposta traz `documento`: abra e confira a cena antes de pensar em gerar de novo.
+- **Ainda sem teste numa conta real.** Os botões seguem a ajuda oficial. Se um nome não bater, a ferramenta para antes do envio e diz qual faltou.
+
 ## Franquia de vídeos com IA
 
-Conferido em 23/12/2026. O modelo é o Omni 1.2 Flash, com clipes de até 15 s, imagens de referência e ampliação para 1080p. O Google [anunciou 25 vídeos por mês](https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026/) até 31/01/2027 para qualquer conta. Para o AI Pro, um [levantamento de terceiros](https://www.toolcolumn.com/learn/google-vids-limits-by-plan) de novembro cita 500 segundos por mês, sem confirmação nossa. Leia o painel de vídeo com vids_inspecionar antes de gerar e mostre o que ele informar. A franquia é separada dos créditos do Flow.
+Atualizado em 27/12/2026: a [tabela oficial](https://support.google.com/docs/answer/15609411) dá 500 segundos por mês no AI Pro, renovados à meia-noite do Pacífico no dia 1. A skill conta os segundos que ela gerou.
+
+Conferido em 23/12/2026. O modelo é o Omni 1.2 Flash, com clipes de até 15 s, imagens de referência e ampliação para 1080p. O Google [anunciou 25 vídeos por mês](https://blog.google/innovation-and-ai/technology/ai/google-ai-tips-2026/) até 31/01/2027 para qualquer conta. Leia o painel de vídeo com vids_inspecionar antes de gerar e mostre o que ele informar. A franquia é separada dos créditos do Flow.
 
 O clipe gerado fica na cena do documento. Para baixar, confira a cena com vids_inspecionar e use vids_exportar.
 

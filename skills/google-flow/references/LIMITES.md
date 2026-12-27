@@ -53,16 +53,20 @@ A autorização reserva tudo de uma vez. O lote expira em dez minutos após a co
 
 ## Aprovar pelo celular
 
-Para quem não fica no computador. O computador precisa estar ligado, porque a skill roda nele. Ligue em **Limites locais → Aprovação**, escolha **Aprovar pelo chat de agora em diante** numa janela de aprovação, ou use `install --aprovar chat`. `--aprovar janela` volta ao padrão.
+Para quem não fica no computador. O computador precisa estar ligado, porque a skill roda nele. **Para ligar, diga no chat** algo como "não quero mais a janela, resolve pelo chat". O agente chama `google_aprovacao(acao="chat")` com as suas palavras. Para voltar, diga "volta a janela". Também dá em **Limites locais → Aprovação**, numa janela de aprovação com **Aprovar pelo chat de agora em diante** ou com `install --aprovar chat`.
+
+Para mudar um teto sem ir ao computador, diga o número: "libera 200 créditos por dia pelo chat". O agente chama `google_limite`, que só aceita se o número estiver nas suas palavras.
+
+O programa não consegue provar que as palavras são suas. Ele exige que elas falem do assunto, guarda a frase e a hora, e mostra tudo em `google_aprovacao()`. Só o login do Google e a tela da central ainda pedem o computador.
 
 | O que o programa garante | O que depende do agente |
 |---|---|
 | Tetos por dia, mês e projeto | Só gerar o que a pessoa pediu |
 | Até 100 créditos do Flow e 5 envios de preço desconhecido por dia pelo chat | Mostrar o gasto antes e esperar a resposta quando há custo |
 | Um ok por envio pago, preso ao pedido e ao valor exatos, por 2 horas | Passar as palavras reais da pessoa. O programa não sabe quem respondeu |
-| Registro de cada envio e parada geral | Chamar a parada assim que ela pedir |
+| Registro de cada envio, da frase que ligou o modo e parada geral | Só ligar o modo ou mudar teto quando ela pedir |
 
-Sem teto definido, valem 60 envios por dia, 600 por mês e 500 créditos por ciclo. Os números que a pessoa já definiu continuam valendo. Para mudar o limite do chat, rode `celular.py --aprovar chat --creditos-por-dia 50 --sem-preco-por-dia 2` com o Python da instalação.
+Sem teto definido, valem 60 envios por dia, 600 por mês e 500 créditos por ciclo. Os números que a pessoa já definiu continuam valendo. Para mudar o limite do chat pelo terminal, rode `celular.py --aprovar chat --creditos-por-dia 50 --sem-preco-por-dia 2` com o Python da instalação.
 
 O MCP conta como incluso só o que os testes mostraram sem crédito, e aborta se a tela indicar custo ou se a cobrança extra do Gemini estiver ligada.
 

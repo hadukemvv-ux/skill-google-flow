@@ -28,6 +28,12 @@ VIDS = Option("Google Vids", "edicao", ("vids_inspecionar", "vids_editar", "vids
 VIDS_AI = Option("Vids com IA", "geracao", ("vids_inspecionar", "vids_editar"),
                  "Cota própria não aferida. Exige roteiro ou comando exato e confirmação.",
                  "Conferir a configuração do painel e aprovar um único envio.")
+VIDS_VIDEO = Option("Vids vídeo", "geracao", ("vids_gerar_video",),
+                    "500 segundos por mês no AI Pro, contados pela skill. Ok a cada envio.", "Um clipe de 3 a 15 s em MP4.")
+AGY_IMAGE = Option("Antigravity imagem", "geracao", ("antigravity_generate_image",),
+                   "Cota própria, limite de imagens não aparece. Ok a cada envio.", "Rascunho em cerca de 1K.")
+MENU = Option("Onde criar", "leitura", ("google_onde_criar",),
+              "Lê saldos, não envia.", "Comparar saldo e gasto e deixar a pessoa escolher.")
 STUDIO = Option("AI Studio web", "geracao", ("studio_inspecionar", "studio_prompt"),
                 "Sem chave. Limite diário do Playground desconhecido. Preparar já leva o texto ao site.",
                 "Escolher o ID do modelo e limitar a entrada em tokens ou caracteres para Lyria.")
@@ -61,8 +67,8 @@ ROUTES = {
                  FLOW_IMAGE, FLOW_VIDEO, Option("Muse", "geracao", ("muse_quota", "muse_generate_video"),
                  "Serviço externo à Google com cota própria.", "Vídeo com apresentador.")),
     "roteiro": (SCRIPT, Option("Gemini Notebook", "geracao", ('google_barras', 'labs_status', 'labs_painel', 'notebooklm_ler', 'notebooklm_perguntar'), "Leitura sem geração. Envio separado com confirmação e verificação de cota.", "Ler o notebook ou perguntar ao chat."), STUDIO),
-    "imagem": (SCRIPT, FLOW_IMAGE, GEM_IMAGE, STUDIO, VIDS_AI),
-    "video": (LOCAL, VIDS, STUDIO, GEM_VIDEO, FLOW_VIDEO, VIDS_AI),
+    "imagem": (MENU, SCRIPT, FLOW_IMAGE, GEM_IMAGE, AGY_IMAGE, STUDIO, VIDS_AI),
+    "video": (MENU, LOCAL, VIDS, GEM_VIDEO, VIDS_VIDEO, FLOW_VIDEO, STUDIO),
     "edicao": (LOCAL, VIDS, Option("Flow edição", "geracao", ("flow_edit_video", "flow_extend_video"),
              "Altera o histórico do item e pode consumir créditos.", "Editar ou prolongar uma tomada.")),
     "musica": (LOCAL, STUDIO, VIDS_AI, Option("Flow Music", "geracao", ('google_barras', 'labs_status', 'labs_painel', 'flow_music_biblioteca', 'flow_music_criar'), "Leitura sem geração. Envio separado com confirmação e verificação de cota.", "Listar faixas ou preparar trilha.")),
