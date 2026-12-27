@@ -73,6 +73,19 @@ class TestInstaller(unittest.TestCase):
                 app.plan_files(["codex"])
             self.assertEqual(app.SERVER.read_bytes(), b"# local")
 
+    def test_local_section_already_in_the_new_version_is_not_lost(self):
+        title = "## Proteção contra envios involuntários"
+        new = app.skill("claude"); section = new[new.index(title.encode()):]
+        path = app.CLAUDE / "skills/google-flow/SKILL.md"; path.parent.mkdir(parents=True); app.BASE.mkdir(parents=True)
+        base = "# skill antiga\n\n## Uso\n\ntexto antigo\n".encode()
+        app.RECEIPT.write_text(json.dumps({"files": {str(path): app.digest(base)}}), encoding="utf-8")
+        for eol in (b"\n", b"\r\n"):
+            path.write_bytes((base + b"\n" + section).replace(b"\n", eol))
+            self.assertIn(title.encode(), app.plan_files(["claude"])[path][1])
+        for changed in (base + b"\n" + section + b"- regra so minha\n", base.replace(b"antigo", b"meu") + b"\n" + section):
+            path.write_bytes(changed)
+            with self.assertRaises(app.Problem): app.plan_files(["claude"])
+
     def test_rollback_and_concurrent_change(self):
         app.CODEX.mkdir(parents=True)
         app.CONFIG.write_bytes(b"original")

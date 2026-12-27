@@ -70,8 +70,44 @@ def _extra_words(wav: Path, text: str, timing: list | None = None) -> list[str] 
     if timing is not None:
         timing += [[round(w.start, 2), w.word.strip()] for x in segs for w in (x.words or [])]
     norm = lambda t: re.findall(r"[a-zà-ú]{4,}", t.lower())  # noqa: E731
-    want = set(norm(re.sub(r"\[[^\]]*\]", " ", text)))
+    want = set(norm(re.sub(r"\[[^\]]*\]|<[^>]*>", " ", text)))
     return [w for w in norm(" ".join(x.text for x in segs)) if w not in want]
+
+
+# Gemini 3.8 TTS reads `text` verbatim: only these stay inline, in angle brackets. Any other [tag]
+# is a delivery style and goes in the speech_metadata of the words that follow it.
+# https://aistudio.google.com/docs/models/gemini-3.8-flash-tts (migration guide, 27/12/2026)
+VOCAL = {"laughs": "laugh", "sighs": "sigh", "gasps": "gasp", "coughs": "cough", "chuckles": "chuckle",
+         "short pause": "short pause", "long pause": "long pause", "pause": "short pause",
+         "laugh": "laugh", "sigh": "sigh", "breath": "breath", "gasp": "gasp", "cough": "cough",
+         "chuckle": "chuckle"}
+
+
+def _parts(text: str, style: str = "", speakers: dict | None = None) -> list[dict]:
+    """One part per stretch with the same style: "[tag] words" -> {"text", "speech_metadata"}."""
+    turns = [(None, text)]
+    if speakers:
+        names = "|".join(re.escape(n) for n in speakers)
+        bits = re.split(rf"(?m)^\s*({names})\s*:\s*", text)
+        turns = ([(None, bits[0])] if bits[0].strip() else []) + list(zip(bits[1::2], bits[2::2]))
+    parts = []
+    for who, said in turns:
+        said = re.sub(r"\[([^\]]*)\]", lambda m: f"<{VOCAL[m[1].strip().lower()]}>"
+                      if m[1].strip().lower() in VOCAL else m[0], said)
+        tags = []
+        for bit in re.split(r"(\[[^\]]*\])", said):
+            if re.fullmatch(r"\[[^\]]*\]", bit):
+                tags.append(bit[1:-1].strip())
+                continue
+            if not bit.strip():
+                continue
+            meta = {"style": ", ".join([t for t in tags if t] + ([style] if style else []))}
+            if who:
+                meta["speaker"] = who
+            meta = {k: v for k, v in meta.items() if v}
+            parts.append({"text": bit.strip() + "\n", **({"speech_metadata": meta} if meta else {})})
+            tags = []
+    return parts
 
 
 def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None,
@@ -83,17 +119,14 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
     if len(style.split()) > 6:
         raise TTSError("Estilo longo demais: o modelo lê em voz alta. Use 3 a 5 palavras, "
                        "ex.: 'playful Brazilian radio announcer'.")
-    # Directions in plain text or in a leading [tag] were read aloud in tests; the format from
-    # Google's TTS prompting guide (director's notes, then the transcript) keeps them silent
-    prompt = (f"### DIRECTOR'S NOTES\nStyle: {style.strip()}\n\n#### TRANSCRIPT\n{text}"
-              if style.strip() else text)
+    parts = _parts(text, style.strip(), speakers)
     if speakers:
         speech = {"multiSpeakerVoiceConfig": {"speakerVoiceConfigs": [
             {"speaker": who, "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": _voice(v)}}}
             for who, v in speakers.items()]}}
     else:
         speech = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": _voice(voice)}}}
-    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}],
+    body = json.dumps({"contents": [{"parts": parts}],
                        "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": speech}}).encode()
     out = _speak_once(body, model, text, name, speakers, voice)
     words=[]
@@ -126,7 +159,7 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
         raise TTSError("A resposta não trouxe áudio: " + json.dumps(data)[:300])
     pcm = base64.b64decode(part["data"])
     rate = int((re.search(r"rate=(\d+)", part.get("mimeType", "")) or [0, 24000])[1])
-    slug = re.sub(r"[^a-z0-9]+", "_", re.sub(r"\[[^\]]*\]", "", text.lower()))[:30].strip("_") or name
+    slug = re.sub(r"[^a-z0-9]+", "_", re.sub(r"\[[^\]]*\]|<[^>]*>", "", text.lower()))[:30].strip("_") or name
     wav = pastas.livre(pastas.out_dir("audio") / f"{time.strftime('%Y%m%d-%H%M%S')}_tts_{slug}.wav")
     p = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
                         "-i", "-", str(wav)], input=pcm, capture_output=True)

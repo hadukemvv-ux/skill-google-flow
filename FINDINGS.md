@@ -152,7 +152,8 @@ Imagem foi grátis nas 4 gerações. O limite diário existe e está na ajuda do
 - O áudio dos vídeos vem do modelo (Omni e Veo geram som junto).
 - Voz no Flow: 15 vozes no modo Ingredientes. Voz com emoção fora do Flow: Gemini TTS pela API
   (`gemini_tts`), etiquetas como `[whispers]` e `[excited]`; texto de estilo solto ou numa
-  etiqueta no começo é lido em voz alta, o formato "DIRECTOR'S NOTES / TRANSCRIPT" não.
+  etiqueta no começo é lido em voz alta. Desde o 3.8 TTS o estilo vai separado do texto falado,
+  em `speech_metadata`, e só risada, suspiro, pausa e parecidos ficam no texto, como `<laugh>`.
 - Música: o botão Flow Music leva a `flowmusic.app` (Lyria 3.5, créditos diários), não mapeado.
 
 ### Ferramentas do Flow (aba Ferramentas → Modelos)

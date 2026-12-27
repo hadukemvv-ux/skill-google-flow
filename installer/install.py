@@ -90,6 +90,17 @@ def payload(agents, registry=None):
     return files
 
 
+def absorbed(old, new, known):
+    """The only local change is a whole section that the new version already brings, word for word."""
+    old, new = (x.replace(b"\r\n", b"\n").decode("utf-8", "replace") for x in (old, new))
+    for section in re.findall(r"(?ms)^## .*?(?=^## |\Z)", old):
+        if section.strip() in new:
+            rest = old.replace(section, "", 1)
+            if known in (digest(rest.encode()), digest((rest.rstrip("\n") + "\n").encode())):
+                return True
+    return False
+
+
 def plan_files(agents, registry=None):
     previous = read(RECEIPT)
     receipt = json.loads(previous or b"{}")
@@ -102,7 +113,7 @@ def plan_files(agents, registry=None):
         if (path == CLAUDE / "skills/google-flow/SKILL.md" and old is not None
                 and digest(old) == digest((ROOT / "skills/google-flow/SKILL.md").read_bytes())):
             continue  # Preserve a manually maintained Claude skill.
-        if old is not None and hashes.get(str(path)) != digest(old):
+        if old is not None and hashes.get(str(path)) != digest(old) and not absorbed(old, new, hashes.get(str(path))):
             raise Problem(f"Arquivo diferente preservado: {path}. Confira a alteração local antes de instalar.")
         changes[path] = (old, new)
         hashes[str(path)] = digest(new)

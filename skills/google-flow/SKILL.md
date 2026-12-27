@@ -292,3 +292,10 @@ Ligar o modo celular é escolha da pessoa: ela pede no chat e você chama `googl
 Na revisão compacta, só a pessoa escolhe o alcance. **Aceitar este** é o padrão. **Aceitar os próximos 10** inclui o atual mais dez seguintes. **Aceitar todos** cobre os envios compatíveis até meia-noite local. Ambas as opções contínuas terminam à meia-noite e funcionam entre projetos com orçamento definido para a mesma operação, modelo informado, destino registrado e custo em créditos informado. O conteúdo pode mudar e cobranças variáveis continuam possíveis. Cada envio reserva os limites normalmente. Lotes fechados têm confirmação separada. Para parar, abra **Limites locais → Revogar aprovações**. A autorização da janela não amplia a tarefa solicitada pelo usuário.
 
 Em Limites locais, o número em Revogar aprovações conta permissões contínuas ativas ao abrir o painel, sem revelar prompts. Consulte google_recursos para anúncios de modelos e studio_inspecionar para verificar o catálogo da conta.
+
+## Proteção contra envios involuntários
+
+- Guarde o roteiro formatado em arquivo. Para o Flow, prepare uma única linha, sem Enter ou caracteres de controle. Nunca use digitação tecla a tecla para preencher comandos. Na revisão de código, exija campo de destino explícito e conferência do conteúdo integral antes do clique.
+- Na simulação de vídeo, confira custo e quantidade sem inserir o roteiro no editor. Se a interface não informar o preço, pare. A divisão de cena de fix_segment pode alterar o projeto mesmo em simulação. Nunca faça isso com prolongamento.
+- Use o teto explícito autorizado em cada lote de vídeo e mantenha o mesmo identificador. Teto esgotado, falha, saldo inesperado ou envio sem identificador exigem interromper a geração, conferir a galeria e recuperar os itens já criados. Nunca repita o envio para investigar.
+- Após atualizar o driver, use um processo MCP novo. Teste sem rede em uma página local com o roteiro multilinha. A simulação deve emitir zero eventos de envio. Uma execução autorizada deve emitir apenas um. Teste também truncamento, orçamento esgotado e x1. Não valide correções com créditos reais.
