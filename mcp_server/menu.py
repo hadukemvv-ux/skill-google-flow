@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 import time
 
 import cotas_imagem
@@ -74,7 +75,7 @@ def _gemini(uso: dict, tipo: str, quantidade: int, teto: int, por_video: int) ->
         return {**item, "cabe": None, "livre": None, "resta": "não consegui ler"}
     livre = max(0, teto - max(n.values()))
     item.update(livre=livre, cabe=n["current_5h"] + custo <= teto and n["weekly"] + (quantidade if tipo == "video" else 1) <= teto,
-                resta=f"{100 - n['current_5h']}% da janela e {100 - n['weekly']}% da semana")
+                resta=f"{100 - n['current_5h']}% da janela de 5 h e {100 - n['weekly']}% da semana")
     if str(uso.get("paid_overage", "")).lower() not in ("desativado", "desativada", "off", "disabled"):
         item.update(cabe=False, aviso="A cobrança extra está ligada ou não deu para ler. A skill não envia assim.")
     elif not item["cabe"]:
@@ -89,15 +90,29 @@ def _antigravity(leitura: dict, quantidade: int) -> dict:
     if not grupos:
         return {**item, "aviso": leitura.get("aviso", "Sem leitura.")}
     menor = min(grupos, key=lambda c: c["restante_pct"])
-    item.update(livre=round(menor["restante_pct"]), cabe=menor["restante_pct"] > 15 and quantidade == 1,
-                resta=f"{round(menor['restante_pct'])}% da cota do Gemini lá dentro",
-                aviso="Sai em cerca de 1K. O limite só de imagens não aparece na leitura." if quantidade == 1 else "Uma imagem por envio.")
+    # Both windows, each with its name: one bare percentage reads like the Gemini app's own balance.
+    prazos = {}
+    for c in grupos:
+        nome = _prazo(c.get("janela"))
+        prazos[nome] = min(prazos.get(nome, 100), c["restante_pct"])
+    resta = " e ".join(f"{int(v)}% {nome}" for nome, v in sorted(prazos.items(), key=lambda x: x[0] != "da janela de 5 h"))
+    item.update(livre=int(menor["restante_pct"]), cabe=menor["restante_pct"] > 15 and quantidade == 1, resta=resta,
+                aviso="Cota separada do app Gemini. " + ("Sai em cerca de 1K, e o limite só de imagens não aparece." if quantidade == 1 else "Uma imagem por envio."))
     try:
         hora = datetime.datetime.fromisoformat(str(menor.get("renova_utc")).replace("Z", "+00:00")).astimezone()
-        item["renova"] = hora.strftime("%d/%m %H:%M")
+        item["renova"] = hora.strftime("%d/%m %H:%M") + (" (semana)" if _prazo(menor.get("janela")) == "da semana" else "")
     except ValueError:
         pass
     return item
+
+
+def _prazo(janela) -> str:
+    nome = str(janela or "").lower()
+    if "week" in nome or "seman" in nome:
+        return "da semana"
+    if re.search(r"\b5\s*-?_?h|five", nome) or nome.startswith("5"):
+        return "da janela de 5 h"
+    return "de um prazo que a leitura não diz"
 
 
 def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segundos: int = 8, resolucao: str = "2K",

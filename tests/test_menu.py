@@ -8,7 +8,9 @@ from PIL import Image
 
 GEM = {"current_5h": {"used_pct": 5, "resets": "21:58"}, "weekly": {"used_pct": 14}, "paid_overage": "desativado"}
 FLOW = {"credits": 454, "resets_at": "2099-01-14 20:39"}
-AGY = {"cotas": [{"grupo": "Gemini Models", "restante_pct": 92.0, "renova_utc": None}, {"grupo": "Claude", "restante_pct": 3.0}]}
+AGY = {"cotas": [{"grupo": "Gemini Models", "janela": "5h", "restante_pct": 99.59, "renova_utc": None},
+                 {"grupo": "Gemini Models", "janela": "weekly", "restante_pct": 67.74, "renova_utc": "2027-01-02T21:57:00Z"},
+                 {"grupo": "Claude", "janela": "weekly", "restante_pct": 3.0}]}
 LIDO = {"gemini": GEM, "flow": FLOW, "antigravity": AGY}
 T = 1_798_400_000  # 27/12/2026
 
@@ -56,10 +58,19 @@ class Menu(unittest.TestCase):
 
     def test_images(self):
         m = menu.montar("imagem", LIDO, {}, agora=T)
-        self.assertEqual((m["sugestao"], len(m["opcoes"])), ("Flow", 3)); self.assertEqual(item(m, "Antigravity")["livre"], 92)
+        self.assertEqual((m["sugestao"], len(m["opcoes"])), ("Flow", 3)); self.assertEqual(item(m, "Antigravity")["livre"], 67)
         self.assertEqual(menu.montar("imagem", LIDO, {}, transparente=True, agora=T)["sugestao"], "Gemini")
         cheio = {}; cotas_imagem.anotar(cheio, "nb3", "2K", 75, agora=T)
         self.assertEqual(menu.montar("imagem", LIDO, cheio, agora=T)["sugestao"], "Gemini")
+
+    def test_antigravity_is_never_mistaken_for_the_gemini_app(self):
+        igual = {**LIDO, "gemini": {**GEM, "current_5h": {"used_pct": 33}}}  # the same number in both, as in the real test
+        linhas = {x: next(l for l in menu.texto(menu.montar("imagem", igual, {}, agora=T)).splitlines() if x in l) for x in ("**Gemini", "**Antigravity")}
+        self.assertIn("67% da janela de 5 h e 86% da semana", linhas["**Gemini"])
+        self.assertIn("99% da janela de 5 h e 67% da semana", linhas["**Antigravity"])
+        self.assertIn("Cota separada do app Gemini", linhas["**Antigravity"]); self.assertRegex(linhas["**Antigravity"], r"Renova 0[23]/01 .*\(semana\)")
+        solto = {**LIDO, "antigravity": {"cotas": [{"grupo": "gemini", "restante_pct": 50.0}]}}
+        self.assertIn("prazo que a leitura não diz", item(menu.montar("imagem", solto, {}, agora=T), "Antigravity")["resta"])
 
     def test_vids_month_turns_on_pacific_time(self):
         s = {}; menu.anotar_vids(s, 8, T); menu.anotar_vids(s, 10, T)
