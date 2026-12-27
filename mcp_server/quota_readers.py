@@ -127,15 +127,17 @@ def parse_usage(data):
         for bucket in group.get("buckets",[]):
             value=bucket.get("remaining_fraction")
             remaining="desconhecido"
+            pct=None
             if type(value) in (float,int) and 0<=value<=1:
                 remaining=gauge(value)
+                pct=round(100*value,2)
             elif type(bucket.get("remaining_amount")) is int:
                 remaining=str(bucket["remaining_amount"])+" unidades"
             reset=bucket.get("reset_time") or ""
             if not reset.startswith("20"):
                 reset=None
             result.append(dict(grupo=group["name"],janela=bucket.get("window","?"),
-                               restante=remaining,renova_utc=reset))
+                               restante=remaining,restante_pct=pct,renova_utc=reset))
     return dict(cotas=result,turnos=0,tokens=0)
 
 

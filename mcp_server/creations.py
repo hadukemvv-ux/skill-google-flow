@@ -24,6 +24,7 @@ SOURCES = [
     "NotebookLM",
     "Pomelli",
     "Google Vids",
+    "Antigravity",
     "Gemini API",
     "Montagem local",
     UNKNOWN,

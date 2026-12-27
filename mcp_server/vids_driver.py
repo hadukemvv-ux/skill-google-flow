@@ -246,7 +246,74 @@ async def drag(p, box, start, end):
         await p.mouse.up()
 
 
-def register(mcp, Image):
+async def exportar(p, formato="mp4"):
+    """Transferir pelo menu Ficheiro. A página já está aberta no documento."""
+    pattern = {"mp4":"Vídeo MP4","gif":"Animação GIF"}[formato]
+    await p.locator("#docs-file-menu").click()
+    await p.get_by_role("menuitem",name="Transferir").hover()
+    async with p.expect_download(timeout=100000) as dl:
+        await p.get_by_role("menuitem",name=re.compile("^"+pattern)).click()
+    path = pastas.out_dir("montagem") / ("vids-"+uuid.uuid4().hex+"."+formato)
+    await (await dl.value).save_as(path)
+    return path
+
+
+def register(mcp, Image, previa=None):
+    @mcp.tool()
+    async def vids_gerar_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16", segundos: int = 8,
+                               resolucao: str = "1080p", references: list[str] | None = None, documento: str = "",
+                               dry_run: bool = True, conferir_tela: bool = False) -> list:
+        """Um vídeo com IA no Google Vids (Omni 1.2 Flash, com som), salvo na pasta do projeto e guardado no documento.
+        Gasta os segundos mensais do Vids, não os créditos do Flow nem a janela do Gemini. É o único incluso no plano
+        em que dá para escolher a duração, de 3 a 15 segundos. aspect 9:16 ou 16:9. resolucao 720p ou 1080p.
+        references: até 7 fotos da pessoa. Com foto, o comando descreve só movimento, câmera e som. Sem quadro final exato.
+        documento: link de um Vids já existente. Vazio cria um documento privado novo no Drive.
+        dry_run=true é plano local e não abre nada. conferir_tela=true abre o Vids, preenche tudo e para antes de Gerar,
+        sem gastar segundos, mas cria o documento. dry_run=false envia uma vez, depois do ok da pessoa.
+        Leva alguns minutos. Mesmas regras de comando de gemini_generate_video."""
+        import json
+        import consent, erros, menu, vids_video
+        import prompt_refiner as refiner
+        def falha(e, clicou=None):
+            return [json.dumps(erros.explicar(str(e), clicou), ensure_ascii=False)]
+        try:
+            final = " ".join(refiner.resolve(prompt, spec, "video", bool(references)).split())
+            vids_video.conferir(aspect, segundos, resolucao, references)
+            link = target(documento) if documento else ""
+        except ValueError as e:
+            return falha(e, False)
+        except vids_video.FlowError as e:
+            return falha(e, False)
+        plano = dict(servico="Google Vids", aspect=aspect, segundos=segundos, resolucao=resolucao, referencias=len(references or []),
+                     documento=link or "novo", projeto=pastas.project(), gasto_previsto=vids_video.gasto(segundos))
+        if dry_run and not conferir_tela:
+            return [json.dumps(dict(dry_run=True, envios=0, comando_final=final, **plano,
+                                    proximo="Mostre serviço, duração e gasto. Com o ok da pessoa, repita com dry_run=false."), ensure_ascii=False)]
+        try:
+            vids_video.saldo(segundos)
+            if not conferir_tela:
+                pastas.require_project()
+                menu.esquecer_leitura()
+                await consent.ask("Vids generate_video", dict(modelo="Omni 1.2 Flash", segundos=segundos, resolucao=resolucao, aspect=aspect,
+                                  destino=link or "documento novo", comando=final, references=list(references or [])))
+            r = await vids_video.gerar_video(final, aspect, segundos, resolucao, references, link, so_conferir=conferir_tela)
+        except Exception as e:
+            enviado = getattr(e, "enviado", False)
+            conhecido = isinstance(e, (ValueError, vids_video.FlowError))
+            texto = str(e) if conhecido else f"Falha inesperada ({type(e).__name__}): " + (str(e).splitlines() or [""])[0][:200]
+            if enviado and "JÁ FOI ENVIADO" not in texto and "não gerou" not in texto:
+                texto += " O pedido JÁ FOI ENVIADO."
+            r = erros.explicar(texto, enviado)
+            if getattr(e, "documento", ""):
+                r["documento"] = e.documento
+            if r["enviado"] == erros.SIM:
+                r["o_que_fazer"] = "Abra o documento e confira a cena. Se o clipe estiver lá, use vids_exportar. Não gere de novo sem a pessoa decidir."
+            return [json.dumps(r, ensure_ascii=False)]
+        if conferir_tela:
+            return [json.dumps(r, ensure_ascii=False)]
+        r = {**r, "gasto_previsto": plano["gasto_previsto"], "prompt_used": final}
+        return previa(r) if previa else [json.dumps(r, ensure_ascii=False)]
+
     @mcp.tool()
     async def vids_inspecionar(documento: str, painel: str = "", menu: str = "", foto: bool = True,
                                aba: str = "") -> list:
@@ -328,19 +395,15 @@ def register(mcp, Image):
     @mcp.tool()
     async def vids_exportar(documento: str, formato: str = "mp4", executar: bool = False) -> dict:
         """Transferir MP4 ou GIF localmente em montagens. Não publica nem compartilha."""
-        pattern = {"mp4":"Vídeo MP4","gif":"Animação GIF"}[formato]
+        if formato not in ("mp4","gif"):
+            raise ValueError("Formato inválido")
         url = target(documento)
         if not executar:
             return dict(simulacao=True,link=url,formato=formato)
         async with Flow(True) as f:
             p = f.page
             await open_doc(p,url)
-            await p.locator("#docs-file-menu").click()
-            await p.get_by_role("menuitem",name="Transferir").hover()
-            async with p.expect_download(timeout=100000) as dl:
-                await p.get_by_role("menuitem",name=re.compile("^"+pattern)).click()
-            path = pastas.out_dir("montagem") / ("vids-"+uuid.uuid4().hex+"."+formato)
-            await (await dl.value).save_as(path)
+            path = await exportar(p,formato)
             try:
                 import creations
                 creations.capture("Google Vids","export",{},[str(path)],p.url)

@@ -1,5 +1,6 @@
 """Local, per-operation approval: a window on the computer, or the chat when the person turned that on (celular.py).
-No MCP method can lift a ceiling, turn the chat mode on or press the window."""
+No MCP method can press the window. Turning the chat mode on or changing a ceiling from the chat needs the person's own words
+(celular.py), and the program cannot prove who wrote them."""
 
 import asyncio
 import hashlib
@@ -95,6 +96,7 @@ SERVICES = [
     "Muse",
     "Studio",
     "Vids",
+    "Antigravity",
     "API gemini_tts",
     "API video_watch",
     "Labs stitch",

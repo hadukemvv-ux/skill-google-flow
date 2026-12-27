@@ -474,19 +474,9 @@ class Gemini(Flow):
             await (await fc.value).set_files(f)
             await page.wait_for_timeout(4000)
 
-    async def generate_video(self, prompt: str, aspect: str = "9:16", references: list[str] | None = None,
-                             timeout_s: int = 480, dry_run: bool = False) -> dict:
-        """One video with the Gemini app's "Criar vídeo" (Gemini Omni). Uses the GEMINI usage
-        windows, not Flow credits. references: images the video starts from / must follow."""
-        if aspect not in ORIENT:
-            raise FlowError("Vídeo no Gemini só aceita 16:9 ou 9:16.")
+    async def _video_mode(self, aspect: str) -> None:
+        """Open a chat, turn on "Criar vídeo" and pick the shape. Types and sends nothing."""
         page = self.page
-        before = await self.quota()
-        if not videos_left(before.get("gemini", {})):
-            raise FlowError(f"Sem margem para um vídeo no Gemini até {GEMINI_LIMIT_PCT}% "
-                            "ou cota incompleta. Nada enviado.")
-        if before["gemini"].get("paid_overage","").lower() not in ("desativado","desativada","off","disabled"):
-            raise FlowError("Excedente pago ativo ou desconhecido.")
         await self._open_chat()
         await page.get_by_role("button", name=RX_TOOLS).first.click()
         await page.wait_for_timeout(1000)
@@ -509,6 +499,27 @@ class Gemini(Flow):
             await fmt.click()
             await page.wait_for_timeout(700)
             await page.get_by_text(re.compile(r"^\s*v[ií]deo\s*$", re.I)).last.click()
+
+    async def check_video(self, aspect: str = "9:16") -> dict:
+        """The real screen up to the point of typing, to know whether the video path still works. Nothing is sent."""
+        await self._video_mode(aspect)
+        return {"tela": "gemini_video", "envios": 0, "pronta": True, "faltando": [], "formato": aspect,
+                "aviso": "Abri Criar vídeo e escolhi o formato. Nada foi escrito nem enviado."}
+
+    async def generate_video(self, prompt: str, aspect: str = "9:16", references: list[str] | None = None,
+                             timeout_s: int = 480, dry_run: bool = False) -> dict:
+        """One video with the Gemini app's "Criar vídeo" (Gemini Omni). Uses the GEMINI usage
+        windows, not Flow credits. references: images the video starts from / must follow."""
+        if aspect not in ORIENT:
+            raise FlowError("Vídeo no Gemini só aceita 16:9 ou 9:16.")
+        page = self.page
+        before = await self.quota()
+        if not videos_left(before.get("gemini", {})):
+            raise FlowError(f"Sem margem para um vídeo no Gemini até {GEMINI_LIMIT_PCT}% "
+                            "ou cota incompleta. Nada enviado.")
+        if before["gemini"].get("paid_overage","").lower() not in ("desativado","desativada","off","disabled"):
+            raise FlowError("Excedente pago ativo ou desconhecido.")
+        await self._video_mode(aspect)
         if references:
             await self._upload(references)
         if dry_run:
@@ -527,6 +538,10 @@ class Gemini(Flow):
         while time.monotonic() < deadline:
             await page.wait_for_timeout(4000)
             self._track(prompt, "video")
+            if self.defer and self._tracked:
+                return {"files": [], "service": "gemini", "status": "pending", "deferred": True, "chat_url": self._tracked,
+                        "proximo": f"Enviado. Em alguns minutos chame gemini_recuperar(chat_url=\"{self._tracked}\"). Não gere de novo.",
+                        "quota_before": before["gemini"]}
             src = await page.evaluate("""() => { const r = [...document.querySelectorAll('model-response')].pop();
                 const v = r && r.querySelector('video'); return v ? (v.currentSrc || v.src || '') : null }""")
             if src:

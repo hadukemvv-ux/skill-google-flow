@@ -58,7 +58,7 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
                 return {"credits": dados["creditos"], "resets_at": "2099-01-14 20:39"}
             a, b = cenario.get("uso_gemini", [5, 14])
             return {"gemini": {"current_5h": {"used_pct": a, "resets": "21:58"}, "weekly": {"used_pct": b, "resets": "segunda"}, "paid_overage": "desativado"}}
-        if metodo == "inspect_ui":
+        if metodo in ("inspect_ui", "check_video"):
             return {"tela": "treino", "envios": 0, "pronta": True, "faltando": []}
         if metodo in ("recover_media", "download_video", "download_pending", "collect_video"):
             n, claro = dados.get("pedido", [1, False])
@@ -114,6 +114,9 @@ def main(pasta: str, nome: str, argumentos: str) -> None:
         celular.ligar(cenario.get("creditos_dia"))
         dados["celular"] = True
     server._run, consent.ask = run, nunca
+    server.quota_readers.antigravity = lambda: cenario.get("antigravity", {"cotas": [
+        {"grupo": "Gemini Models", "janela": "5h", "restante_pct": 100.0, "renova_utc": None},
+        {"grupo": "Gemini Models", "janela": "weekly", "restante_pct": 92.0, "renova_utc": None}]})
     args = json.loads(argumentos or "{}")
     ferramentas = {}
 
