@@ -14,10 +14,10 @@ PAGINA = """<div role=complementary>
 <div role=menu id=m hidden><div role=radio aria-checked=false>Horizontal (16:9)</div><div role=radio aria-checked=false>Vertical (9:16)</div>
 <div role=radio aria-checked=false>720p</div><div role=radio aria-checked=false>1080p</div>
 <input type=range min=3 max=15 value=8 aria-label="Duração"></div>
-<script>window.envios=0;const $=q=>document.querySelector(q);$('#cfg').onclick=()=>$('#m').hidden=false;
+<script>{window.envios=0;const $=q=>document.querySelector(q);$('#cfg').onclick=()=>$('#m').hidden=false;
 document.onkeydown=e=>{if(e.key=='Escape')$('#m').hidden=true};
 document.querySelectorAll('[role=radio]').forEach(r=>r.onclick=()=>r.setAttribute('aria-checked','true'));
-const g=$('#gerar');if(g)g.onclick=()=>{envios++;setTimeout(()=>{__RESPOSTA__},300)}</script>"""
+const g=$('#gerar');if(g)g.onclick=()=>{envios++;setTimeout(()=>{__RESPOSTA__},300)}}</script>"""
 VIDEO = "$('#saida').innerHTML='<video src=\"data:video/mp4;base64,AAAAGGZ0eXBtcDQy\"></video><button onclick=\"window.preso=1\">Inserir</button>'"
 
 
