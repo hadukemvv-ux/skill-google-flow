@@ -3,8 +3,8 @@
 ## 2.10.0 · Usar o plano inteiro
 
 - Feito e testado sem rede: menu com saldo, gasto e sugestão, vídeo no Vids, imagem no Antigravity, envio adiado no Gemini, modo celular e tetos pelo chat.
-- [ ] Teste real no Windows: tela de vídeo do Gemini, vídeo de 3 s no Vids e uma imagem no Antigravity. Passos em [TESTE-CURTO.md](docs/TESTE-CURTO.md).
-- [ ] Depois do teste, decidir se Vids e Antigravity passam a contar como inclusos no plano. Hoje cada envio pede o ok.
+- [x] Teste real no Windows em 27/12/2026: tela de vídeo do Gemini, vídeo de 3 s em 720p no Vids e uma imagem no Antigravity. Falta 1080p no Vids. Passos em [TESTE-CURTO.md](docs/TESTE-CURTO.md).
+- [x] Vids conta como incluso no plano, porque gastou só os segundos da franquia. Antigravity segue pedindo ok a cada imagem.
 - [ ] Próximos: narração do Vids, download do Flow Music. Ordem em [PLANO.md](skills/google-flow/references/PLANO.md).
 
 ## 2.9.0 · Aprovar pelo celular

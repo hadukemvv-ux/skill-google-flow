@@ -22,15 +22,14 @@ def png(cor="red"):
 
 
 class Menu(unittest.TestCase):
-    def test_video_lists_every_service_and_suggests_a_tested_one(self):
+    def test_video_lists_every_service_and_suggests_what_the_plan_includes(self):
         m = menu.montar("video", LIDO, {}, agora=T)
         self.assertEqual(set(nomes(m)), {"Gemini", "Google Vids", "Flow Omni", "Flow Veo Lite"})
         self.assertEqual((m["sugestao"], m["opcoes"][0]["servico"], m["autorizado"]), ("Gemini", "Gemini", False))
-        self.assertIn("primeiro teste real", item(m, "Google Vids")["aviso"])
         self.assertEqual([item(m, n)["certeza"] for n in ("Flow Omni", "Gemini")], ["exato", "estimado"])
 
-    def test_vids_wins_only_after_a_real_file(self):
-        s = {}; menu.validar(s, "Google Vids")
+    def test_vids_wins_only_after_its_screen_was_read(self):
+        s = {}
         self.assertEqual(menu.montar("video", LIDO, s, agora=T)["sugestao"], "Gemini")  # no reading, no claim of more room
         menu.ler_vids(s, 482, T)
         self.assertEqual(menu.montar("video", LIDO, s, agora=T)["sugestao"], "Google Vids")
@@ -39,9 +38,11 @@ class Menu(unittest.TestCase):
     def test_credits_are_the_last_resort(self):
         cheio = {**LIDO, "gemini": {**GEM, "current_5h": {"used_pct": 80}}}
         m = menu.montar("video", cheio, {}, agora=T)
+        self.assertEqual(m["sugestao"], "Google Vids")  # still in the plan
+        cheio = {**cheio}; vazio = {}; menu.ler_vids(vazio, 2, T); m = menu.montar("video", cheio, vazio, agora=T)
         self.assertEqual(m["sugestao"], "Flow Omni"); self.assertIn("gasta crédito", m["motivo"])
-        self.assertEqual(menu.montar("video", {**cheio, "flow": {"credits": 12}}, {}, agora=T)["sugestao"], "Flow Veo Lite")
-        self.assertIsNone(menu.montar("video", {**cheio, "flow": {"credits": 3}}, {}, agora=T)["sugestao"])
+        self.assertEqual(menu.montar("video", {**cheio, "flow": {"credits": 12}}, vazio, agora=T)["sugestao"], "Flow Veo Lite")
+        self.assertIsNone(menu.montar("video", {**cheio, "flow": {"credits": 3}}, vazio, agora=T)["sugestao"])
 
     def test_exact_last_frame_only_flow(self):
         m = menu.montar("video", LIDO, {}, quadro_final=True, referencias=2, agora=T)
@@ -56,7 +57,7 @@ class Menu(unittest.TestCase):
         for tipo in ("video", "imagem"):
             m = menu.montar(tipo, {}, {}, agora=T)
             self.assertIn("saldo sem leitura", menu.texto(m))
-        self.assertIsNone(menu.montar("video", {}, {}, agora=T)["sugestao"])
+        vazio = {}; menu.ler_vids(vazio, 0, T); self.assertIsNone(menu.montar("video", {}, vazio, agora=T)["sugestao"])
 
     def test_images(self):
         m = menu.montar("imagem", LIDO, {}, agora=T)
@@ -94,6 +95,15 @@ class Menu(unittest.TestCase):
         import erros
         r = erros.explicar("O Antigravity respondeu sem criar imagem. Resposta: no tool")
         self.assertEqual((r["tipo"], r["enviado"]), ("Antigravity sem imagem", "sim")); self.assertIn("Não repita", r["o_que_fazer"])
+
+    def test_antigravity_comes_after_what_the_plan_includes(self):
+        m = menu.montar("imagem", LIDO, {}, agora=T); self.assertNotEqual(m["sugestao"], "Antigravity")
+        self.assertIn("pede seu ok", item(m, "Antigravity")["aviso"])
+
+    def test_pace_reads_ranges_only(self):
+        for ok in ("Pacing: 0-1 s still, 1-3 s smoke", "style of the 1980-1990s", "shutter 1/250 s", "no times"): vv.conferir_ritmo(ok, 3)
+        for ruim in ("0-2 s still, 2-6 s smoke", "de 0 a 4 segundos", "from 1 to 3.5 seconds"):
+            with self.assertRaises(d.FlowError): vv.conferir_ritmo(ruim, 3)
 
     def test_text_fits_a_phone(self):
         for tipo in ("video", "imagem"):
@@ -160,9 +170,9 @@ class Casa(unittest.IsolatedAsyncioTestCase):
             r = json.loads((await gera(spec=ESPEC, segundos=8))[0]); self.assertEqual((r["envios"], r["segundos"]), (0, 8)); self.assertIn("500", r["gasto_previsto"])
             for k in (dict(segundos=2), dict(segundos=16), dict(aspect="1:1"), dict(resolucao="4K"), dict(references=["nada.png"]), dict(documento="https://x.com/a")):
                 r = json.loads((await gera(spec=ESPEC, **k))[0]); self.assertIn("error", r, k); self.assertEqual(r["enviado"], "não", k)
-            celular.ligar()
-            r = json.loads((await gera(spec=ESPEC, dry_run=False))[0])
-            self.assertEqual(r["tipo"], "Falta o ok no chat"); self.assertIn("8 segundos da franquia", r["error"])
+            for t in (3, 5):  # timed for 8 s: the camera would rush
+                r = json.loads((await gera(spec=ESPEC, segundos=t, dry_run=False))[0]); self.assertIn(f"tem {t} s", r["error"]); self.assertEqual((r["tipo"], r["enviado"]), ("Entrada fora do permitido", "não"))
+            celular.ligar(); consent.authorize("Vids generate_video", {}); self.assertEqual(self.janela.call_count, 0)  # in the plan: no window, no code
             with d._update() as s: menu.anotar_vids(s, 495)
             self.assertIn("Sem margem", json.loads((await gera(spec=ESPEC, dry_run=False))[0])["error"])
 
@@ -176,7 +186,7 @@ class Casa(unittest.IsolatedAsyncioTestCase):
         gera, brain = self.tools["antigravity_generate_image"], self.home / "gem"
         conversa = "055a398f-db14-4c5f-abbb-1bf03f8120a7"
         def roda(cmd, **k):
-            self.assertNotIn("--dangerously-skip-permissions", cmd); self.assertNotIn("GEMINI_API_KEY", k["env"])
+            self.assertNotIn("--dangerously-skip-permissions", cmd); self.assertNotIn("subagent", cmd[2]); self.assertNotIn("GEMINI_API_KEY", k["env"])
             f = brain / "antigravity-cli/brain" / conversa; f.mkdir(parents=True); (f / "a.png").write_bytes(png())
             (Path(k["cwd"]) / "nota.txt").write_text("x")
             return Mock(stdout=json.dumps({"status": "SUCCESS", "conversation_id": conversa, "response": "ok"}), stderr="", returncode=0)
@@ -189,7 +199,25 @@ class Casa(unittest.IsolatedAsyncioTestCase):
             with patch.object(agy.subprocess, "run", side_effect=roda):
                 r = json.loads((await gera(prompt=FOTO, executar=True))[0])
         self.assertTrue(Path(r["files"][0]).is_file()); self.assertIn("antigravity", r["files"][0])
-        self.assertTrue(menu.testado(d._load_state(), "Antigravity"))
+
+    async def test_antigravity_exception_only_with_the_ok_of_that_image(self):
+        gera, casa, mandou = self.tools["antigravity_generate_image"], self.home / "gem2", []
+        casa.mkdir(); regra = casa / "GEMINI.md"; regra.write_text("Subagentes: use só o modelo X", encoding="utf-8")
+        def roda(cmd, **k):
+            mandou.append(cmd[2]); (Path(k["cwd"]) / "a.png").write_bytes(png())
+            return Mock(stdout="{}", stderr="", returncode=0)
+        with patch.object(agy, "CONFIG", casa), patch.object(quota_readers, "agy_path", return_value=Path("agy.exe")), \
+             patch.object(quota_readers, "antigravity", return_value=AGY), patch.object(agy.subprocess, "run", side_effect=roda):
+            self.assertIn("exceção", json.loads((await gera(prompt=FOTO))[0])["excecao"])
+            with patch("control_batch.consume", return_value=True):  # an approved list never carries the exception
+                r = json.loads((await gera(prompt=FOTO, executar=True))[0]); self.assertIn("no chat", r["error"]); self.assertEqual(r["enviado"], "não")
+                celular.ligar()
+                r = json.loads((await gera(prompt=FOTO, executar=True))[0])
+            self.assertEqual(r["tipo"], "Falta o ok no chat"); self.assertIn("exceção à regra de subagentes", r["error"]); self.assertEqual(mandou, [])
+            celular.liberar(r["error"].split("Código ")[1][:4], "pode abrir a exceção")
+            r = json.loads((await gera(prompt=FOTO, executar=True))[0]); self.assertIn("files", r); self.assertIn("this single request only", mandou[0])
+            r = json.loads((await gera(prompt=FOTO, executar=True))[0]); self.assertEqual((r["tipo"], len(mandou)), ("Falta o ok no chat", 1))
+        self.assertEqual(regra.read_text(encoding="utf-8"), "Subagentes: use só o modelo X")
 
     def test_antigravity_success_without_file_is_a_failure(self):
         for resposta, espera in (("done", "não gerou a imagem"), ("429 QUOTA_EXHAUSTED", "cota de imagens")):

@@ -18,10 +18,10 @@ A ajuda do Google tem dois números para vídeo no Vids: a tabela de limites diz
 
 ## Ordem para ligar o que falta
 
-1. **Vídeo no Vids.** É a maior sobra e a única em que dá para escolher a duração. Escrito, à espera do primeiro teste real.
+1. **Vídeo no Vids.** É a maior sobra e a única em que dá para escolher a duração. Gerou, baixou e gastou só os 3 segundos do clipe em 27/12/2026, em 720p. Em 1080p ainda não foi testado.
 2. **Narração no Vids.** Sem limite no plano, no lugar da voz pela API com chave, que pode cobrar.
 3. **Música no Flow Music.** Falta baixar a faixa sozinho.
-4. **Imagem no Antigravity.** Boa para rascunho, em cerca de 1K. Escrito, à espera do teste real.
+4. **Imagem no Antigravity.** Boa para rascunho, em cerca de 1K. Gerou uma imagem de 1024x1024 em 27/12/2026. O agy só cria imagem por um subagente: se a pessoa tem regra sobre subagentes, cada imagem é uma exceção que ela autoriza no chat.
 5. **Colab.** Pode servir para render em 3D. Antes, conferir nas regras do Colab se esse uso é aceito e quanto cada placa consome.
 6. **NotebookLM e Fotos.** Resumo em áudio e foto em vídeo.
 

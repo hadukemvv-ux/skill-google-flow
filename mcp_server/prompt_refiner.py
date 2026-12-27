@@ -41,7 +41,7 @@ VIDEO_FIELDS = {
                "buns squash slightly and bounce; crumbs and sauce splash outwards; steam curls",
     "camera_move": "camera movement: static, slow zoom in, zoom out back to the original framing. With a "
                    "reference photo NEVER orbit/pan/tilt/crane or reveal new background (it gets invented)",
-    "pace": "timing beat by beat over the ~8 s clip, in seconds, e.g. '0-2 s still, 2-6 s slow fall, "
+    "pace": "timing beat by beat over the WHOLE clip and no longer (3-15 s on Vids, ~8 s on Flow, ~10 s on Gemini), e.g. for 8 s '0-2 s still, 2-6 s slow fall, "
             "6-8 s hold on the final frame'",
     "end": "what the last frame shows",
     "sound": "audio in layers: music (genre, tempo, instruments, or 'no music'), ambience, and the "

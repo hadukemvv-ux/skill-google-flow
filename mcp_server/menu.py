@@ -1,7 +1,7 @@
 """O menu "onde você quer criar?": o que resta, o que esta peça gasta e uma sugestão, em texto que cabe no celular.
 
 Só compara leituras. Não envia, não reserva e não autoriza. Cada número diz se é exato, estimado ou desconhecido.
-Um serviço que nunca entregou um arquivo de verdade neste computador aparece com aviso e não é sugerido.
+O que vem no plano é sugerido antes do que pede ok (Antigravity) e do que gasta crédito (Flow em vídeo).
 """
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ FLOW_MES = 1000  # créditos por mês no AI Pro, só para comparar quanto sobra
 VIDS_SEGUNDOS = {"gratis": 60, "plus": 60, "pro": 500, "ultra": 2500}
 VIDS_MIN, VIDS_MAX, VIDS_REFERENCIAS = 3, 15, 7
 VALE_S = 600  # por quanto tempo uma leitura serve
-EM_TESTE = {"Google Vids", "Antigravity"}
 OUTROS = {
     "imagem": "Também há 30 imagens por mês no Vids e o AI Studio sem chave. A skill ainda não baixa o arquivo deles.",
     "video": "Vídeo com pessoa mostrando produto: o Muse tem cota própria, fora do Google.",
@@ -54,15 +53,6 @@ def vids(state: dict, agora: float | None = None) -> dict:
     return {"limite": limite, "restam": max(0, u.get("tela", limite) - u["usados"]), "usados": u["usados"], "renova": virada.strftime("%d/%m"), "lido": u.get("lido")}
 
 
-def validar(state: dict, servico: str) -> None:
-    """A real file arrived from this service, so the menu may suggest it."""
-    state.setdefault("servicos_testados", {}).setdefault(servico, int(time.time()))
-
-
-def testado(state: dict, servico: str) -> bool:
-    return servico not in EM_TESTE or servico in state.get("servicos_testados", {})
-
-
 def _plural(n: int, um: str, muitos: str) -> str:
     return f"{n} {um if n == 1 else muitos}"
 
@@ -94,7 +84,7 @@ def _gemini(uso: dict, tipo: str, quantidade: int, teto: int, por_video: int) ->
 
 def _antigravity(leitura: dict, quantidade: int) -> dict:
     item = {"servico": "Antigravity", "ferramenta": "antigravity_generate_image", "certeza": "desconhecido", "renova": None,
-            "gasta": "o Google não mostra o gasto", "livre": None, "cabe": None, "resta": "não consegui ler"}
+            "gasta": "o Google não mostra o gasto", "livre": None, "cabe": None, "resta": "não consegui ler", "pede_ok": True}
     grupos = [c for c in leitura.get("cotas", []) if "gemini" in str(c.get("grupo", "")).lower() and c.get("restante_pct") is not None]
     if not grupos:
         return {**item, "aviso": leitura.get("aviso", "Sem leitura.")}
@@ -106,7 +96,7 @@ def _antigravity(leitura: dict, quantidade: int) -> dict:
         prazos[nome] = min(prazos.get(nome, 100), c["restante_pct"])
     resta = " e ".join(f"{int(v)}% {nome}" for nome, v in sorted(prazos.items(), key=lambda x: x[0] != "da janela de 5 h"))
     item.update(livre=int(menor["restante_pct"]), cabe=menor["restante_pct"] > 15 and quantidade == 1, resta=resta,
-                aviso="Cota separada do app Gemini. " + ("Sai em cerca de 1K, e o limite só de imagens não aparece." if quantidade == 1 else "Uma imagem por envio."))
+                aviso="Cota separada do app Gemini. " + ("Sai em cerca de 1K e pede seu ok a cada imagem." if quantidade == 1 else "Uma imagem por envio."))
     try:
         hora = datetime.datetime.fromisoformat(str(menor.get("renova_utc")).replace("Z", "+00:00")).astimezone()
         item["renova"] = hora.strftime("%d/%m %H:%M") + (" (semana)" if _prazo(menor.get("janela")) == "da semana" else "")
@@ -171,24 +161,22 @@ def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segun
                 x.update(cabe=False, aviso="Não entrega fundo transparente de verdade.")
         elif quantidade > 10:
             itens[0].update(cabe=False, aviso="Até 10 imagens por envio.")
-    for x in itens:
-        x["testado"] = testado(state, x["servico"])
-        if not x["testado"]:
-            x["aviso"] = " ".join(filter(None, [x.get("aviso"), "Falta o primeiro teste real."]))
-    bons = [x for x in itens if x["cabe"] and x["testado"]]
-    # What the plan includes comes before credits. Then the one with more left.
-    escolha = max(bons, key=lambda x: (not x.get("creditos"), x["livre"] or 0, x.get("creditos", 0)), default=None)
-    itens.sort(key=lambda x: (x is not escolha, not x["cabe"], not x["testado"], bool(x.get("creditos")), -(x["livre"] or 0)))
+    bons = [x for x in itens if x["cabe"]]
+    # What the plan includes comes first, then what asks for an ok, then credits. Inside each, the one with more left.
+    escolha = max(bons, key=lambda x: (not x.get("creditos"), not x.get("pede_ok"), x["livre"] or 0, x.get("creditos", 0)), default=None)
+    itens.sort(key=lambda x: (x is not escolha, not x["cabe"], bool(x.get("creditos")), bool(x.get("pede_ok")), -(x["livre"] or 0)))
     for i, x in enumerate(itens, 1):
         x["numero"] = i
     if not escolha:
-        motivo = "Nada já testado cabe agora. Dá para esperar a renovação."
+        motivo = "Nada cabe agora. Dá para esperar a renovação."
     elif escolha.get("creditos"):
         motivo = "O que está incluso não atende este pedido. Este gasta crédito."
+    elif escolha.get("pede_ok"):
+        motivo = "O Gemini e o Flow não atendem agora. Este pede seu ok."
     elif len(bons) == 1:
         motivo = "É o que atende e tem espaço agora."
     else:
-        motivo = "Já vem no plano e é o que tem mais espaço livre" + ("." if all(x["testado"] for x in itens if x["cabe"]) else " entre os já testados.")
+        motivo = "Já vem no plano e é o que tem mais espaço livre."
     return {"tipo": tipo, "quantidade": quantidade, "opcoes": itens, "sugestao": escolha["servico"] if escolha else None,
             "motivo": motivo, "outros": OUTROS[tipo], "envios": 0, "autorizado": False}
 

@@ -51,6 +51,17 @@ def conferir(aspect: str, segundos: int, resolucao: str, references: list[str] |
             raise FlowError(f"Referência não encontrada: {r}")
 
 
+RX_TEMPO = re.compile(r"(?<![\d.,/])\d{1,2}(?:[.,]\d+)?\s*(?:-|–|to|a|até)\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:s\b|sec|seg)", re.I)
+
+
+def conferir_ritmo(prompt: str, segundos: int) -> None:
+    """A command timed for a longer clip makes the camera and the action rush, as the first real clip showed."""
+    fim = max((float(x.replace(",", ".")) for x in RX_TEMPO.findall(prompt)), default=0)
+    if fim > segundos:
+        raise FlowError(f"O ritmo do comando vai até {fim:g} s e o vídeo tem {segundos} s. O ritmo deve ser reescrito para caber em 0-{segundos} s, "
+                        "com uma ação só e câmera quase parada se for curto. Nada enviado.")
+
+
 def saldo(segundos: int) -> dict:
     v = menu.vids(_load_state())
     if segundos > v["restam"]:
@@ -62,8 +73,7 @@ def gasto(segundos: int) -> str:
     v = menu.vids(_load_state())
     resta = (f"{segundos} dos {v['restam']} segundos que restavam na última leitura da tela" if v["lido"] else
              f"{segundos} segundos. O plano dá {v['limite']} por mês, e o saldo real só aparece na tela do Vids, conferida antes do envio")
-    return (f"Estimado: {resta}. Renova {v['renova']}. "
-            "Falta confirmar no primeiro teste que não gasta crédito.")
+    return (f"Estimado: {resta}. Renova {v['renova']}.")
 
 
 class VidsVideo:
@@ -255,8 +265,6 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
             out["aviso"] = "Baixei pela exportação do documento. Se ele tinha outras cenas, elas vieram juntas."
         else:
             raise FlowError(f"O vídeo do Vids ficou pronto, mas não consegui baixar. O pedido JÁ FOI ENVIADO. Documento: {link}")
-        with _update() as state:
-            menu.validar(state, "Google Vids")
         try:
             import creations
             creations.capture("Google Vids", "generate_video", {"prompt": prompt}, out, link)

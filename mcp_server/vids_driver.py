@@ -261,15 +261,16 @@ async def exportar(p, formato="mp4"):
 def register(mcp, Image, previa=None):
     @mcp.tool()
     async def vids_gerar_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16", segundos: int = 8,
-                               resolucao: str = "1080p", references: list[str] | None = None, documento: str = "",
+                               resolucao: str = "720p", references: list[str] | None = None, documento: str = "",
                                dry_run: bool = True, conferir_tela: bool = False) -> list:
         """Um vídeo com IA no Google Vids (Omni 1.2 Flash, com som), salvo na pasta do projeto e guardado no documento.
         Gasta os segundos mensais do Vids, não os créditos do Flow nem a janela do Gemini. É o único incluso no plano
-        em que dá para escolher a duração, de 3 a 15 segundos. aspect 9:16 ou 16:9. resolucao 720p ou 1080p.
+        em que dá para escolher a duração, de 3 a 15 segundos. aspect 9:16 ou 16:9. resolucao 720p, ou 1080p, que ainda
+        não rodou numa conta real. O ritmo do comando (pace) tem de caber em segundos, senão nada é enviado.
         references: até 7 fotos da pessoa. Com foto, o comando descreve só movimento, câmera e som. Sem quadro final exato.
         documento: link de um Vids já existente. Vazio cria um documento privado novo no Drive.
         dry_run=true é plano local e não abre nada. conferir_tela=true abre o Vids, preenche tudo e para antes de Gerar,
-        sem gastar segundos, mas cria o documento. dry_run=false envia uma vez, depois do ok da pessoa.
+        sem gastar segundos, mas cria o documento. dry_run=false envia uma vez, quando a pessoa pediu o vídeo.
         Leva alguns minutos. Mesmas regras de comando de gemini_generate_video."""
         import json
         import consent, erros, menu, vids_video
@@ -279,6 +280,7 @@ def register(mcp, Image, previa=None):
         try:
             final = " ".join(refiner.resolve(prompt, spec, "video", bool(references)).split())
             vids_video.conferir(aspect, segundos, resolucao, references)
+            vids_video.conferir_ritmo(final, segundos)
             link = target(documento) if documento else ""
         except ValueError as e:
             return falha(e, False)
@@ -288,7 +290,7 @@ def register(mcp, Image, previa=None):
                      documento=link or "novo", projeto=pastas.project(), gasto_previsto=vids_video.gasto(segundos))
         if dry_run and not conferir_tela:
             return [json.dumps(dict(dry_run=True, envios=0, comando_final=final, **plano,
-                                    proximo="Mostre serviço, duração e gasto. Com o ok da pessoa, repita com dry_run=false."), ensure_ascii=False)]
+                                    proximo="Mostre serviço, duração e gasto. Se a pessoa já pediu este vídeo, repita com dry_run=false."), ensure_ascii=False)]
         try:
             vids_video.saldo(segundos)
             if not conferir_tela:

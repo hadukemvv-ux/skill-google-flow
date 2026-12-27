@@ -3,7 +3,7 @@
 python scripts/teste_real.py menu      mostra "onde você quer criar?" com os saldos reais, sem gastar
 python scripts/teste_real.py tela-video   abre Criar vídeo no Gemini e para, sem gastar
 python scripts/teste_real.py tela-vids    preenche um vídeo no Vids e para antes de Gerar. Não gasta, mas cria um documento em branco
-python scripts/teste_real.py vids      1 vídeo de 3 s no Vids, 3 dos 500 segundos do mês
+python scripts/teste_real.py vids      1 vídeo de 3 s no Vids, 3 segundos do saldo do mês
 python scripts/teste_real.py agy       1 imagem no Antigravity
 python scripts/teste_real.py ok CODIGO "PALAVRAS DA PESSOA"   libera o envio que pediu o ok
 python scripts/teste_real.py telas     lê os botões das telas, sem gerar e sem gastar cota
@@ -34,6 +34,8 @@ VIDEO = dict(setting="rustic wooden table in a dark steakhouse at night", lighti
              physics="smoke curls upward and fades, juice drips once and settles", camera_move="static camera with a very slow zoom in",
              pace="0-2 s still, 2-6 s smoke rises, 6-8 s hold", end="the skewer fills the frame", purpose="make the viewer hungry",
              sound="grill sizzle, quiet room tone, no music, no voice")
+VIDEO_3S = dict(VIDEO, motion="thin smoke rises slowly", camera_move="static camera, locked frame", pace="0-1 s still, 1-3 s smoke rises",
+                end="the whole skewer stays inside the frame")
 
 
 def ferramenta(nome: str):
@@ -55,7 +57,7 @@ async def main(passo: str):
     if passo == "tela-video":
         return await server.google_conferir_tela("gemini_video")
     if passo in ("tela-vids", "vids"):
-        return await ferramenta("vids_gerar_video")(spec=VIDEO, aspect="9:16", segundos=3, resolucao="720p",
+        return await ferramenta("vids_gerar_video")(spec=VIDEO_3S, aspect="9:16", segundos=3, resolucao="720p",
                                                     dry_run=False, conferir_tela=passo == "tela-vids")
     if passo == "agy":
         return await ferramenta("antigravity_generate_image")(FOTO.format(fundo=CENARIO), aspect="1:1", executar=True)

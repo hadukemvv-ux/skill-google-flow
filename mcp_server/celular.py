@@ -24,7 +24,7 @@ CREDITOS_DIA, SEM_PRECO_DIA = 100, 5
 # Tetos usados quando a pessoa nunca definiu o dela. Os que ela definiu sempre valem.
 PADRAO = {"dia": 60, "mes": 600, "ciclo": 500}
 # Entram na franquia do plano e o próprio driver recusa se a tela mostrar custo ou cobrança extra.
-INCLUSOS = {"Flow generate_image", "Flow edit_image", "Gemini generate_image", "Gemini generate_video",
+INCLUSOS = {"Flow generate_image", "Flow edit_image", "Gemini generate_image", "Gemini generate_video", "Vids generate_video",
             "Muse generate_image", "Muse generate_video"}
 SALDOS = {"saldo", "restara"}  # mudam sozinhos entre o pedido e o envio
 # "não quero mais a janela" is a yes here, so the words must name what changes instead of only lacking a "não".
@@ -164,10 +164,10 @@ def autorizar(pool, details, creditos, renewal, quantidade, lote, projeto) -> No
                              "no chat com google_limite ou na central. Nada enviado.")
     custo = gasto(pool, creditos, quantidade)
     if custo != "incluso":
-        if pool == "Vids generate_video" and isinstance(details, dict) and details.get("segundos"):
-            custo = f"{details['segundos']} segundos da franquia mensal do Vids, sem crédito mostrado"
-        elif pool.startswith("Antigravity"):
+        if pool.startswith("Antigravity"):
             custo = "1 imagem da cota do Antigravity, que não mostra o limite"
+            if isinstance(details, dict) and details.get("excecao"):
+                custo += f". {details['excecao']}"
         _exigir_ok(pool, _impressao(pool, details, creditos, quantidade, projeto), creditos, quantidade, projeto, custo)
     if not consent.update(rows, tetos, date, reserve_now=True, batch=lote):
         raise ValueError("Reserva não confirmada. Nada enviado.")

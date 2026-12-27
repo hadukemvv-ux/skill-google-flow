@@ -29,7 +29,7 @@ VIDS_AI = Option("Vids com IA", "geracao", ("vids_inspecionar", "vids_editar"),
                  "Cota própria não aferida. Exige roteiro ou comando exato e confirmação.",
                  "Conferir a configuração do painel e aprovar um único envio.")
 VIDS_VIDEO = Option("Vids vídeo", "geracao", ("vids_gerar_video",),
-                    "500 segundos por mês no AI Pro, com o saldo lido na tela do Vids. Ok a cada envio.", "Um clipe de 3 a 15 s em MP4.")
+                    "500 segundos por mês no AI Pro, com o saldo lido na tela do Vids. Incluso no plano.", "Um clipe de 3 a 15 s em MP4.")
 AGY_IMAGE = Option("Antigravity imagem", "geracao", ("antigravity_generate_image",),
                    "Cota própria, limite de imagens não aparece. Ok a cada envio.", "Rascunho em cerca de 1K.")
 MENU = Option("Onde criar", "leitura", ("google_onde_criar",),

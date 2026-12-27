@@ -28,7 +28,7 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 ## Novidades 2.10.0
 
 - **Onde você quer criar?** `google_onde_criar` mostra no chat Gemini, Vids, Flow e Antigravity com saldo, gasto e sugestão, para foto e vídeo.
-- **Vídeo no Google Vids** com `vids_gerar_video`, de 3 a 15 segundos, e **imagem no Antigravity** com `antigravity_generate_image`. Os dois ainda sem teste numa conta real.
+- **Vídeo no Google Vids** com `vids_gerar_video`, de 3 a 15 segundos, e **imagem no Antigravity** com `antigravity_generate_image`. Os dois já geraram numa conta real. No Vids, só em 720p até agora.
 - **Tudo pelo chat.** Diga "resolve pelo chat" e a janela do computador deixa de abrir. Tetos também mudam por frase.
 - [O que o plano dá por mês](skills/google-flow/references/PLANO.md) e o que falta ligar.
 

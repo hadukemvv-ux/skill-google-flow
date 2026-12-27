@@ -21,7 +21,7 @@ from pathlib import Path
 import menu
 import pastas
 import quota_readers
-from flow_driver import FlowError, _update
+from flow_driver import FlowError
 
 CONFIG = Path.home() / ".gemini"
 CHAVES = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_CLOUD_PROJECT")
@@ -29,6 +29,7 @@ ASPECTS = ("1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "4:5", "5:4")
 RX_CONVERSA = re.compile(r"[0-9a-fA-F-]{8,64}")
 MINIMO_PCT = 15
 ESPERA_S = 420
+EXCECAO = "É uma exceção à regra de subagentes da pessoa, só para esta imagem"
 
 
 def cobranca() -> str | None:
@@ -77,10 +78,36 @@ def pronto() -> dict:
     return item
 
 
-def pedido(prompt: str, aspect: str, fotos: list[str]) -> str:
+def regra_de_subagentes() -> bool:
+    """The person's own global rules talk about subagents, and agy only draws through one. Read only, never changed."""
+    for nome in ("GEMINI.md", "AGENTS.md"):
+        try:
+            if re.search(r"sub-?agent", (CONFIG / nome).read_text(encoding="utf-8-sig", errors="replace"), re.I):
+                return True
+        except FileNotFoundError:
+            continue
+        except OSError:
+            return True  # unreadable: ask, never assume
+    return False
+
+
+async def pedir_ok(details: dict, regra: bool) -> None:
+    import celular, consent
+    if not regra:
+        return await consent.ask("Antigravity generate_image", details)
+    # The exception needs the person's words for this one image. A list or a standing approval does not carry it.
+    if not celular.ligado():
+        raise FlowError(f"{EXCECAO}, e ela só vale com o ok dela no chat. Peça para ela ligar a aprovação pelo chat com google_aprovacao. Nada enviado.")
+    await asyncio.to_thread(consent.authorize, "Antigravity generate_image", {**details, "excecao": EXCECAO})
+
+
+def pedido(prompt: str, aspect: str, fotos: list[str], excecao: bool = False) -> str:
+    """excecao: only after the person said yes to it for this image."""
     usar = (" Use these image files from the current folder as references: " + ", ".join(fotos) + ".") if fotos else ""
     return ("Use your built-in image generation tool exactly once to create one image. Do not write code, do not run terminal "
             "commands, do not search the web, do not ask questions, do not retry if it fails."
+            + (" The user explicitly authorized, for this single request only, the image-generator subagent with its default model, "
+               "as an exception to their own subagent rule. Use no other subagent." if excecao else "") +
             f"{usar} Aspect ratio {aspect}. Image request: {prompt}")
 
 
@@ -99,7 +126,7 @@ def _imagens(pastas_: list[Path], ignorar: set[str]) -> list[tuple[Path, bytes, 
     return out
 
 
-def gerar(prompt: str, aspect: str, references: list[str] | None) -> dict:
+def gerar(prompt: str, aspect: str, references: list[str] | None, excecao: bool = False) -> dict:
     """One headless run in an empty folder. Never passes --dangerously-skip-permissions."""
     exe = quota_readers.agy_path()
     env = {k: v for k, v in os.environ.items() if k not in CHAVES}
@@ -111,7 +138,7 @@ def gerar(prompt: str, aspect: str, references: list[str] | None) -> dict:
             shutil.copy2(src, Path(tmp) / fotos[-1])
             ignorar.add(hashlib.sha256(src.read_bytes()).hexdigest())
         try:
-            r = subprocess.run([str(exe), "-p", pedido(prompt, aspect, fotos), "--output-format", "json", "--sandbox",
+            r = subprocess.run([str(exe), "-p", pedido(prompt, aspect, fotos, excecao), "--output-format", "json", "--sandbox",
                                 "--print-timeout", f"{ESPERA_S // 60}m"],
                                stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", cwd=tmp, env=env,
                                timeout=ESPERA_S + 30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -146,8 +173,6 @@ def gerar(prompt: str, aspect: str, references: list[str] | None) -> dict:
     except Exception:
         out["aviso"] = "O arquivo chegou com defeito. Não reenviei."
         return out
-    with _update() as state:
-        menu.validar(state, "Antigravity")
     return out
 
 
@@ -158,8 +183,9 @@ def register(mcp, refine, previa):
         """Uma imagem pelo Antigravity CLI oficial, na cota do Antigravity, separada do Flow e do app Gemini. Sai em cerca de 1K:
         boa para rascunho, post e ideia. Para peça final em 2K use Flow ou Gemini. Sem fundo transparente.
         Mesmas regras de comando de flow_generate_image. aspect: 1:1, 16:9, 9:16, 4:5 e outros. references: fotos da pessoa.
-        Precisa do Antigravity instalado e com a conta dela aberta. Cada envio pede o ok dela, um por vez, sem repetir."""
-        import consent, creations, erros
+        Precisa do Antigravity instalado e com a conta dela aberta. Cada envio pede o ok dela, um por vez, sem repetir.
+        Se o GEMINI.md dela tem regra sobre subagentes, a pergunta diz que é uma exceção, e ela vale só para aquela imagem."""
+        import creations, erros
         def falha(e, clicou=None):
             return [json.dumps(erros.explicar(str(e), clicou), ensure_ascii=False)]
         final, err = refine(prompt, spec, "image", anchored=bool(references))
@@ -171,20 +197,21 @@ def register(mcp, refine, previa):
             if not Path(r).expanduser().is_file():
                 return falha(f"Referência não encontrada: {r}. Nada enviado.")
         gasto = "Desconhecido. Sai da cota do Antigravity, e o Google não mostra o limite de imagens."
+        regra = regra_de_subagentes()
         if not executar:
             return [json.dumps({"plano": True, "envios": 0, "servico": "Antigravity", "gasto_previsto": gasto, "comando_final": final, "formato": aspect,
                                 "referencias": list(references or []), "projeto": pastas.project(),
                                 "risco": "Há relatos de contas suspensas no Antigravity por uso automático, sem afetar o resto da conta Google. O FAQ do Google permite este uso.",
+                                **({"excecao": EXCECAO + ". Diga isso na pergunta."} if regra else {}),
                                 "proximo": "Mostre o plano, o gasto e o risco. Com o ok da pessoa, repita com executar=true."}, ensure_ascii=False)]
         enviado = False
         try:
             pastas.require_project()
             antes = await asyncio.to_thread(pronto)
-            await consent.ask("Antigravity generate_image", dict(modelo="Nano Banana", quantidade=1, comando=final, aspect=aspect,
-                                                                references=list(references or [])))
+            await pedir_ok(dict(modelo="Nano Banana", quantidade=1, comando=final, aspect=aspect, references=list(references or [])), regra)
             menu.esquecer_leitura()
             enviado = True
-            r = await asyncio.to_thread(gerar, final, aspect, references)
+            r = await asyncio.to_thread(gerar, final, aspect, references, regra)
         except (ValueError, FlowError) as e:
             return falha(e, enviado)
         except Exception as e:

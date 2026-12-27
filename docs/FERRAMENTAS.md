@@ -73,5 +73,5 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `vids_criar` | `nome` | `formato="horizontal"`, `executar=false` |
 | `vids_editar` | `documento`, `passos` | `executar=false`, `geracao_autorizada=false` |
 | `vids_exportar` | `documento` | `formato="mp4"`, `executar=false` |
-| `vids_gerar_video` | — | `prompt`, `spec`, `aspect="9:16"`, `segundos=8`, `resolucao="1080p"`, `references`, `documento`, `dry_run=true`, `conferir_tela=false` |
+| `vids_gerar_video` | — | `prompt`, `spec`, `aspect="9:16"`, `segundos=8`, `resolucao="720p"`, `references`, `documento`, `dry_run=true`, `conferir_tela=false` |
 | `vids_inspecionar` | `documento` | `painel`, `menu`, `foto=true`, `aba` |
