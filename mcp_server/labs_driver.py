@@ -6,9 +6,11 @@ import re
 from typing import Literal
 from urllib.parse import urlsplit
 from contextlib import asynccontextmanager
+from pathlib import Path
 from playwright.async_api import Error as BrowserError
 import consent
 import gastos
+import pastas
 from flow_driver import Flow, FlowError, open_login_window
 
 Service = Literal["stitch", "notebooklm", "pomelli", "flow_music"]
@@ -18,6 +20,7 @@ URLS = {
     "pomelli": "https://labs.google.com/pomelli/",
     "flow_music": "https://www.flowmusic.app/",
 }
+BIBLIOTECA = URLS["flow_music"] + "library/my-songs"
 STITCH_FRAME = "app-companion-430619.appspot.com"
 HOSTS = {key: {urlsplit(url).netloc} for key, url in URLS.items()}
 HOSTS["notebooklm"].add("notebooklm.google.com")
@@ -336,18 +339,32 @@ async def notebooklm_ler(link: str, trecho: str = "", limite: int = 5000) -> dic
         )
 
 
+RX_MAIS = re.compile(r"^\s*(more( options| actions)?|mais( op[cç][oõ]es| a[cç][oõ]es)?|menu|open menu|song (menu|options))\s*$", re.I)
+RX_BAIXAR = re.compile(r"^\s*(download|baixar|transferir)\b", re.I)
+LINHAS = 'button[aria-label="Select song"]'
+
+
+def _chave(texto):
+    """What identifies a row: the title and the style stay, counters and the duration may change."""
+    return " ".join(re.sub(r"[\d:]+", "", clean(texto)).split())
+
+
+async def _faixas(p, root, espera=7000):
+    """Rows of the song library that is already open."""
+    if urlsplit(p.url).path != "/library/my-songs":
+        raise ValueError("Biblioteca não confirmada.")
+    rows = root.locator("div[role=button]:visible").filter(has=root.locator(LINHAS))
+    try:
+        await rows.first.wait_for(timeout=espera)
+    except BrowserError:
+        pass  # an empty library is a valid answer
+    return rows
+
+
 async def flow_music_biblioteca(filtro: str = "") -> dict:
     """Liste músicas existentes, duração e estilo da biblioteca carregada. Filtro local, sem tocar ou remixar."""
-    async with session("flow_music", URLS["flow_music"] + "library/my-songs") as (
-        p,
-        root,
-    ):
-        if urlsplit(p.url).path != "/library/my-songs":
-            raise ValueError("Biblioteca não confirmada.")
-        rows = root.locator("div[role=button]:visible").filter(
-            has=root.locator('button[aria-label="Select song"]')
-        )
-        await rows.first.wait_for(timeout=7000)
+    async with session("flow_music", BIBLIOTECA) as (p, root):
+        rows = await _faixas(p, root)
         titles = [
             clean(t)[:400]
             for t in await rows.all_inner_texts()
@@ -360,29 +377,162 @@ async def flow_music_biblioteca(filtro: str = "") -> dict:
         )
 
 
-async def flow_music_criar(sessao: str, comando: str, executar: bool = False) -> dict:
-    """Simule uma mensagem ao Producer de uma sessão existente. Executar exige confirmação e pode criar várias faixas.
-    A faixa fica no site. Depois que a pessoa baixar, use guardar_audio(arquivo, tipo="musica", origem="Flow Music")."""
+async def _baixar_faixa(p, row, formato):
+    """Menu of one song > Download > format. Free: it only copies a song that already exists."""
+    linhas = [clean(t).strip() for t in (await row.inner_text()).splitlines()]
+    titulo = next((t for t in linhas if len(t) > 1), "musica")[:120]  # icons can come as one character
+    await row.scroll_into_view_if_needed()
+    await row.hover()  # the button may only show with the pointer over the row
+    mais = row.get_by_role("button", name=RX_MAIS)
+    if not await mais.count():
+        raise ValueError("O Flow Music não mostrou o menu da música. Nada enviado.")
+    await mais.last.click()
+    itens = p.get_by_role("menuitem", name=RX_BAIXAR).or_(p.get_by_role("button", name=RX_BAIXAR))
+    try:
+        await itens.first.wait_for(timeout=5000)
+    except BrowserError:
+        raise ValueError("O Flow Music não mostrou a opção Download. Nada enviado.") from None
+    recebido = []
+    anota = recebido.append
+    p.on("download", anota)
+    try:
+        await itens.first.hover()
+        await itens.first.click()
+        await p.wait_for_timeout(1200)
+        if not recebido:
+            rx = re.compile(rf"\b{formato}\b", re.I)
+            for papel in ("menuitem", "menuitemradio", "option", "radio", "button"):
+                alvo = p.get_by_role(papel, name=rx)
+                if await alvo.count():
+                    await alvo.last.click()
+                    break
+            else:
+                vistos = [clean(t)[:40] for t in await p.get_by_role("menuitem").all_inner_texts()]
+                raise ValueError(f"O Flow Music não mostrou o formato {formato}. Opções na tela: {', '.join(vistos) or 'nenhuma'}. Nada enviado.")
+            await p.wait_for_timeout(1200)
+            confirma = p.get_by_role("dialog").get_by_role("button", name=RX_BAIXAR)
+            if not recebido and await confirma.count():
+                await confirma.last.click()
+        for _ in range(180):  # a wav may be prepared first
+            if recebido:
+                break
+            await p.wait_for_timeout(500)
+        else:
+            raise ValueError("A música existe, mas não consegui baixar.")
+        dados = Path(await recebido[0].path()).read_bytes()
+    finally:
+        p.remove_listener("download", anota)
+    from vids_som import tipo_de_audio
+
+    ext = tipo_de_audio(dados)
+    if not ext:
+        raise ValueError("A música existe, mas não consegui baixar: o arquivo recebido não é áudio.")
+    import creations
+    import time
+
+    nome = f"{time.strftime('%Y%m%d-%H%M%S')}_flow-music_{pastas.slug(titulo)[:40] or 'musica'}"
+    arquivo = pastas.guardar(pastas.out_dir("musica"), nome, ext, dados)
+    try:
+        creations.capture("Flow Music", "download", {}, {"files": [str(arquivo)]}, None)
+    except Exception:
+        pass  # the file is saved: the catalog must not hide it
+    return dict(titulo=titulo, arquivo=str(arquivo))
+
+
+async def flow_music_baixar(titulo: str = "", formato: str = "mp3", posicao: int = 1) -> dict:
+    """Baixa para a pasta de músicas do projeto uma faixa que JÁ EXISTE na biblioteca do Flow Music. Não gera e não gasta crédito.
+    titulo: parte do título, veja flow_music_biblioteca. Vazio pega a primeira da lista. posicao: qual delas, se houver mais
+    de uma com o mesmo título. formato: mp3, wav ou m4a. O Flow Music costuma criar duas versões por pedido."""
+    if formato.lower() not in ("mp3", "wav", "m4a") or type(posicao) is not int or posicao < 1:
+        raise ValueError("formato deve ser mp3, wav ou m4a e posicao começa em 1.")
+    pastas.require_project()
+    async with session("flow_music", BIBLIOTECA) as (p, root):
+        rows = await _faixas(p, root)
+        achadas = [i for i, t in enumerate(await rows.all_inner_texts()) if titulo.casefold() in t.casefold()]
+        if len(achadas) < posicao:
+            raise ValueError(f"Música não encontrada: {len(achadas)} na lista com esse título. Nada enviado.")
+        r = await _baixar_faixa(p, rows.nth(achadas[posicao - 1]), formato.lower())
+        return dict(envios=0, gasto_previsto="Exato: nada. Só baixa.", files=[r["arquivo"]], titulo=r["titulo"], com_esse_titulo=len(achadas))
+
+
+async def _baixar_novas(p, root, antes, formato, espera_s):
+    """Wait on the library page for songs that were not there before the send, then download each one."""
+    import time
+    from collections import Counter
+
+    fim, anteriores, iguais = time.monotonic() + espera_s, None, 0
+    while time.monotonic() < fim:
+        await p.wait_for_timeout(8000)
+        await p.reload(wait_until="domcontentloaded")
+        rows = await _faixas(p, root)
+        conta, novas = Counter(antes), []
+        textos = await rows.all_inner_texts()
+        for i in reversed(range(len(textos))):  # newest on top, so the old ones are matched from the bottom
+            k = _chave(textos[i])
+            if conta[k]:
+                conta[k] -= 1
+            elif re.search(r"\d:\d\d", textos[i]):  # a song still being made shows no length
+                novas.append(i)
+        iguais = iguais + 1 if novas and novas == anteriores else 0
+        anteriores = novas
+        if novas and iguais:  # same list twice: nothing else is arriving
+            prontas, falhas = [], []
+            for i in sorted(novas)[:4]:
+                try:
+                    prontas.append(await _baixar_faixa(p, rows.nth(i), formato))
+                except (ValueError, BrowserError) as e:
+                    falhas.append(str(e).splitlines()[0][:200])
+                    await p.keyboard.press("Escape")
+            return prontas, falhas
+    return [], []
+
+
+async def flow_music_criar(sessao: str = "", comando: str = "", executar: bool = False, formato: str = "mp3", esperar_s: int = 300) -> dict:
+    """Pede uma música ao Flow Music, espera e já baixa as faixas novas para a pasta do projeto. Costuma criar duas versões.
+    sessao: link de uma sessão existente. Vazio abre uma sessão nova. Gasta créditos do Flow Music, separados dos do Flow.
+    executar=false simula. Se a música demorar mais que esperar_s, volta sem arquivo: use flow_music_baixar depois, sem pedir de novo."""
     url = canonical("flow_music", sessao)
-    if not urlsplit(url).path.startswith("/session/"):
+    if sessao and not urlsplit(url).path.startswith("/session/"):
         raise ValueError("Use a sessão do Producer.")
-    plan = brief("flow_music", comando, url)
+    if formato.lower() not in ("mp3", "wav", "m4a") or type(esperar_s) is not int or not 0 <= esperar_s <= 900:
+        raise ValueError("formato deve ser mp3, wav ou m4a e esperar_s deve ser de 0 a 900.")
+    plan = brief("flow_music", comando, url if sessao else "Sessão nova")
     if not executar:
         return plan
+    pastas.require_project()
     async with session("flow_music", url) as (p, r):
-        if canonical("flow_music", p.url) != url:
+        if sessao and canonical("flow_music", p.url) != url:
             raise ValueError("Sessão diferente.")
-        return await single_send(
-            "flow_music",
-            p,
-            r,
-            r.locator('textarea[aria-label="Chat message"]'),
-            r.get_by_role(
-                "button",
-                name=re.compile("^(Send message|Send|Enviar mensagem|Enviar)$", re.I),
-            ),
-            plan,
-        )
+        campo = r.locator('textarea[aria-label="Chat message"]')
+        if not sessao and not await campo.count():
+            nova = r.get_by_role("button", name=re.compile("^(New session|Nova sessão)$", re.I)).or_(
+                r.get_by_role("link", name=re.compile("^(New session|Nova sessão)$", re.I)))
+            if not await nova.count():
+                raise ValueError("O Flow Music não mostrou o botão de sessão nova. Nada enviado.")
+            await nova.first.click()
+            await campo.first.wait_for(timeout=15000)
+        # The list before the send tells later which songs are new. No list, no send.
+        lista = await p.context.new_page()
+        await lista.goto(BIBLIOTECA, wait_until="domcontentloaded", timeout=35000)
+        raiz = await ready(lista, "flow_music")
+        antes = [_chave(t) for t in await (await _faixas(lista, raiz)).all_inner_texts()]
+        res = await single_send("flow_music", p, r, campo,
+                                r.get_by_role("button", name=re.compile("^(Send message|Send|Enviar mensagem|Enviar)$", re.I)), plan)
+        if urlsplit(p.url).path.startswith("/session/"):
+            res["sessao"] = canonical("flow_music", p.url)
+        depois = "Use flow_music_baixar daqui a alguns minutos. Não peça de novo."
+        try:
+            prontas, falhas = await _baixar_novas(lista, raiz, antes, formato.lower(), esperar_s) if esperar_s else ([], [])
+        except Exception:  # the request already left: a page failure must not look like nothing was sent
+            prontas, falhas = [], ["a biblioteca não abriu"]
+        res.update(files=[x["arquivo"] for x in prontas], titulos=[x["titulo"] for x in prontas])
+        if falhas:
+            res["falhas"] = falhas
+        if not prontas or falhas:
+            res["proximo"] = depois
+        res["status"] = "Pronta e baixada." if prontas and not falhas else "Pedido JÁ FOI ENVIADO. " + (
+            "Baixei só uma parte." if prontas else "A música ainda não apareceu na biblioteca." if not falhas else "Não consegui baixar.")
+        return res
 
 
 async def notebooklm_perguntar(
@@ -505,5 +655,6 @@ def register(mcp):
         notebooklm_perguntar,
         flow_music_biblioteca,
         flow_music_criar,
+        flow_music_baixar,
     ):
         mcp.tool()(tool)

@@ -71,6 +71,8 @@ CASOS = (
      "Mova o ponto para o centro do objeto, ou use só instruction descrevendo o que mudar."),
     ("Aprovação dentro do Muse", r"Muse parou pedindo aprovação", INCERTO, "O muse.ai espera um clique da pessoa.",
      "Peça que ela aprove no muse.ai. Nunca aprove por ela. Depois confira a conversa antes de repetir."),
+    ("Vídeo perdido no Gemini", r"pode ter se perdido no Gemini", SIM, "Passou muito tempo e o chat não tem vídeo.",
+     "Mostre o link do chat à pessoa. Só ela decide se gera de novo, porque gasta cota outra vez."),
     ("Sem pendência", r"não está pendente neste orçamento|ainda não mostra imagem nem vídeo", INCERTO, "Não há arquivo pronto para baixar aqui.",
      "Confira flow_queue ou gemini_recuperar(listar=true). Espere alguns minutos se o pedido é recente."),
     ("Perfil ocupado", r"perfil do Edge está ocupado|Não consegui abrir o perfil", NAO,

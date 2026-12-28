@@ -55,13 +55,26 @@ Exemplo de plano para documento autorizado com duas cenas
 `vids_gerar_video` cria ou abre o documento, escreve o comando, escolhe formato, duração de 3 a 15 s e resolução, envia uma vez, baixa o MP4 e deixa o clipe no documento.
 
 ```json
-{"spec":{"start":"...","motion":"...","physics":"...","camera_move":"...","pace":"...","end":"...","sound":"..."},"aspect":"9:16","segundos":8,"resolucao":"1080p","dry_run":true}
+{"spec":{"start":"...","motion":"...","physics":"...","camera_move":"...","pace":"...","end":"...","sound":"..."},"aspect":"9:16","segundos":8,"resolucao":"720p","dry_run":true}
 ```
 
 - `dry_run=true` é plano local. `conferir_tela=true` abre o Vids, preenche tudo e para antes de Gerar. Não gasta segundos, mas cria um documento em branco no Drive.
 - Aceita até 7 fotos em `references`. Não termina numa foto exata: para isso use `flow_frames_video`.
 - O histórico do painel some quando a aba fecha. Se algo falhar depois do envio, a resposta traz `documento`: abra e confira a cena antes de pensar em gerar de novo.
-- **Ainda sem teste numa conta real.** Os botões seguem a ajuda oficial. Se um nome não bater, a ferramenta para antes do envio e diz qual faltou.
+- Testado numa conta real em 27/12/2026: 3 s em 720p e 8 s em 1080p. Se um botão mudar de nome, a ferramenta para antes do envio e diz qual faltou.
+
+## Narração, música e imagem numa chamada
+
+| Ferramenta | Entrega | Franquia no AI Pro |
+|---|---|---|
+| `vids_gerar_narracao(texto, voz="Mata")` | áudio em `audio` | sem limite, até 2.500 caracteres por vez |
+| `vids_gerar_musica(comando, duracao="30s")` | áudio em `audio/musicas` | 50 clipes de 30 s ou 20 músicas completas por mês |
+| `vids_gerar_imagem(comando, aspect="16:9")` | fica no documento, sem arquivo | 30 por mês. O Google só permite usar no Vids e no Slides |
+
+- Sem `executar=true` é só plano. `conferir_tela=true` preenche tudo e para antes de gerar, mas cria um documento no Drive.
+- O Vids não tem botão de baixar som. A ferramenta pega o áudio que a página recebe. Se não conseguir e o documento for novo, exporta o vídeo e separa o som, sem recodificar. Nesse caso avisa se ele pode ter vindo cortado.
+- Em documento que já existia ela nunca exporta no lugar do som, porque o arquivo traria as outras cenas.
+- **Ainda sem teste numa conta real.** Os nomes da narração vieram da tela. Os de música e imagem vêm da ajuda oficial. Se um não bater, nada é enviado.
 
 ## Franquia de vídeos com IA
 

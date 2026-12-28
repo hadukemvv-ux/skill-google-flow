@@ -65,6 +65,7 @@ RX_CHAT = re.compile(r"^https://gemini\.google\.com/(?:u/\d+/)?app/[0-9a-zA-Z_-]
 RX_ANY_DL = re.compile(r"transferir|baixar|descarregar|download", re.I)
 RX_MORE = re.compile(r"^\s*(mais opções|more options)\s*$", re.I)
 PENDING_DAYS = 7
+VIDEO_SLOW_MIN = 60  # after this long without a player, the request was probably dropped
 # Newest answer only. The host filter leaves out avatars, icons and web-search thumbnails.
 JS_MEDIA = """() => {
   const r = [...document.querySelectorAll('model-response')].pop();
@@ -157,6 +158,13 @@ class Gemini(Flow):
                                "quantidade": self._wanted[0], "transparente": self._wanted[1]})
         except Exception:
             pass  # a busy state file must not interrupt a request already sent
+
+    def _working(self, minutes: int | None = None) -> dict:
+        since = f" O pedido saiu há {minutes} min." if minutes is not None else ""
+        return {"files": [], "service": "gemini", "status": "pending", "enviado": "sim", "chat_url": self._tracked,
+                "aviso": "O Gemini ainda está gerando o vídeo." + since,
+                "proximo": f"Avise a pessoa e tente gemini_recuperar(chat_url=\"{self._tracked}\") daqui a uns 5 minutos. "
+                           "Só baixa, não gasta cota. Não gere de novo."}
 
     def _hint(self) -> str:
         if self._tracked:
@@ -310,6 +318,13 @@ class Gemini(Flow):
         while not (media := await page.evaluate(JS_MEDIA)):
             if time.monotonic() > deadline:
                 said = (await self._last_response_text())[:300]
+                refused = re.search(r"n[aã]o (consigo|posso)|can't|cannot|limite|limit reached|tente novamente|try again", said, re.I)
+                if note.get("tipo") == "video" and not refused:
+                    minutes = max(0, int((time.time() - note["at"]) / 60))
+                    if minutes < VIDEO_SLOW_MIN:
+                        return {**self._working(minutes), "envios": 0}
+                    raise FlowError(f"O pedido de vídeo saiu há {minutes} min e o chat ainda não mostra vídeo. Ele pode ter se perdido no Gemini. "
+                                    f"Abra o chat com a pessoa: {url}. Gerar de novo gasta cota outra vez, então só com o ok dela.")
                 raise FlowError("Este chat ainda não mostra imagem nem vídeo na última resposta. Nada foi enviado."
                                 + (f" Resposta: {said}" if said else ""))
             await page.wait_for_timeout(1000)
@@ -551,6 +566,8 @@ class Gemini(Flow):
                     and len(said) > 20 and not re.search(r"a criar|creating|gerando", said, re.I):
                 raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
         if not src:
+            if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
+                return {**self._working(), "quota_before": before["gemini"]}
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
         saved = await self._save_media({"kind": "video", "src": src}, prompt)
         try:

@@ -19,7 +19,9 @@ VIDS_SEGUNDOS = {"gratis": 60, "plus": 60, "pro": 500, "ultra": 2500}
 VIDS_MIN, VIDS_MAX, VIDS_REFERENCIAS = 3, 15, 7
 VALE_S = 600  # por quanto tempo uma leitura serve
 OUTROS = {
-    "imagem": "Também há 30 imagens por mês no Vids e o AI Studio sem chave. A skill ainda não baixa o arquivo deles.",
+    "imagem": "Dentro de um Vids há mais 30 imagens por mês (vids_gerar_imagem), sem arquivo para baixar. O AI Studio sem chave ainda não baixa.",
+    "narracao": "O AI Studio tem voz sem chave e o NotebookLM faz resumo em áudio. A skill ainda não baixa o arquivo deles.",
+    "musica": "O app Gemini também cria música e deixa baixar em MP3. A skill ainda não faz isso.",
     "video": "Vídeo com pessoa mostrando produto: o Muse tem cota própria, fora do Google.",
 }
 
@@ -51,6 +53,59 @@ def vids(state: dict, agora: float | None = None) -> dict:
     limite = max(VIDS_SEGUNDOS[cotas_imagem.plano()], u.get("tela", 0))
     virada = (hoje.replace(day=1) + datetime.timedelta(days=32)).replace(day=1)
     return {"limite": limite, "restam": max(0, u.get("tela", limite) - u["usados"]), "usados": u["usados"], "renova": virada.strftime("%d/%m"), "lido": u.get("lido")}
+
+
+# Same official table, per month. None means no limit on the paid plans.
+VIDS_SOM = {"narracao": None, "musica_30s": 50, "musica": 20, "imagem": 30}
+
+
+def anotar_som(state: dict, chave: str, restam: int | None, enviou: bool, agora: float | None = None) -> None:
+    """Remember the balance the Vids panel showed, minus what was sent after it."""
+    hoje = _pacifico(time.time() if agora is None else agora)
+    d = state.get("vids_som", {})
+    d = dict(d) if d.get("mes") == hoje.strftime("%Y-%m") else {"mes": hoje.strftime("%Y-%m")}
+    if restam is not None:
+        d[chave] = max(0, restam - enviou)
+    elif enviou and chave in d:
+        d[chave] = max(0, d[chave] - 1)
+    state["vids_som"] = d
+
+
+def gasto_som(tipo: str, opcao: str = "") -> str:
+    if tipo == "narracao":
+        return "Estimado: nada da franquia. A narração do Vids não tem limite no AI Pro."
+    if tipo == "imagem":
+        return "Estimado: 1 das 30 imagens do mês no Vids, no AI Pro."
+    return "Estimado: 1 dos 50 clipes de 30 s do mês no Vids, no AI Pro." if opcao == "30s" else "Estimado: 1 das 20 músicas completas do mês no Vids, no AI Pro."
+
+
+def montar_som(tipo: str, leituras: dict, state: dict, *, segundos: int = 30, agora: float | None = None) -> dict:
+    """The same menu for a voice-over or a song."""
+    if tipo == "narracao":
+        itens = [{"servico": "Google Vids", "ferramenta": "vids_gerar_narracao", "certeza": "estimado", "gasta": "nada da franquia",
+                  "resta": "narração sem limite no AI Pro", "renova": None, "livre": 100, "cabe": True, "aviso": "Até 2.500 letras por vez."},
+                 {"servico": "Gemini API", "ferramenta": "gemini_tts", "certeza": "desconhecido", "gasta": "usa sua chave e pode cobrar",
+                  "resta": "não consegui ler", "renova": None, "livre": None, "cabe": True, "pede_ok": True}]
+        return _fechar(itens, tipo, 1)
+    hoje = _pacifico(time.time() if agora is None else agora)
+    d = state.get("vids_som", {})
+    clipe = segundos <= 30
+    chave = "musica_30s" if clipe else "musica"
+    resta = d.get(chave) if d.get("mes") == hoje.strftime("%Y-%m") else None
+    total = VIDS_SOM[chave]
+    nome = "clipes de 30 s" if clipe else "músicas completas"
+    x = {"servico": "Google Vids", "ferramenta": "vids_gerar_musica", "certeza": "estimado", "gasta": "1 clipe" if clipe else "1 música",
+         "resta": f"{resta} de {total} {nome} no mês" if resta is not None else "não consegui ler", "renova": vids(state, agora)["renova"],
+         "livre": round(100 * resta / total) if resta is not None else None, "cabe": resta != 0,
+         "duracao": "30 s" if clipe else "uns 3 minutos"}
+    if resta is None:
+        x["aviso"] = f"O plano dá {total} {nome} por mês."
+    saldo = (leituras.get("flow_music") or {}).get("creditos_disponiveis")
+    ok = type(saldo) is int
+    y = {"servico": "Flow Music", "ferramenta": "flow_music_criar", "certeza": "desconhecido", "gasta": "o preço por música não aparece antes",
+         "resta": f"{saldo} créditos do Flow Music" if ok else "não consegui ler", "renova": None, "livre": min(100, round(saldo / 100)) if ok else None,
+         "cabe": saldo > 0 if ok else None, "pede_ok": True, "aviso": "Costuma criar 2 versões. Pede seu ok."}
+    return _fechar([x, y], tipo, 1)
 
 
 def _plural(n: int, um: str, muitos: str) -> str:
@@ -161,6 +216,11 @@ def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segun
                 x.update(cabe=False, aviso="Não entrega fundo transparente de verdade.")
         elif quantidade > 10:
             itens[0].update(cabe=False, aviso="Até 10 imagens por envio.")
+    return _fechar(itens, tipo, quantidade)
+
+
+def _fechar(itens: list, tipo: str, quantidade: int) -> dict:
+    """Order the options, pick the suggestion and say why."""
     bons = [x for x in itens if x["cabe"]]
     # What the plan includes comes first, then what asks for an ok, then credits. Inside each, the one with more left.
     escolha = max(bons, key=lambda x: (not x.get("creditos"), not x.get("pede_ok"), x["livre"] or 0, x.get("creditos", 0)), default=None)
@@ -172,7 +232,9 @@ def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segun
     elif escolha.get("creditos"):
         motivo = "O que está incluso não atende este pedido. Este gasta crédito."
     elif escolha.get("pede_ok"):
-        motivo = "O Gemini e o Flow não atendem agora. Este pede seu ok."
+        motivo = "O que não pede ok não atende agora. Este pede."
+    elif escolha["livre"] is None:
+        motivo = "Já vem no plano. O saldo eu não consegui ver."
     elif len(bons) == 1:
         motivo = "É o que atende e tem espaço agora."
     else:
@@ -185,7 +247,7 @@ def texto(menu: dict, lido: str = "") -> str:
     """Ready to paste in any chat. Plain lines and numbers, no table and no window."""
     n, video = menu["quantidade"], menu["tipo"] == "video"
     if n == 1:
-        peca = "este vídeo" if video else "esta imagem"
+        peca = {"video": "este vídeo", "narracao": "esta narração", "musica": "esta música"}.get(menu["tipo"], "esta imagem")
     else:
         peca = f"estes {n} vídeos" if video else f"estas {n} imagens"
     linhas = [f"Onde você quer criar {peca}?", ""]
@@ -193,7 +255,7 @@ def texto(menu: dict, lido: str = "") -> str:
         gasto = x["gasta"] if x["certeza"] == "desconhecido" else f"gasta {x['gasta']}"
         if x["certeza"] == "estimado":
             gasto += " (estimado)"
-        resta = "saldo sem leitura" if "não consegui" in x["resta"] else f"resta {x['resta']}"
+        resta = "não sei o saldo" if "não consegui" in x["resta"] else x["resta"] if "sem limite" in x["resta"] else f"resta {x['resta']}"
         frases = [f"gasta {x['creditos']} de {x['resta']}" if x.get("sobra") else f"{gasto}, {resta}"]
         if x.get("duracao"):
             frases.append(f"Sai com {x['duracao']}")
@@ -207,7 +269,7 @@ def texto(menu: dict, lido: str = "") -> str:
     lida = next((x["lido"] for x in menu["opcoes"] if x.get("lido")), None)
     if lida:
         nota = f" O saldo do Vids é da tela dele, lido em {time.strftime('%d/%m às %H:%M', time.localtime(lida))}."
-    linhas += ["", fim, "", "Responda com o número." + (f" Li os saldos às {lido}." if lido else "") + nota]
+    linhas += ["", fim, "", "Responda com o número." + (f" Li os saldos às {lido}." if lido and any("não consegui" not in x["resta"] for x in menu["opcoes"]) else "") + nota]
     return "\n".join(linhas)
 
 

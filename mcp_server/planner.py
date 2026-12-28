@@ -30,6 +30,10 @@ VIDS_AI = Option("Vids com IA", "geracao", ("vids_inspecionar", "vids_editar"),
                  "Conferir a configuração do painel e aprovar um único envio.")
 VIDS_VIDEO = Option("Vids vídeo", "geracao", ("vids_gerar_video",),
                     "500 segundos por mês no AI Pro, com o saldo lido na tela do Vids. Incluso no plano.", "Um clipe de 3 a 15 s em MP4.")
+VIDS_VOZ = Option("Vids narração", "geracao", ("vids_gerar_narracao",),
+                  "Sem limite no AI Pro, sem chave.", "Uma fala de até 2.500 caracteres em arquivo.")
+VIDS_MUSICA = Option("Vids música", "geracao", ("vids_gerar_musica",),
+                     "50 clipes de 30 s ou 20 músicas por mês no AI Pro.", "Uma trilha em arquivo.")
 AGY_IMAGE = Option("Antigravity imagem", "geracao", ("antigravity_generate_image",),
                    "Cota própria, limite de imagens não aparece. Ok a cada envio.", "Rascunho em cerca de 1K.")
 MENU = Option("Onde criar", "leitura", ("google_onde_criar",),
@@ -71,8 +75,8 @@ ROUTES = {
     "video": (MENU, LOCAL, VIDS, GEM_VIDEO, VIDS_VIDEO, FLOW_VIDEO, STUDIO),
     "edicao": (LOCAL, VIDS, Option("Flow edição", "geracao", ("flow_edit_video", "flow_extend_video"),
              "Altera o histórico do item e pode consumir créditos.", "Editar ou prolongar uma tomada.")),
-    "musica": (LOCAL, STUDIO, VIDS_AI, Option("Flow Music", "geracao", ('google_barras', 'labs_status', 'labs_painel', 'flow_music_biblioteca', 'flow_music_criar'), "Leitura sem geração. Envio separado com confirmação e verificação de cota.", "Listar faixas ou preparar trilha.")),
-    "voz": (LOCAL, VIDS_AI, API_TTS, external("AI Studio voz", "Inspecionar o painel de voz sem gerar.")),
+    "musica": (MENU, LOCAL, VIDS_MUSICA, STUDIO, Option("Flow Music", "geracao", ('google_barras', 'labs_status', 'labs_painel', 'flow_music_biblioteca', 'flow_music_criar', 'flow_music_baixar'), "Leitura sem geração. Envio separado com confirmação e verificação de cota.", "Listar faixas ou preparar trilha.")),
+    "voz": (MENU, LOCAL, VIDS_VOZ, API_TTS, external("AI Studio voz", "Inspecionar o painel de voz sem gerar.")),
     "legendas": (LOCAL, VIDS, external("AI Studio transcrição", "Inspecionar suporte a tempos e falantes.")),
     "revisao": (REVIEW, API_WATCH, external("Stax", "Desenhar avaliação de prompts, sem executar lotes.")),
     "site": (CLI, Option("Stitch", "geracao", ('google_barras', 'labs_status', 'labs_painel', 'stitch_projeto', 'stitch_design'), "Leitura sem geração. Envio separado com confirmação e verificação de cota.", "Inspecionar projeto ou propor design."),

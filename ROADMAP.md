@@ -1,11 +1,16 @@
 # Roadmap
 
+## 2.11.0 · Mais motores do Google
+
+- Feito e testado em páginas simuladas: narração, música e imagem no Vids, criar e baixar no Flow Music, menu para narração e música, vídeo demorado do Gemini.
+- [ ] Ler os botões reais com `scripts/teste_real.py ler` e fazer o [teste curto](docs/TESTE-CURTO.md).
+- [ ] Próximos: música no app Gemini e resumo em áudio do NotebookLM. Motivos em [PLANO.md](skills/google-flow/references/PLANO.md).
+
 ## 2.10.0 · Usar o plano inteiro
 
 - Feito e testado sem rede: menu com saldo, gasto e sugestão, vídeo no Vids, imagem no Antigravity, envio adiado no Gemini, modo celular e tetos pelo chat.
-- [x] Teste real no Windows em 27/12/2026: tela de vídeo do Gemini, vídeo de 3 s em 720p no Vids e uma imagem no Antigravity. Falta 1080p no Vids. Passos em [TESTE-CURTO.md](docs/TESTE-CURTO.md).
+- [x] Teste real no Windows em 27/12/2026: tela de vídeo do Gemini, vídeo de 3 s em 720p no Vids e uma imagem no Antigravity. 1080p no Vids também passou, com 8 s.
 - [x] Vids conta como incluso no plano, porque gastou só os segundos da franquia. Antigravity segue pedindo ok a cada imagem.
-- [ ] Próximos: narração do Vids, download do Flow Music. Ordem em [PLANO.md](skills/google-flow/references/PLANO.md).
 
 ## 2.9.0 · Aprovar pelo celular
 

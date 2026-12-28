@@ -30,6 +30,7 @@ Toda falha das ferramentas de geração volta com `tipo`, `enviado` e `o_que_faz
 | Prolongar impede o conserto | não | Dividir este vídeo faria o Flow cobrar o prolongamento de novo. | Corte o trecho no video_compose, sem custo, ou conserte uma versão sem Prolongar. |
 | Marcação sem objeto | não | O Flow não achou objeto no ponto marcado. | Mova o ponto para o centro do objeto, ou use só instruction descrevendo o que mudar. |
 | Aprovação dentro do Muse | incerto | O muse.ai espera um clique da pessoa. | Peça que ela aprove no muse.ai. Nunca aprove por ela. Depois confira a conversa antes de repetir. |
+| Vídeo perdido no Gemini | sim | Passou muito tempo e o chat não tem vídeo. | Mostre o link do chat à pessoa. Só ela decide se gera de novo, porque gasta cota outra vez. |
 | Sem pendência | incerto | Não há arquivo pronto para baixar aqui. | Confira flow_queue ou gemini_recuperar(listar=true). Espere alguns minutos se o pedido é recente. |
 | Perfil ocupado | não | Outro chat está usando o mesmo Edge dedicado. | Espere a outra tarefa terminar. Não abra outro navegador nem encerre processos. |
 | Botão mudou no site | não | O Google mudou a tela, ou a página carregou pela metade. | Chame google_conferir_tela para ver o que falta. Se repetir, avise a pessoa e registre o nome do botão. Não insista. |

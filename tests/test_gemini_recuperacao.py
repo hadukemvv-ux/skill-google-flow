@@ -72,6 +72,20 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(r["recuperado"]); self.assertEqual(g.pending(), [])
         self.assertIsNone(await self.o.page.evaluate("window.sent ?? null"))
 
+    async def test_slow_video_is_a_wait_and_is_found_later_without_sending(self):
+        self.html = page_html("", answer=False)
+        async def modo(_): await self.o._open_chat()
+        with patch.object(self.o, "_video_mode", modo):
+            r = await self.o.generate_video("smoke", timeout_s=6)
+        self.assertEqual((r["status"], r["enviado"], r["chat_url"], r["files"]), ("pending", "sim", CHAT, []))
+        self.assertIn("Não gere de novo", r["proximo"]); self.assertEqual(await self.o.page.evaluate("window.sent"), 1)
+        self.assertEqual(g.pending()[0]["tipo"], "video")
+        r = await self.o.recover_media(CHAT, wait_s=2)
+        self.assertEqual((r["status"], r["envios"]), ("pending", 0)); self.assertIsNone(await self.o.page.evaluate("window.sent ?? null"))
+        velho = {**g.pending()[0], "at": g.time.time() - 7200}
+        g._set_pending(CHAT, velho)
+        with self.assertRaisesRegex(d.FlowError, "pode ter se perdido"): await self.o.recover_media(CHAT, wait_s=2)
+
     async def test_three_images_in_one_request(self):
         imgs = "".join(f'<img src="https://lh3.googleusercontent.com/gg/tok{i}=s512">' for i in range(3))
         self.html = page_html(imgs, answer=False)

@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 69 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 73 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Depois do sinal de igual vem o valor padrão. A descrição de cada ferramenta no cliente traz os valores aceitos. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -20,8 +20,9 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `flow_generate_images` | — | `prompts`, `specs`, `aspect="16:9"`, `resolution="2K"`, `pasta` |
 | `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `budget`, `defer=false` |
 | `flow_login` | — | — |
+| `flow_music_baixar` | — | `titulo`, `formato="mp3"`, `posicao=1` |
 | `flow_music_biblioteca` | — | `filtro` |
-| `flow_music_criar` | `sessao`, `comando` | `executar=false` |
+| `flow_music_criar` | — | `sessao`, `comando`, `executar=false`, `formato="mp3"`, `esperar_s=300` |
 | `flow_queue` | — | `budget_id` |
 | `flow_quota` | — | — |
 | `flow_zoom_out` | `file` | `amount=0.7`, `instruction`, `pasta`, `executar=false` |
@@ -73,5 +74,8 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `vids_criar` | `nome` | `formato="horizontal"`, `executar=false` |
 | `vids_editar` | `documento`, `passos` | `executar=false`, `geracao_autorizada=false` |
 | `vids_exportar` | `documento` | `formato="mp4"`, `executar=false` |
+| `vids_gerar_imagem` | `comando` | `aspect="16:9"`, `documento`, `executar=false`, `conferir_tela=false` |
+| `vids_gerar_musica` | `comando` | `duracao="30s"`, `documento`, `executar=false`, `conferir_tela=false` |
+| `vids_gerar_narracao` | `texto` | `voz="Mata"`, `documento`, `executar=false`, `conferir_tela=false` |
 | `vids_gerar_video` | — | `prompt`, `spec`, `aspect="9:16"`, `segundos=8`, `resolucao="720p"`, `references`, `documento`, `dry_run=true`, `conferir_tela=false` |
 | `vids_inspecionar` | `documento` | `painel`, `menu`, `foto=true`, `aba` |

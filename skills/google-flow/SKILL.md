@@ -45,12 +45,18 @@ Dúvidas comuns nesses passos:
 | Vídeo que termina na foto do produto | `flow_frames_video` | créditos do Flow |
 | Vídeo simples sem gastar crédito | `gemini_generate_video` | janela do Gemini, uns 15% por vídeo |
 | Vídeo com duração escolhida, de 3 a 15 s | `vids_gerar_video` | segundos do Vids, 500 por mês no AI Pro |
+| Narração em arquivo, sem chave | `vids_gerar_narracao` | nada, sem limite no AI Pro |
+| Música de 30 s ou completa | `vids_gerar_musica` | 1 dos 50 clipes ou das 20 músicas do mês no Vids |
+| Música com mais controle | `flow_music_criar`, e `flow_music_baixar` para uma que já existe | créditos do Flow Music, com ok. Baixar é grátis |
+| Imagem dentro de um Vids, sem arquivo | `vids_gerar_imagem` | 1 das 30 do mês no Vids |
 | Rascunho de imagem fora do Flow e do Gemini | `antigravity_generate_image` | cota do Antigravity, com ok a cada envio |
 | Vídeo com pessoa mostrando o produto | `muse_generate_video`, veja [MUSE.md](references/MUSE.md) | cota do Muse |
 | Juntar clipes, legenda, música, logo | `video_compose` | nada, é local |
 | Editar no Google Vids | `vids_editar`, veja [VIDS.md](references/VIDS.md) | nada, salvo geração com IA |
 
 O que cada serviço dá por mês está em [PLANO.md](references/PLANO.md). Pedidos prontos para copiar estão em [EXEMPLOS.md](references/EXEMPLOS.md). Se algo falhar, leia `enviado` e `o_que_fazer` na resposta e siga [ERROS.md](references/ERROS.md). Com `enviado: "sim"`, recupere o arquivo. Nunca gere de novo.
+
+Se a pessoa não disse onde quer criar, chame `google_onde_criar` com tipo imagem, video, narracao ou musica. Vídeo do Gemini que volta com `status: "pending"` ainda está sendo feito: avise e use `gemini_recuperar` minutos depois.
 
 ## Estúdios do Google Labs
 

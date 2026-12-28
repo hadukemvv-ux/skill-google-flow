@@ -56,7 +56,7 @@ class Menu(unittest.TestCase):
     def test_nothing_read_never_breaks_and_never_suggests(self):
         for tipo in ("video", "imagem"):
             m = menu.montar(tipo, {}, {}, agora=T)
-            self.assertIn("saldo sem leitura", menu.texto(m))
+            self.assertIn("não sei o saldo", menu.texto(m))
         vazio = {}; menu.ler_vids(vazio, 0, T); self.assertIsNone(menu.montar("video", {}, vazio, agora=T)["sugestao"])
 
     def test_images(self):
@@ -89,7 +89,7 @@ class Menu(unittest.TestCase):
 
     def test_vids_without_reading_says_unknown(self):
         t = menu.texto(menu.montar("video", LIDO, {}, agora=T))
-        self.assertIn("gasta 8 s (estimado), saldo sem leitura", t); self.assertIn("Não sei quanto resta", t); self.assertNotIn("resta 500", t)
+        self.assertIn("gasta 8 s (estimado), não sei o saldo", t); self.assertIn("Não sei quanto resta", t); self.assertNotIn("resta 500", t)
 
     def test_antigravity_answer_without_image_is_not_uncertain(self):
         import erros
@@ -134,7 +134,7 @@ class Casa(unittest.IsolatedAsyncioTestCase):
             um = await server.google_onde_criar("video"); await server.google_onde_criar("imagem"); await server.google_onde_criar("imagem")
             self.assertEqual((r.call_count, a.call_count), (2, 1)); self.assertIn("1. **Gemini (sugestão):**", um["texto"])
             menu.esquecer_leitura(); await server.google_onde_criar("video"); self.assertEqual(r.call_count, 4)
-        self.assertIn("error", await server.google_onde_criar("musica")); self.assertIn("error", await server.google_onde_criar("video", 0))
+        self.assertIn("error", await server.google_onde_criar("texto")); self.assertIn("error", await server.google_onde_criar("video", 0))
 
     async def test_a_failed_reading_is_shown_and_not_kept(self):
         async def run(cls, *a, **k): return {"error": "Não está logado"} if cls is server.Flow else {"gemini": GEM}

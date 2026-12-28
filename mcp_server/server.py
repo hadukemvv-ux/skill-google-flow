@@ -782,13 +782,21 @@ async def google_onde_criar(tipo: str = "video", quantidade: int = 1, segundos: 
     """O menu "onde você quer criar?". Chame ANTES de gerar, sempre que a pessoa não disse o serviço. Lê os saldos do Flow,
     do Gemini, do Google Vids e do Antigravity e devolve `texto`, pronto para mostrar no chat e no celular: cada
     serviço com o que resta, o que este pedido gasta, quando renova e uma sugestão. Copie o texto inteiro e espere o número.
-    tipo: imagem ou video. segundos: duração desejada do vídeo. resolucao: 1K ou 2K, só para imagem.
+    tipo: imagem, video, narracao ou musica. segundos: duração desejada do vídeo ou da música (até 30 é clipe, mais que isso é música completa). resolucao: 1K ou 2K, só para imagem.
     referencias: quantas fotos vão junto. quadro_final: o vídeo precisa terminar numa foto exata.
     transparente: imagem sem fundo. atualizar=true relê os saldos (as leituras valem 10 minutos).
     Não envia, não reserva e não gasta. Depois use a `ferramenta` da opção escolhida. Se ela escolheu uma opção que
     mostrava créditos, essa resposta é o ok para aquele valor: use as palavras dela em google_ok."""
+    if tipo in ("narracao", "musica"):
+        lido = {}
+        if tipo == "musica":
+            import labs_quota
+            lido["flow_music"] = (await labs_quota.read("flow_music")).get("flow_music", {})
+        r = menu.montar_som(tipo, lido, _load_state(), segundos=segundos if type(segundos) is int and segundos > 0 else 30)
+        return {"texto": menu.texto(r, time.strftime("%H:%M") if tipo == "musica" else ""), **r,
+                "proximo": "Mostre texto como está. Com o número, chame a ferramenta da opção. Não escolha pela pessoa."}
     if tipo not in ("imagem", "video"):
-        return erros.explicar("tipo deve ser imagem ou video.")
+        return erros.explicar("tipo deve ser imagem, video, narracao ou musica.")
     if type(quantidade) is not int or not 1 <= quantidade <= 20 or type(segundos) is not int or not 1 <= segundos <= 60:
         return erros.explicar("quantidade deve ser de 1 a 20 e segundos de 1 a 60.")
     if resolucao.upper() not in ("1K", "2K"):
@@ -841,6 +849,8 @@ async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspe
     them); with references the command describes only motion (the image rules). No end frame:
     for an exact final product shot use flow_frames_video. Takes ~1-4 min. Confirm with the user
     first; dry_run is a local plan and sends nothing. Each call creates a chat in Gemini.
+    If the video is slow it answers status=pending with the chat link: Gemini keeps working, so collect it later with
+    gemini_recuperar and never send it again.
     defer=true sends and returns as soon as the chat has an address, without waiting for the file: collect it
     minutes later with gemini_recuperar(chat_url). Use it when the client gives up on long calls."""
     final, err = _refine(prompt, spec, "video", anchored=bool(references))
@@ -854,7 +864,7 @@ async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspe
 async def gemini_recuperar(chat_url: str = "", listar: bool = False) -> list:
     """Baixa a imagem ou o vídeo de um chat do Gemini que JÁ EXISTE, sem enviar nada, sem gastar cota
     e sem gerar de novo. Use sempre que uma geração do Gemini falhar depois do envio. Sem chat_url,
-    usa o pedido pendente mais recente do projeto atual. listar=true só mostra os pendentes (sem rede)."""
+    usa o pedido pendente mais recente do projeto atual. Vídeo ainda em produção volta com status=pending: tente mais tarde. listar=true só mostra os pendentes (sem rede)."""
     import gemini_driver
     try:
         waiting = [p for p in gemini_driver.pending() if p.get("projeto") == pastas.project()]
@@ -1279,6 +1289,8 @@ def google_opcoes() -> dict:
 
 from vids_driver import register as register_vids
 register_vids(mcp, Image, _with_previews)
+import vids_som
+vids_som.register(mcp, _with_previews)
 from studio import register as register_studio
 register_studio(mcp)
 import quota_readers

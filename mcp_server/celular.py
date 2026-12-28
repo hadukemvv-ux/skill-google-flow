@@ -25,6 +25,7 @@ CREDITOS_DIA, SEM_PRECO_DIA = 100, 5
 PADRAO = {"dia": 60, "mes": 600, "ciclo": 500}
 # Entram na franquia do plano e o próprio driver recusa se a tela mostrar custo ou cobrança extra.
 INCLUSOS = {"Flow generate_image", "Flow edit_image", "Gemini generate_image", "Gemini generate_video", "Vids generate_video",
+            "Vids generate_narracao", "Vids generate_musica", "Vids generate_imagem",
             "Muse generate_image", "Muse generate_video"}
 SALDOS = {"saldo", "restara"}  # mudam sozinhos entre o pedido e o envio
 # "não quero mais a janela" is a yes here, so the words must name what changes instead of only lacking a "não".
