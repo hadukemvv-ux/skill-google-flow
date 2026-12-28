@@ -86,6 +86,17 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         g._set_pending(CHAT, velho)
         with self.assertRaisesRegex(d.FlowError, "pode ter se perdido"): await self.o.recover_media(CHAT, wait_s=2)
 
+    async def test_late_refusal_is_told_and_leaves_the_queue(self):
+        for frase in ("Can't generate your video. Try another prompt", "Can’t generate your video. Try another prompt", "Não foi possível gerar o seu vídeo. Tente outro comando."):
+            self.html = page_html("", answer=False).replace("A sua imagem está pronta. Editar", frase.replace("'", "\\'"))
+            g._set_pending(CHAT, {"chat_url": CHAT, "tipo": "video", "pedido": "x", "projeto": "p", "at": int(g.time.time())})
+            with self.subTest(frase), self.assertRaisesRegex(d.FlowError, "não gerou o vídeo"): await self.o.recover_media(CHAT, wait_s=1)
+            self.assertEqual(g.pending(), [])
+        r = server.erros.explicar("O Gemini não gerou o vídeo: x", recuperando="sim")
+        self.assertEqual(r["enviado"], "sim"); self.assertNotIn("repita só o download", r["o_que_fazer"])
+        for frase in ("Creating your video. You can't close this yet, it takes a while", "Vídeos Helium Vertical Formato"):
+            self.assertFalse(g._video_refused(frase))
+
     async def test_three_images_in_one_request(self):
         imgs = "".join(f'<img src="https://lh3.googleusercontent.com/gg/tok{i}=s512">' for i in range(3))
         self.html = page_html(imgs, answer=False)

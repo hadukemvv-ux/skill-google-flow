@@ -104,6 +104,9 @@ def explicar(mensagem: str, clicou: bool | None = None, recuperando: str = "") -
     recuperando: SIM or INCERTO when the call only downloads something requested earlier. It never answers
     "não", because an agent would read that as leave to generate again."""
     r = _pela_mensagem(mensagem)
+    if recuperando and r["tipo"] == "Recusa do serviço":  # there is no file to try again
+        r["enviado"] = SIM
+        return r
     if recuperando:
         if r["enviado"] != SIM:
             r["enviado"] = recuperando

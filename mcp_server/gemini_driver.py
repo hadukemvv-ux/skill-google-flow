@@ -65,6 +65,9 @@ RX_CHAT = re.compile(r"^https://gemini\.google\.com/(?:u/\d+/)?app/[0-9a-zA-Z_-]
 RX_ANY_DL = re.compile(r"transferir|baixar|descarregar|download", re.I)
 RX_MORE = re.compile(r"^\s*(mais opções|more options)\s*$", re.I)
 PENDING_DAYS = 7
+RX_VIDEO_NO = re.compile(r"can(?:[’']|no)t|couldn[’']t|unable to|n[aã]o (?:consigo|consegui|posso|foi poss[ií]vel)|limite|limit reached|"
+                         r"try (?:another prompt|again)|tent[ea] (?:novamente|outr[oa])|experimente outr[oa]", re.I)
+RX_VIDEO_BUSY = re.compile(r"a (?:criar|gerar)\b|creating|generating|gerando|criando", re.I)
 VIDEO_SLOW_MIN = 60  # after this long without a player, the request was probably dropped
 # Newest answer only. The host filter leaves out avatars, icons and web-search thumbnails.
 JS_MEDIA = """() => {
@@ -126,6 +129,11 @@ def _original_size(url: str) -> str:
     return f"{head}/{last.split('=', 1)[0]}=s0"
 
 
+def _video_refused(said: str) -> bool:
+    """Gemini can refuse many minutes after it accepted, for example "Can't generate your video. Try another prompt"."""
+    return len(said) > 20 and bool(RX_VIDEO_NO.search(said)) and not RX_VIDEO_BUSY.search(said)
+
+
 def pending() -> list[dict]:
     limit = time.time() - PENDING_DAYS * 86400
     return [p for p in _load_state().get("gemini_pending", []) if p.get("at", 0) > limit]
@@ -158,6 +166,14 @@ class Gemini(Flow):
                                "quantidade": self._wanted[0], "transparente": self._wanted[1]})
         except Exception:
             pass  # a busy state file must not interrupt a request already sent
+
+    def _forget(self) -> None:
+        """A refused request has no file to wait for."""
+        if self._tracked:
+            try:
+                _set_pending(self._tracked, None)
+            except Exception:
+                pass  # a busy state file must not hide the refusal
 
     def _working(self, minutes: int | None = None) -> dict:
         since = f" O pedido saiu há {minutes} min." if minutes is not None else ""
@@ -318,8 +334,10 @@ class Gemini(Flow):
         while not (media := await page.evaluate(JS_MEDIA)):
             if time.monotonic() > deadline:
                 said = (await self._last_response_text())[:300]
-                refused = re.search(r"n[aã]o (consigo|posso)|can't|cannot|limite|limit reached|tente novamente|try again", said, re.I)
-                if note.get("tipo") == "video" and not refused:
+                if note.get("tipo") == "video" and _video_refused(said):
+                    self._forget()
+                    raise FlowError("O Gemini não gerou o vídeo e o pedido saiu da lista de pendentes: " + said)
+                if note.get("tipo") == "video":
                     minutes = max(0, int((time.time() - note["at"]) / 60))
                     if minutes < VIDEO_SLOW_MIN:
                         return {**self._working(minutes), "envios": 0}
@@ -562,8 +580,8 @@ class Gemini(Flow):
             if src:
                 break
             said = await self._last_response_text()
-            if re.search(r"n[aã]o (consigo|posso)|can't|cannot|limite|limit reached|tente novamente", said, re.I) \
-                    and len(said) > 20 and not re.search(r"a criar|creating|gerando", said, re.I):
+            if _video_refused(said):
+                self._forget()
                 raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
         if not src:
             if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
