@@ -86,6 +86,25 @@ class TestInstaller(unittest.TestCase):
             path.write_bytes(changed)
             with self.assertRaises(app.Problem): app.plan_files(["claude"])
 
+    def test_untouched_old_version_updates_even_out_of_the_receipt(self):
+        path = app.SERVER.parent / "creations.py"; path.parent.mkdir(parents=True)
+        old = b"versao antiga\n"
+        with patch.object(app, "published", side_effect=lambda p, data: data == old):
+            path.write_bytes(old); self.assertIn(path, app.plan_files([]))
+            path.write_bytes(old + b"minha edicao\n")
+            with self.assertRaises(app.Problem): app.plan_files([])
+
+    def test_published_list_knows_real_versions_and_not_edits(self):
+        known = json.loads((app.ROOT / "installer/publicados.json").read_text("utf-8"))
+        self.assertGreater(len(known["server.py"]), 5); self.assertGreater(len(known["creations.py"]), 1)
+        self.assertFalse(app.published(Path("creations.py"), b"# local")); self.assertFalse(app.published(Path("outro.py"), b""))
+
+    def test_equal_files_enter_the_receipt(self):
+        path = app.SERVER.parent / "creations.py"; path.parent.mkdir(parents=True)
+        path.write_bytes((app.ROOT / "mcp_server/creations.py").read_bytes())
+        plan = app.plan_files([]); self.assertNotIn(path, plan)
+        self.assertIn(str(path), json.loads(plan[app.RECEIPT][1])["files"])
+
     def test_rollback_and_concurrent_change(self):
         app.CODEX.mkdir(parents=True)
         app.CONFIG.write_bytes(b"original")

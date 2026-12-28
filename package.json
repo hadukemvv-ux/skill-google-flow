@@ -21,6 +21,7 @@
     "ROADMAP.md",
     "GUIA-PROPOSTAS.md",
     "installer/install.py",
+    "installer/publicados.json",
     "installer/clients.py",
     "installer/probe.py",
     "mcp_server/*.py",

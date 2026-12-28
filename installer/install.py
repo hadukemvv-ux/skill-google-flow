@@ -69,6 +69,21 @@ def skill(agent):
     return text.encode("utf-8")
 
 
+def document(name, data):
+    """Links that work next to the installed skill. Other files are copied as they are."""
+    if name in ("APRENDIZADOS.md", "FINDINGS.md"):
+        return data.replace(b"](skills/google-flow/SKILL.md)", b"](../SKILL.md)")
+    if name == "FERRAMENTAS.md":
+        return data.replace(b"../skills/google-flow/references/", b"")
+    return data
+
+
+def published(path, data):
+    """An untouched copy of a version already released. Older installs left some of them out of the receipt."""
+    known = json.loads((ROOT / "installer/publicados.json").read_text("utf-8"))
+    return digest(data) in known.get(path.name, ())
+
+
 def payload(agents, registry=None):
     registry = registry or clients()
     files = {}
@@ -84,9 +99,8 @@ def payload(agents, registry=None):
         for name in ("ESTUDIOS.md", "LABS-CLI.md", "LIMITES.md", "VIDS.md", "CENTRAL.md", "EXEMPLOS.md", "ERROS.md", "MUSE.md", "PRODUTO.md", "PLANO.md"):
             files[dest / "references" / name] = (ROOT / "skills/google-flow/references" / name).read_bytes()
         for name in ["APRENDIZADOS.md", "FINDINGS.md"]:
-            files[dest / "references" / name] = (ROOT / name).read_bytes().replace(b"](skills/google-flow/SKILL.md)", b"](../SKILL.md)")
-        tools = (ROOT / "docs/FERRAMENTAS.md").read_text("utf-8").replace("../skills/google-flow/references/", "")
-        files[dest / "references" / "FERRAMENTAS.md"] = tools.encode("utf-8")
+            files[dest / "references" / name] = document(name, (ROOT / name).read_bytes())
+        files[dest / "references" / "FERRAMENTAS.md"] = document("FERRAMENTAS.md", (ROOT / "docs/FERRAMENTAS.md").read_bytes())
     return files
 
 
@@ -109,15 +123,17 @@ def plan_files(agents, registry=None):
     for path, new in payload(agents, registry).items():
         old = read(path)
         if old is not None and digest(old) == digest(new):
+            hashes[str(path)] = digest(new)  # keep it on record, or the next update takes it for a local edit
             continue
         if (path == CLAUDE / "skills/google-flow/SKILL.md" and old is not None
                 and digest(old) == digest((ROOT / "skills/google-flow/SKILL.md").read_bytes())):
             continue  # Preserve a manually maintained Claude skill.
-        if old is not None and hashes.get(str(path)) != digest(old) and not absorbed(old, new, hashes.get(str(path))):
+        known = hashes.get(str(path))
+        if old is not None and known != digest(old) and not absorbed(old, new, known) and not published(path, old):
             raise Problem(f"Arquivo diferente preservado: {path}. Confira a alteração local antes de instalar.")
         changes[path] = (old, new)
         hashes[str(path)] = digest(new)
-    if changes:
+    if changes or hashes != receipt.get("files", {}):
         content = json.dumps({"version": VERSION, "files": hashes}, indent=2).encode()
         changes[RECEIPT] = (previous, content)
     return changes
