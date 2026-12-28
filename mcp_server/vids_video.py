@@ -19,8 +19,8 @@ RX_TAB = re.compile(r"^\s*(criar|create)\s*$", re.I)
 RX_CONFIG = re.compile(r"^(defini[cç][oõ]es de gera|configura[cç][oõ]es de gera|generation settings)", re.I)
 RX_DURATION = re.compile(r"dura[cç][aã]o|duration", re.I)
 RX_ONE = re.compile(r"^(x|×)?1( varia[cç][aã]o| variation)?$", re.I)
-RX_LEFT = re.compile(r"(\d[\d.,]*)\s*(?:segundos|seconds)\s*(?:restantes|remaining|left)", re.I)
-RX_USES = re.compile(r"(?:vai usar|will use)\s*(\d+)\s*(?:segundos?|seconds?)", re.I)
+RX_LEFT = re.compile(r"(\d[\d.,]*)\s*(?:segundos?|seg\.?|seconds?|secs?\.?)\s*(?:restantes?|remaining|left)", re.I)
+RX_USES = re.compile(r"(?:vai usar|will use)\s*(\d+)\s*(?:seg|sec)", re.I)
 RX_ORIENT = {"16:9": re.compile(r"horizontal|paisagem|landscape|16:9", re.I), "9:16": re.compile(r"vertical|retrato|portrait|9:16", re.I)}
 RX_INGREDIENTS = re.compile(r"ingredientes|ingredients", re.I)
 RX_UPLOAD = re.compile(r"carregar|fazer upload|upload", re.I)
@@ -117,11 +117,15 @@ class VidsVideo:
         await self._radio(dialog, RX_ONE, "1 variação")
         await self._resolucao(dialog, resolucao)
         slider = await self._need(dialog.get_by_role("slider", name=RX_DURATION), "a duração")
-        await slider.focus()
-        await p.keyboard.press("Home")
-        for _ in range(segundos - menu.VIDS_MIN):
-            await p.keyboard.press("ArrowRight")
-        lido = await slider.evaluate("e => e.getAttribute('aria-valuenow') ?? e.value")
+        for _ in range(3):  # the dialog redraws after each choice and can drop or delay a key
+            await slider.focus()
+            await p.keyboard.press("Home")
+            for _ in range(segundos - menu.VIDS_MIN):
+                await p.keyboard.press("ArrowRight")
+            await p.wait_for_timeout(500)
+            lido = await slider.evaluate("e => e.getAttribute('aria-valuenow') ?? e.value")
+            if lido and float(lido) == segundos:
+                break
         if not lido or float(lido) != segundos:
             raise FlowError(f"Não consegui escolher {segundos} s no Vids, a tela mostra {lido}. Nada enviado.")
         await p.wait_for_timeout(400)

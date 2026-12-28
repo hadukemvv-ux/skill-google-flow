@@ -16,11 +16,11 @@ PAGINA = """<div role=slider aria-valuemin=5 aria-valuemax=800 aria-valuenow=100
 <div role=dialog id=m aria-label="Definições de geração" hidden><button>Omni</button><button id=res>720p</button>
 <div role=radiogroup><button role=radio aria-checked=true>Horizontal</button><button role=radio aria-checked=false>Vertical</button></div>
 <div role=radiogroup><button role=radio aria-checked=false aria-label="1 variação">×1</button><button role=radio aria-checked=true aria-label="2 variações">×2</button></div>
-<input type=range min=3 max=15 value=10 aria-label="Duração do vídeo"><span id=uso></span><button>Tem __RESTAM__ segundos restantes</button></div>
+<input type=range min=3 max=15 value=10 aria-label="Duração do vídeo"><span id=uso></span><span>Tem __RESTAM__ seg. restantes</span><button aria-label="Tem __RESTAM__ segundos restantes"> </button></div>
 <div role=menu id=lista hidden><div role=menuitem>720p</div><div role=menuitem>1080p</div></div>
 <script>{window.envios=0;const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 const nome=()=>{const r=$$('#m [aria-checked=true]').map(e=>e.getAttribute('aria-label')||e.innerText),s=$('input').value;
-$('#uso').textContent=`${s} s A geração vai usar ${s} segundos`;$('#cfg').setAttribute('aria-label',`Definições de geração: Omni, ${$('#res').textContent}, ${r[0]}, ${r[1]}, ${s} segundos`)};
+$('#uso').textContent=`${s} s A geração vai usar ${s} seg.`;$('#cfg').setAttribute('aria-label',`Definições de geração: Omni, ${$('#res').textContent}, ${r[0]}, ${r[1]}, ${s} segundos`)};
 $('#cfg').onclick=()=>{$('#m').hidden=false;nome()};$('input').oninput=nome;$('#res').onclick=()=>$('#lista').hidden=false;
 $$('[role=menuitem]').forEach(i=>i.onclick=()=>{$('#res').textContent=i.innerText;$('#lista').hidden=true;nome()});
 $$('[role=radio]').forEach(r=>r.onclick=()=>{r.parentNode.querySelectorAll('[role=radio]').forEach(o=>o.setAttribute('aria-checked',o==r));nome()});
@@ -54,6 +54,12 @@ class Painel(unittest.IsolatedAsyncioTestCase):
         src = await v.gerar("um comando", 20)
         self.assertEqual((await v.baixar(src))[4:8], b"ftyp"); self.assertTrue(await v.inserir())
         self.assertEqual(await self.page.evaluate("[envios, window.preso]"), [1, 1])
+
+    async def test_a_dropped_key_is_pressed_again(self):
+        v = await self.abre()
+        await self.page.evaluate("document.querySelector('input').addEventListener('keydown', e => e.preventDefault(), {once: true})")
+        r = await v.preparar("um comando", "9:16", 3, "720p", None)
+        self.assertEqual(r["vai_usar"], 3); self.assertEqual(await self.page.evaluate("envios"), 0)
 
     async def test_missing_or_paid_button_never_sends(self):
         v = await self.abre(gerar="")
