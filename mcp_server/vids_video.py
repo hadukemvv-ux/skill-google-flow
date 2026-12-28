@@ -157,6 +157,18 @@ class VidsVideo:
             raise FlowError(f"Não consegui escolher as definições do Vids, a tela mostra: {rotulo}. Nada enviado.")
         return {"definicoes_na_tela": rotulo, "segundos_restantes": self.restam, "vai_usar": segundos}
 
+    async def preparar_de_novo(self, *args) -> dict:
+        """A new document can redraw the panel mid-way. Filling it sends nothing, so one more try is safe."""
+        from playwright.async_api import TimeoutError as Demorou
+        try:
+            return await self.preparar(*args)
+        except Demorou:
+            if self.enviado or args[-1]:  # references would be uploaded twice
+                raise
+            await self.p.keyboard.press("Escape")
+            await self.p.wait_for_timeout(2000)
+            return await self.preparar(*args)
+
     async def _radio(self, dialog, rx, nome: str) -> None:
         alvo = await self._need(dialog.get_by_role("radio", name=rx), nome)
         if not await alvo.is_checked():
@@ -244,7 +256,7 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
         link = vids_driver.target(p.url).split("?")[0]
         v = VidsVideo(p, f.ctx)
         try:
-            pronto = await v.preparar(prompt, aspect, segundos, resolucao, references)
+            pronto = await v.preparar_de_novo(prompt, aspect, segundos, resolucao, references)
             if so_conferir:
                 return {"tela": "vids_video", "envios": 0, "pronta": True, "documento": link, **pronto}
             src = await v.gerar(prompt)

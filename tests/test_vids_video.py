@@ -61,6 +61,18 @@ class Painel(unittest.IsolatedAsyncioTestCase):
         r = await v.preparar("um comando", "9:16", 3, "720p", None)
         self.assertEqual(r["vai_usar"], 3); self.assertEqual(await self.page.evaluate("envios"), 0)
 
+    async def test_a_slow_screen_is_filled_once_more_without_sending(self):
+        from playwright.async_api import TimeoutError as Demorou
+        v = await self.abre(); args = ("um comando", "9:16", 3, "720p")
+        with patch.object(v, "preparar", AsyncMock(side_effect=[Demorou("lento"), {"vai_usar": 3}])) as m:
+            self.assertEqual(await v.preparar_de_novo(*args, None), {"vai_usar": 3}); self.assertEqual(m.await_count, 2)
+        for refs, enviado in ((["foto.jpg"], False), (None, True)):
+            v.enviado = enviado
+            with patch.object(v, "preparar", AsyncMock(side_effect=Demorou("lento"))) as m:
+                with self.assertRaises(Demorou): await v.preparar_de_novo(*args, refs)
+                self.assertEqual(m.await_count, 1)
+        self.assertEqual(await self.page.evaluate("envios"), 0)
+
     async def test_missing_or_paid_button_never_sends(self):
         v = await self.abre(gerar="")
         with self.assertRaisesRegex(FlowError, "botão Gerar. Nada enviado"): await v.preparar("um comando", "9:16", 5, "720p", None)
