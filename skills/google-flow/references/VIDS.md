@@ -74,7 +74,8 @@ Exemplo de plano para documento autorizado com duas cenas
 - Sem `executar=true` é só plano. `conferir_tela=true` preenche tudo e para antes de gerar, mas cria um documento no Drive.
 - O Vids não tem botão de baixar som. A ferramenta pega o áudio que a página recebe. Se não conseguir e o documento for novo, exporta o vídeo e separa o som, sem recodificar. Nesse caso avisa se ele pode ter vindo cortado.
 - Em documento que já existia ela nunca exporta no lugar do som, porque o arquivo traria as outras cenas.
-- **Ainda sem teste numa conta real.** Os nomes da narração vieram da tela. Os de música e imagem vêm da ajuda oficial. Se um não bater, nada é enviado.
+- **Ainda não geraram numa conta real.** Os botões até o envio foram lidos na tela em 27/12/2026. O que vem depois segue a ajuda oficial. Se um não bater antes do envio, nada é enviado e a resposta traz `tela` com o que ela mostrou.
+- A resposta traz `tempos_s` por etapa. `google` é a espera pela geração, o resto é da skill.
 
 ## Franquia de vídeos com IA
 

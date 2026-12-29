@@ -23,11 +23,11 @@ A ajuda do Google tem dois números para vídeo no Vids: a tabela de limites diz
 | Vídeo no Vids | sim | conta real em 27/12/2026, 3 s em 720p e 8 s em 1080p |
 | Imagem no Gemini | sim | conta real |
 | Imagem no Antigravity | sim, em cerca de 1K e com ok a cada imagem | conta real, 1024x1024. O agy só cria por um subagente: se a pessoa tem regra sobre isso, cada imagem é uma exceção que ela autoriza |
-| Vídeo no Gemini | quando demora, a ferramenta avisa e recupera depois | o pedido real de 27/12/2026 passou de 8 minutos sem sair |
-| Narração no Vids | escrito | só página simulada |
-| Música no Vids | escrito | só página simulada |
-| Imagem no Vids | gera e fica no documento, sem arquivo | só página simulada. O Google diz que ela é para uso [apenas no Slides e no Vids](https://support.google.com/docs/answer/16091479) |
-| Flow Music | escrito, cria e baixa | só página simulada |
+| Vídeo no Gemini | quando demora, a ferramenta avisa e recupera depois | um vídeo saiu em 23/12/2026. Em 27/12/2026 o Google recusou dois pedidos sem dizer o motivo |
+| Narração no Vids | corrigido em 29/12/2026 | a primeira tentativa real, em 27/12/2026, parou na escolha da voz |
+| Música no Vids | corrigido em 29/12/2026 | parou antes do clique: um quadro cobria o botão |
+| Imagem no Vids | corrigido em 29/12/2026, fica no documento, sem arquivo | parou com o botão desligado. O Google diz que ela é para uso [apenas no Slides e no Vids](https://support.google.com/docs/answer/16091479) |
+| Flow Music | corrigido em 29/12/2026, cria e baixa | parou no menu da faixa |
 
 ## O que vale ligar depois
 

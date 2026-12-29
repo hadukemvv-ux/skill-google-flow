@@ -5,9 +5,11 @@ python scripts/teste_real.py tela-video   abre Criar vídeo no Gemini e para, se
 python scripts/teste_real.py tela-vids    preenche um vídeo no Vids e para antes de Gerar. Não gasta, mas cria um documento em branco
 python scripts/teste_real.py vids      1 vídeo de 3 s no Vids, 3 segundos do saldo do mês
 python scripts/teste_real.py agy       1 imagem no Antigravity
+python scripts/teste_real.py gratis    tudo o que não gasta: ler, as três telas do Vids e baixar uma música que já existe
+python scripts/teste_real.py gera      1 narração, 1 música e 1 imagem no Vids, só do que passou em gratis e uma vez só
 python scripts/teste_real.py menu-som  "onde você quer criar?" para narração e música, sem gastar
-python scripts/teste_real.py ler       lê os botões reais de narração, música e imagem do Vids e o menu de uma música no Flow Music. Não gera, mas cria um documento em branco
-python scripts/teste_real.py tela-musica   preenche a música no Vids e para antes de gerar
+python scripts/teste_real.py ler       confere a rede e os botões de Flow, Gemini, Vids e Flow Music contra o que o código espera. Não gera, mas cria um documento em branco
+python scripts/teste_real.py tela-narracao, tela-musica ou tela-imagem   preenche o painel do Vids e para antes de gerar
 python scripts/teste_real.py narracao  1 narração curta no Vids, sem limite no plano
 python scripts/teste_real.py musica    1 clipe de 30 s no Vids, 1 dos 50 do mês
 python scripts/teste_real.py imagem-vids   1 imagem dentro de um documento do Vids, 1 das 30 do mês
@@ -26,6 +28,8 @@ No modo celular os envios seguem pelo chat. Sem ele, a janela de aprovação abr
 import asyncio
 import json
 import sys
+import tempfile
+import time
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -58,41 +62,21 @@ def ferramenta(nome: str):
     return achadas[nome]
 
 
-async def ler():
-    """Names of the real controls, so the code can follow the screen and not the help page. Sends nothing."""
-    import labs_driver as labs
-    import vids_driver as vids
+REGISTRO = Path(tempfile.gettempdir()) / "teste-google-flow-2-11.json"
+GERA = {"narracao": "tela-narracao", "musica": "tela-musica", "imagem-vids": "tela-imagem"}
+
+
+async def varios(passos):
+    """One browser at a time. A step that fails is written down and the next one runs."""
     out = {}
-    async with vids.Flow(True) as f:
-        p = f.page
-        await vids.open_doc(p, "")
-        await vids.role(p, "button", "Crie um vídeo horizontal").click()
-        await p.get_by_text("Vídeo em branco", exact=True).click()
-        await vids.step(p, dict(acao="nome", valor="teste leitura de telas"), False)
-        for painel in ("narracao", "musica", "imagem"):
-            try:
-                side = await vids.panel(p, painel)
-                await p.wait_for_timeout(1500)
-                out["vids " + painel] = vids.clean(await side.aria_snapshot())
-            except Exception as e:
-                out["vids " + painel] = "falhou: " + str(e).splitlines()[0][:200]
-    try:
-        async with labs.session("flow_music", labs.BIBLIOTECA) as (p, r):
-            linhas = await labs._faixas(p, r)
-            out["flow music linhas"] = await linhas.count()
-            if out["flow music linhas"]:
-                linha = linhas.first
-                await linha.hover()
-                out["flow music botões da linha"] = await linha.locator("button").evaluate_all(
-                    "es => es.map(e => e.getAttribute('aria-label') || e.innerText.trim() || '(sem nome)')")
-                mais = linha.get_by_role("button", name=labs.RX_MAIS)
-                if await mais.count():
-                    await mais.last.click()
-                    await p.wait_for_timeout(1000)
-                    out["flow music menu"] = await p.locator("[role=menu]:visible").all_inner_texts()
-                    await p.keyboard.press("Escape")
-    except ValueError as e:
-        out["flow music"] = str(e)
+    for passo in passos:
+        t0 = time.monotonic()
+        try:
+            r = await main(passo)
+        except Exception as e:
+            r = {"error": f"{type(e).__name__}: {str(e)[:400]}"}
+        out[passo] = {"segundos": round(time.monotonic() - t0, 1), "resultado": r}
+        print(f"##### {passo}", json.dumps(out[passo], ensure_ascii=False, indent=1), flush=True)
     return out
 
 
@@ -105,17 +89,32 @@ async def main(passo: str):
     if passo in ("tela-vids", "vids"):
         return await ferramenta("vids_gerar_video")(spec=VIDEO_3S, aspect="9:16", segundos=3, resolucao="720p",
                                                     dry_run=False, conferir_tela=passo == "tela-vids")
+    if passo == "gratis":
+        r = await varios(["ler", "tela-narracao", "tela-musica", "tela-imagem", "baixar-musica"])
+        prontas = {k: bool(isinstance(r[t]["resultado"], dict) and r[t]["resultado"].get("pronta")) for k, t in GERA.items()}
+        ja = json.loads(REGISTRO.read_text())["gerados"] if REGISTRO.exists() else []
+        REGISTRO.write_text(json.dumps({"prontas": prontas, "gerados": ja}))
+        return {"pode_gerar": prontas}
+    if passo == "gera":
+        if not REGISTRO.exists():
+            raise SystemExit("Rode gratis antes.")
+        d = json.loads(REGISTRO.read_text())
+        fila = [k for k in GERA if d["prontas"].get(k) and k not in d["gerados"]]
+        REGISTRO.write_text(json.dumps({**d, "gerados": d["gerados"] + fila}))  # before the first send: a crash must not repeat it
+        await varios(fila)
+        return {"rodou": fila, "pulou": [k for k in GERA if k not in fila]}
     if passo == "menu-som":
         return [(await server.google_onde_criar(t))["texto"] for t in ("narracao", "musica")]
     if passo == "ler":
-        return await ler()
-    if passo == "narracao":
-        return await ferramenta("vids_gerar_narracao")("Hoje tem picanha na brasa. Vem pra cá!", executar=True)
+        import endpoints
+        return await endpoints.ler()
+    if passo in ("tela-narracao", "narracao"):
+        return await ferramenta("vids_gerar_narracao")("Hoje tem picanha na brasa. Vem pra cá!", executar=passo == "narracao", conferir_tela=passo == "tela-narracao")
     if passo in ("tela-musica", "musica"):
         return await ferramenta("vids_gerar_musica")("Instrumental curto de samba leve, violão e pandeiro, clima alegre, sem voz",
                                                      executar=passo == "musica", conferir_tela=passo == "tela-musica")
-    if passo == "imagem-vids":
-        return await ferramenta("vids_gerar_imagem")(FOTO.format(fundo=CENARIO), aspect="16:9", executar=True)
+    if passo in ("tela-imagem", "imagem-vids"):
+        return await ferramenta("vids_gerar_imagem")(FOTO.format(fundo=CENARIO), aspect="16:9", executar=passo == "imagem-vids", conferir_tela=passo == "tela-imagem")
     if passo == "baixar-musica":
         return await server.labs_driver.flow_music_baixar()
     if passo == "agy":

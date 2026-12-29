@@ -117,10 +117,8 @@ class LabSafety(unittest.IsolatedAsyncioTestCase):
         ]:
             with self.assertRaises(ValueError):
                 await labs.pomelli_perfil(url)
-        with self.assertRaises(ValueError):
-            await labs.flow_music_criar(
-                labs.URLS["flow_music"] + "song/abcdef", "Teste"
-            )
+        r = await labs.flow_music_criar(labs.URLS["flow_music"] + "song/abcdef", "Teste")
+        self.assertIn("sessão do Producer", r["error"])
         self.assertEqual(
             labs.canonical(
                 "stitch", labs.URLS["stitch"] + "projects/abcdef?key=private"

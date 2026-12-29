@@ -207,11 +207,15 @@ class VidsVideo:
         if RX_PAID.search(await botao.inner_text()) or await p.get_by_role("dialog").filter(has_text=RX_PAID).count():
             raise FlowError("O Vids pede crédito ou compra: abortei para não gastar. Nada enviado.")
         antes = set(await p.evaluate(JS_VIDEOS))
+        try:
+            await botao.click(trial=True, timeout=5000)
+        except Exception:
+            raise FlowError("O botão Gerar do Vids não ficou disponível para o clique. Nada enviado.") from None
         self.enviado = True
         await botao.click()
         fim = time.monotonic() + timeout_s
         while time.monotonic() < fim:
-            await p.wait_for_timeout(3000)
+            await p.wait_for_timeout(700)
             novos = [v for v in await p.evaluate(JS_VIDEOS) if v not in antes]
             if novos:
                 return novos[-1]
@@ -248,6 +252,10 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
     import vids_driver
     async with Flow(True) as f:
         p = f.page
+        tempos, t0 = {}, time.monotonic()
+        def marca(fase):
+            nonlocal t0
+            tempos[fase], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         await vids_driver.open_doc(p, documento)
         if not documento:
             await vids_driver.role(p, "button", "Crie um vídeo " + ("vertical" if aspect == "9:16" else "horizontal")).click()
@@ -255,13 +263,18 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
             await vids_driver.step(p, dict(acao="nome", valor=f"{pastas.project()} {time.strftime('%d-%m %H%M')}"), False)
         link = vids_driver.target(p.url).split("?")[0]
         v = VidsVideo(p, f.ctx)
+        marca("abrir")
         try:
             pronto = await v.preparar_de_novo(prompt, aspect, segundos, resolucao, references)
             if so_conferir:
                 return {"tela": "vids_video", "envios": 0, "pronta": True, "documento": link, **pronto}
+            marca("preparar")
             src = await v.gerar(prompt)
+            marca("google")
             data = await v.baixar(src)
+            marca("baixar")
             preso = await v.inserir()
+            marca("guardar_no_documento")
         except Exception as e:
             e.enviado, e.documento = v.enviado, link
             raise
@@ -272,7 +285,7 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
                         menu.ler_vids(state, v.restam)
                     if v.enviado:
                         menu.anotar_vids(state, segundos)
-        out = {"documento": link, "no_documento": preso, **pronto}
+        out = {"documento": link, "no_documento": preso, "tempos_s": tempos, **pronto}
         if data:
             slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "vids"
             out["files"] = [str(pastas.guardar(pastas.out_dir("video"), f"{time.strftime('%Y%m%d-%H%M%S')}_vids_{slug}", "mp4", data))]

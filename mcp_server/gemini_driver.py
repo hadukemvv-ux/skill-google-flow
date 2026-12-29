@@ -65,7 +65,7 @@ RX_CHAT = re.compile(r"^https://gemini\.google\.com/(?:u/\d+/)?app/[0-9a-zA-Z_-]
 RX_ANY_DL = re.compile(r"transferir|baixar|descarregar|download", re.I)
 RX_MORE = re.compile(r"^\s*(mais opções|more options)\s*$", re.I)
 PENDING_DAYS = 7
-RX_VIDEO_NO = re.compile(r"can(?:[’']|no)t|couldn[’']t|unable to|n[aã]o (?:consigo|consegui|posso|foi poss[ií]vel)|limite|limit reached|"
+RX_VIDEO_NO = re.compile(r"can(?:[’']|no)t|couldn[’']t|unable to|having a hard time|n[aã]o (?:consigo|consegui|posso|foi poss[ií]vel)|limite|limit reached|"
                          r"try (?:another prompt|again)|tent[ea] (?:novamente|outr[oa])|experimente outr[oa]", re.I)
 RX_VIDEO_BUSY = re.compile(r"a (?:criar|gerar)\b|creating|generating|gerando|criando", re.I)
 VIDEO_SLOW_MIN = 60  # after this long without a player, the request was probably dropped
@@ -280,11 +280,14 @@ class Gemini(Flow):
         answer = page.locator("model-response").last
         want_video = media["kind"] == "video"
         data = how = None
+        if want_video:  # the player already holds the whole file: no menu and no wait
+            data, how = await self._fetch(media["src"], True), "arquivo exibido no chat"
         try:  # some layouts only show the button with the pointer over the picture
-            await answer.locator("video" if want_video else "img").last.hover(timeout=3000)
+            if data is None:
+                await answer.locator("video" if want_video else "img").last.hover(timeout=3000)
         except Exception:
             pass
-        for rx in ((RX_VIDEO_DL,) if want_video else (RX_DOWNLOAD, RX_ANY_DL)):
+        for rx in () if data else ((RX_VIDEO_DL,) if want_video else (RX_DOWNLOAD, RX_ANY_DL)):
             button = answer.get_by_role("button", name=rx)
             try:
                 if not await button.count():
@@ -297,9 +300,7 @@ class Gemini(Flow):
                     break
             except Exception:
                 continue
-        if data is None and want_video:
-            data, how = await self._fetch(media["src"], True), "arquivo exibido no chat"
-        elif data is None:
+        if data is None and not want_video:
             data, how = await self._picture(media["src"])
         if data is None:
             raise FlowError("A mídia apareceu no Gemini, mas não consegui baixar." + self._hint())
@@ -569,7 +570,7 @@ class Gemini(Flow):
         deadline = time.monotonic() + timeout_s
         src = None
         while time.monotonic() < deadline:
-            await page.wait_for_timeout(4000)
+            await page.wait_for_timeout(1000)
             self._track(prompt, "video")
             if self.defer and self._tracked:
                 return {"files": [], "service": "gemini", "status": "pending", "deferred": True, "chat_url": self._tracked,

@@ -229,6 +229,43 @@ class TestInstaller(unittest.TestCase):
         self.invoke("install", "--agent", "generic"); self.assertEqual(asked(), [])
         self.invoke("install", "--agent", "generic", "--aprovar", "chat"); self.assertEqual(asked(), [["--aprovar", "chat"]])
 
+    def test_procedures_are_linked_distributed_and_installed(self):
+        pkg = json.loads((app.ROOT / "package.json").read_text("utf-8"))
+        clients = app.clients()
+        for agent in ("codex", "claude", "generic"):
+            dest = clients[agent].skills / "google-flow"
+            files = app.payload([agent], clients)
+            guide = files[dest / "SKILL.md"].decode("utf-8")
+            self.assertIn("google_onde_criar", guide)
+            self.assertEqual("SendUserFile" in guide, agent == "claude")
+            self.assertEqual("Entrega no Codex" in guide, agent == "codex")
+            for name in ("ESCOLHA.md", "PRODUCAO.md", "MANUTENCAO.md"):
+                relative = "references/" + name
+                source = "skills/google-flow/" + relative
+                self.assertIn(source, pkg["files"])
+                self.assertIn("](" + relative + ")", guide)
+                self.assertEqual(files[dest / relative], (app.ROOT / source).read_bytes())
+
+    def test_upgrade_adds_procedures_once_and_protects_local_changes(self):
+        guide = app.CODEX / "skills/google-flow/SKILL.md"
+        guide.parent.mkdir(parents=True)
+        app.BASE.mkdir(parents=True)
+        old = b"# Guia anterior\n"
+        guide.write_bytes(old)
+        app.RECEIPT.write_text(json.dumps({"files": {str(guide): app.digest(old)}}), encoding="utf-8")
+        with app.transaction(app.plan_files(["codex"])):
+            self.assertEqual(guide.read_bytes(), app.skill("codex"))
+            self.assertEqual(app.plan_files(["codex"]), {})
+            for path in (guide, guide.parent / "references/ESCOLHA.md"):
+                original = path.read_bytes()
+                local = original + b"\nMinha alteracao particular.\n"
+                path.write_bytes(local)
+                with self.assertRaises(app.Problem) as error:
+                    app.plan_files(["codex"])
+                self.assertIn(str(path), str(error.exception))
+                self.assertEqual(path.read_bytes(), local)
+                path.write_bytes(original)
+
     def test_package_metadata(self):
         pkg = json.loads((app.ROOT / "package.json").read_text("utf-8"))
         self.assertTrue((app.ROOT / pkg["bin"]["google-flow-mcp"]).is_file())

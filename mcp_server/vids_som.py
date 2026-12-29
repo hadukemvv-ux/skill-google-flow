@@ -1,12 +1,13 @@
 """Narração, música e imagem do Google Vids, do texto ao arquivo, numa chamada só.
 
-Nomes de botões: os da narração (Scripts, Alterar voz, Selecionar, Inserir narração) foram lidos na tela em português. Os de
-música e imagem vêm da ajuda oficial (https://support.google.com/docs/answer/16855124 e /16091479). Botão que não aparece para a
+Nomes de botões e comportamento lidos na tela real em 27/12/2026, até o botão de gerar. O que aparece depois dele vem da ajuda
+oficial (https://support.google.com/docs/answer/16855124 e /16091479). Botão que não aparece para a
 chamada ANTES do envio. O Vids não tem "baixar" para som: o arquivo sai do próprio áudio que a página recebe ou, em documento
 novo, da exportação do vídeo. A imagem fica só no documento, porque a ajuda diz que ela é para uso apenas no Slides e no Vids.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 import shutil
@@ -14,6 +15,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import endpoints
 import menu
 import pastas
 from flow_driver import Flow, FlowError, _update
@@ -23,6 +25,8 @@ NOMES = {"narracao": "a narração", "musica": "a música", "imagem": "a imagem"
 RX_NARRAR = re.compile(r"^\s*(inserir narra[cç][aã]o|insert voiceover)\s*$", re.I)
 RX_NARRADA = re.compile(r"^\s*(atualizar narra[cç][aã]o|update voiceover)\s*$", re.I)
 RX_CRIAR = re.compile(r"^\s*(gerar|criar|generate|create)( (m[uú]sica|can[cç][aã]o|imagem|imagens|song|music|image|images))?\s*$", re.I)
+RX_SEM_VOZ = re.compile(r"instrumental|sem (?:voz|vocal|canto|letra)|no (?:vocals?|voice|singing)|without vocals?", re.I)
+RX_VAZIA = re.compile(r"n[aã]o tem objetos|has no objects|no objects", re.I)
 RX_OUVIR = re.compile(r"reproduzir|ouvir|\bplay\b", re.I)
 RX_DURACAO = {"30s": re.compile(r"^\s*30\s*(s\b|seg|sec)|clipe|clip", re.I), "completa": re.compile(r"completa|full", re.I)}
 RX_FORMATO = {"1:1": re.compile(r"quadrad|square|1:1", re.I), "16:9": re.compile(r"horizontal|paisagem|panor|wide|16:9", re.I),
@@ -34,6 +38,8 @@ JS_AUDIOS = """() => [...document.querySelectorAll('audio')]
   .map(a => a.currentSrc || a.src || (a.querySelector('source') || {}).src || '').filter(Boolean)"""
 JS_IMAGENS = """() => [...document.querySelectorAll('[role=complementary] img, aside img')]
   .filter(i => i.complete && i.naturalWidth >= 200).map(i => i.currentSrc || i.src).filter(Boolean)"""
+JS_LIVRE = """b => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return !!e && (e === b || b.contains(e)); }"""
 
 
 def tipo_de_audio(data: bytes) -> str | None:
@@ -96,8 +102,11 @@ class Som:
 
     def __init__(self, page, tipo: str, ctx=None):
         self.p, self.tipo, self.ctx, self.enviado, self.restam = page, tipo, ctx, False, None
-        self._inseria, self._mudou_em = False, None
-        self._ouvidos: list = []  # network answers that carry sound, collected from the click on
+        self._inseria, self._mudou_em, self._abre, self._nova, self._linha = False, None, None, None, ""
+        self.rede = endpoints.Rede(page)
+        self._sons: list[bytes] = []  # whole files, taken from the page's own answers from the click on
+        self._chegou = asyncio.Event()
+        self._tarefas: set = set()
 
     async def _side(self):
         import vids_driver
@@ -121,23 +130,16 @@ class Som:
 
     async def preparar(self, texto: str, opcao: str) -> dict:
         """Fill the panel and read it back. Sends nothing. opcao: voice, song length or picture shape."""
-        import vids_driver
-        side = await self._side()
+        side, extra = await self._side(), {}
         campo = await self._need(await self._campo(side), "a caixa de texto d" + NOMES[self.tipo])
         if self.tipo == "narracao":
-            await self._need(side.get_by_role("button", name="Alterar voz", exact=True), "o botão Alterar voz")
-            try:
-                await vids_driver.step(self.p, dict(acao="voz", valor=opcao), False)
-            except Exception:
-                raise FlowError(f"Não consegui escolher a voz {opcao} no Vids. Nada enviado.") from None
-            await campo.click()
-            await self.p.keyboard.press("Control+a")
-            await self.p.keyboard.press("Backspace")
-            await self.p.keyboard.insert_text(texto)
-            await self.p.wait_for_timeout(600)
+            await self._voz(side, opcao)
         else:
             await self._opcao(side, opcao)
-            await campo.fill(texto)
+            if self.tipo == "musica":
+                extra["instrumental"] = await self._instrumental(side, bool(RX_SEM_VOZ.search(texto)))
+            await self._fechar_quadro(side)
+        await self._escrever(campo, texto)
         await self._confere_texto(campo, texto)
         tela = await side.inner_text()
         if m := RX_RESTAM.search(tela):
@@ -151,7 +153,92 @@ class Som:
             await self.p.wait_for_timeout(300)
         else:
             raise FlowError("O botão de gerar do Vids não ficou disponível. Nada enviado.")
-        return {"opcao_na_tela": opcao, "restam_no_mes": self.restam if self.restam is not None else "não sei, a tela não mostrou"}
+        if not await self._livre(botao):
+            raise FlowError("O botão de gerar do Vids não ficou disponível: outro quadro está por cima dele. Nada enviado.")
+        return {"opcao_na_tela": opcao, **extra, "restam_no_mes": self.restam if self.restam is not None else "não sei, a tela não mostrou"}
+
+    async def _escrever(self, campo, texto: str) -> None:
+        """Real keys: the image panel ignores a text that is only pasted into its field."""
+        teclado = self.p.keyboard
+        await campo.click()
+        await teclado.press("Control+a")
+        await teclado.press("Backspace")
+        await teclado.insert_text(texto[:-1])
+        await teclado.type(texto[-1])
+        await self.p.wait_for_timeout(700)
+        if not await (await self._botao(await self._side())).is_enabled():
+            await teclado.press("Control+a")
+            await teclado.press("Backspace")
+            await teclado.type(texto, delay=4)
+            await self.p.wait_for_timeout(700)
+
+    async def _voz(self, side, voz: str) -> None:
+        """Keep the voice when the panel already shows it. Otherwise search for it in the dialog of cards."""
+        p, erro = self.p, FlowError(f"Não consegui escolher a voz {voz} no Vids. Nada enviado.")
+        mostra = re.compile(rf"(?m)^\s*{re.escape(voz)}\s*$", re.I)
+        abre = await self._need(side.get_by_role("button", name="Alterar voz", exact=True), "o botão Alterar voz")
+        for _ in range(6):  # the name shows up a moment after the panel
+            if mostra.search(await side.inner_text()):
+                return
+            await p.wait_for_timeout(500)
+        await abre.click()
+        quadro = await self._need(p.get_by_role("dialog").filter(has_text=re.compile("voz|voice", re.I)), "a lista de vozes")
+        try:
+            busca = quadro.locator("input[type=text], input[type=search], input:not([type])")
+            if await busca.count():
+                await busca.first.fill(voz)
+                await p.wait_for_timeout(900)
+            await quadro.get_by_text(re.compile(rf"^\s*{re.escape(voz)}\s*$", re.I)).first.click(timeout=6000)
+            await quadro.get_by_role("button", name=re.compile(r"^\s*(selecionar|select)\s*$", re.I)).click(timeout=6000)
+            for _ in range(10):
+                await p.wait_for_timeout(400)
+                if mostra.search(await side.inner_text()):
+                    return
+        except Exception:
+            pass
+        await p.keyboard.press("Escape")
+        raise erro
+
+    async def _instrumental(self, side, sem_voz: bool) -> str:
+        """The switch sits in the same box as the length. The wording of the request decides it."""
+        nome = re.compile("^instrumental$", re.I)
+        if sem_voz and not await self.p.get_by_role("switch", name=nome).or_(self.p.get_by_role("checkbox", name=nome)).count():
+            abre = side.get_by_role("button", name=re.compile("|".join(r.pattern for r in RX_DURACAO.values()), re.I))
+            if await abre.count():  # the length was already right, so the box was never opened
+                self._abre = abre.first
+                await self._abre.click()
+                await self.p.wait_for_timeout(500)
+        for papel in ("switch", "checkbox", "button"):
+            chave = self.p.get_by_role(papel, name=nome)
+            if not await chave.count():
+                continue
+            async def ligada():
+                estado = await chave.first.evaluate("e => e.getAttribute('aria-checked') ?? e.getAttribute('aria-pressed') ?? String(!!e.checked)")
+                return estado == "true"
+            if await ligada() != sem_voz:
+                await chave.first.click()
+                await self.p.wait_for_timeout(400)
+            if await ligada() == sem_voz:
+                return "ligado" if sem_voz else "desligado"
+        return "não confirmado, só pelo texto do pedido"
+
+    async def _livre(self, botao) -> bool:
+        await botao.scroll_into_view_if_needed()
+        return await botao.evaluate(JS_LIVRE)
+
+    async def _fechar_quadro(self, side) -> None:
+        """The box of options stays open on top of the button that generates."""
+        p, botao = self.p, await self._botao(side)
+        for tentativa in range(3):
+            if await self._livre(botao):
+                return
+            if tentativa == 0 and self._abre is not None:
+                await self._abre.click()  # the same button opens and closes it
+            elif tentativa == 1:
+                await p.keyboard.press("Escape")
+            else:
+                await side.get_by_role("heading").first.click()
+            await p.wait_for_timeout(600)
 
     async def _botao(self, side):
         rx = RX_NARRAR if self.tipo == "narracao" else RX_CRIAR
@@ -177,9 +264,10 @@ class Som:
             return
         abre = side.get_by_role("button", name=qualquer)
         if not await side.get_by_role("radio", name=rx).count() and not await side.get_by_role("tab", name=rx).count():
-            await (await self._need(abre, "a escolha de duração" if self.tipo == "musica" else "a escolha de formato")).click()
+            self._abre = await self._need(abre, "a escolha de duração" if self.tipo == "musica" else "a escolha de formato")
+            await self._abre.click()
             await p.wait_for_timeout(500)
-        for papel in ("radio", "tab", "menuitemradio", "menuitem", "option"):
+        for papel in ("radio", "tab", "menuitemradio", "menuitem", "option", "button"):
             alvo = p.get_by_role(papel, name=rx)
             if await alvo.count():
                 await alvo.last.click()
@@ -193,8 +281,33 @@ class Som:
 
     def _escutar(self, r) -> None:
         tipo = (r.headers.get("content-type") or "").lower()
-        if r.status in (200, 206) and (tipo.startswith("audio/") or r.request.resource_type == "media"):
-            self._ouvidos.append(r)
+        if r.status in (200, 206) and (tipo.startswith("audio/") or r.request.resource_type == "media"
+                                       or (tipo.startswith("application/octet-stream") and r.request.resource_type in ("fetch", "xhr"))):
+            t = asyncio.ensure_future(self._pegar(r))
+            self._tarefas.add(t)
+            t.add_done_callback(self._tarefas.discard)
+
+    async def _pegar(self, r) -> None:
+        """The file straight from the answer, the moment it arrives. A player that asked for a part gets the whole file asked for."""
+        try:
+            self._aceitar(await self._buscar(r.url) if r.status == 206 else await r.body())
+        except Exception:
+            pass
+
+    def _aceitar(self, dados: bytes | None) -> None:
+        if dados and len(dados) > 2000 and tipo_de_audio(dados):
+            self._sons.append(dados)
+            self._chegou.set()
+
+    async def _pausa(self, s: float) -> None:
+        """Wait, but no longer than the sound takes to arrive."""
+        if self._sons:
+            await asyncio.sleep(min(s, 0.4))
+            return
+        try:
+            await asyncio.wait_for(self._chegou.wait(), s)
+        except asyncio.TimeoutError:
+            pass
 
     async def gerar(self, texto: str, timeout_s: int = 420) -> None:
         """The single click that generates, then wait until the panel shows the result."""
@@ -204,63 +317,69 @@ class Som:
         if RX_PAID.search(await botao.inner_text()) or await p.get_by_role("dialog").filter(has_text=RX_PAID).count():
             raise FlowError("O Vids pede crédito ou compra: abortei para não gastar. Nada enviado.")
         linha = p.locator("#timeline-container")
-        antes = await linha.aria_snapshot() if await linha.count() else ""
+        antes = self._linha = await linha.aria_snapshot() if await linha.count() else ""
+        try:  # everything Playwright waits for is checked here, so a covered button never counts as sent
+            await botao.click(trial=True, timeout=5000)
+        except Exception:
+            raise FlowError("O botão de gerar do Vids não ficou disponível para o clique. Nada enviado.") from None
         self.audios, self.fotos = set(await p.evaluate(JS_AUDIOS)), set(await p.evaluate(JS_IMAGENS))
         self._inseria = await self._inserir_pronto(side)
         p.on("response", self._escutar)
+        self.rede.marcar()
         self.enviado = True
         await botao.click()
         fim = time.monotonic() + timeout_s
         while time.monotonic() < fim:
-            await p.wait_for_timeout(2000)
+            await self._pausa(0.8)
             if self.tipo == "narracao":
                 mudou = await linha.count() and await linha.aria_snapshot() != antes
                 if mudou and self._mudou_em is None:
                     self._mudou_em = time.monotonic()
-                if await side.get_by_role("button", name=RX_NARRADA).count() or (mudou and self._ouvidos):
+                if await side.get_by_role("button", name=RX_NARRADA).count() or (mudou and self._sons):
                     return
                 if self._mudou_em and time.monotonic() - self._mudou_em > 20:  # in the scene for a while and no refusal
                     return
             elif self.tipo == "imagem":
-                if set(await p.evaluate(JS_IMAGENS)) - self.fotos:
+                # the panel keeps loading its own examples, so a new picture alone proves nothing
+                novas = [x for x in await p.evaluate(JS_IMAGENS) if x not in self.fotos and re.match(r"blob:|data:|https://[^/]*googleusercontent", x)]
+                if novas or (not self._inseria and await self._inserir_pronto(side)):
+                    self._nova = novas[-1] if novas else None
                     return
-            elif set(await p.evaluate(JS_AUDIOS)) - self.audios or (not self._inseria and await self._inserir_pronto(side)):
+            elif self._sons or set(await p.evaluate(JS_AUDIOS)) - self.audios or (not self._inseria and await self._inserir_pronto(side)):
                 return
             tela = await side.inner_text()
             if m := (RX_REFUSED.search(tela) or RX_LIMIT.search(tela)):
                 raise FlowError(f"O Vids não gerou {NOMES[self.tipo]}: " + m[0].strip()[:200])
         raise FlowError(f"O Vids não ficou pronto em {timeout_s} s com {NOMES[self.tipo]}. O pedido JÁ FOI ENVIADO.")
 
+    async def retrato(self) -> str:
+        """Names of the controls on the screen, for whoever has to find out why a step stopped."""
+        import vids_driver
+        try:
+            partes = [await x.aria_snapshot(timeout=3000) for x in [self.p.get_by_role("complementary").first, *(await self.p.get_by_role("dialog").all())[:2]]]
+            return "\n".join(l for l in vids_driver.clean("\n".join(partes)).splitlines() if "- img" not in l and "- 'img" not in l)[:3500]
+        except Exception:
+            return ""
+
     async def _inserir_pronto(self, side) -> bool:
         b = side.get_by_role("button", name=RX_INSERT)
         return bool(await b.count()) and await b.last.is_enabled()
 
     async def audio(self) -> bytes | None:
-        """The sound the page itself received. Asks for the whole file when the player only took a part."""
-        p = self.p
-        for tentativa in range(2):
-            await p.wait_for_timeout(1500)
-            achados = []
-            for src in set(await p.evaluate(JS_AUDIOS)) - self.audios:
-                achados.append(await self._buscar(src))
-            for r in list(self._ouvidos):
-                try:
-                    achados.append(await self._buscar(r.url) if r.status == 206 else await r.body())
-                except Exception:
-                    continue
-            bons = [d for d in achados if d and len(d) > 2000 and tipo_de_audio(d)]
-            if bons:
-                return max(bons, key=len)
-            if tentativa == 0:  # some players only fetch the sound when asked to play
-                ouvir = (await self._side()).get_by_role("button", name=RX_OUVIR)
-                if not await ouvir.count():
-                    return None
+        """The sound the page itself received. Pressing play and exporting are only for a page that never fetched it."""
+        for src in set(await self.p.evaluate(JS_AUDIOS)) - self.audios:
+            self._aceitar(await self._buscar(src))
+        if not self._sons:
+            await self._pausa(2)
+        if not self._sons:
+            ouvir = (await self._side()).get_by_role("button", name=RX_OUVIR)
+            if await ouvir.count():
                 try:
                     await ouvir.last.click(timeout=4000)
-                    await p.wait_for_timeout(6000)
+                    await self._pausa(8)
                 except Exception:
-                    return None
-        return None
+                    pass
+        return max(self._sons, key=len) if self._sons else None
 
     async def _buscar(self, src: str) -> bytes | None:
         try:
@@ -277,12 +396,23 @@ class Som:
         try:
             if self.tipo != "narracao":  # the narration click already inserts it
                 side = await self._side()
-                if self.tipo == "imagem" and not await self._inserir_pronto(side):
-                    await side.locator("img").last.click(timeout=5000)
+                if self.tipo == "imagem" and self._nova and not await self._inserir_pronto(side):
+                    for foto in await side.locator("img").all():
+                        if await foto.evaluate("i => i.currentSrc || i.src") == self._nova:
+                            await foto.click(timeout=5000)
+                            break
                     await self.p.wait_for_timeout(1500)
                 await self.p.get_by_role("button", name=RX_INSERT).last.click(timeout=8000)
             await vids_driver.saved(self.p)
-            return True
+            linha = self.p.locator("#timeline-container")
+            if not await linha.count():
+                return True
+            for _ in range(10):  # saved is not proof: the scene has to show something new
+                agora = await linha.aria_snapshot()
+                if agora != self._linha and not RX_VAZIA.search(agora):
+                    return True
+                await self.p.wait_for_timeout(1000)
+            return False
         except Exception:
             return False
 
@@ -291,6 +421,10 @@ async def criar(tipo: str, texto: str, opcao: str, documento: str = "", so_confe
     import vids_driver
     async with Flow(True) as f:
         p = f.page
+        tempos, t0 = {}, time.monotonic()
+        def marca(fase):
+            nonlocal t0
+            tempos[fase], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         await vids_driver.open_doc(p, documento)
         if not documento:
             await vids_driver.role(p, "button", "Crie um vídeo horizontal").click()
@@ -298,21 +432,28 @@ async def criar(tipo: str, texto: str, opcao: str, documento: str = "", so_confe
             await vids_driver.step(p, dict(acao="nome", valor=f"{pastas.project()} {tipo} {time.strftime('%d-%m %H%M')}"), False)
         link = vids_driver.target(p.url).split("?")[0]
         s = Som(p, tipo, f.ctx)
+        marca("abrir")
         try:
             pronto = await s.preparar(texto, opcao)
+            marca("preparar")
             if so_conferir:
-                return {"tela": "vids_" + tipo, "envios": 0, "pronta": True, "documento": link, **pronto}
+                return {"tela": "vids_" + tipo, "envios": 0, "pronta": True, "documento": link, "tempos_s": tempos, **pronto}
             await s.gerar(texto)
+            marca("google")
             data = None if tipo == "imagem" else await s.audio()
+            marca("baixar")
             preso = await s.guardar_no_documento()
+            marca("guardar_no_documento")
         except Exception as e:
             e.enviado, e.documento = s.enviado, link
+            e.tela = await s.retrato()
+            e.rede = s.rede.novas() if s.enviado else []
             raise
         finally:
             if s.restam is not None or s.enviado:
                 with _update() as state:
                     menu.anotar_som(state, tipo + ("_30s" if opcao == "30s" else ""), s.restam, s.enviado)
-        out = {"documento": link, "no_documento": preso, **pronto, "files": []}
+        out = {"documento": link, "no_documento": preso, **pronto, "chamadas_do_envio": s.rede.novas(), "tempos_s": tempos, "files": []}
         if tipo == "imagem":
             if not preso:
                 raise _enviado("A imagem do Vids ficou pronta, mas não consegui pôr no documento. O pedido JÁ FOI ENVIADO.", link)
@@ -325,6 +466,7 @@ async def criar(tipo: str, texto: str, opcao: str, documento: str = "", so_confe
             arquivo = pastas.guardar(pasta, nome, tipo_de_audio(data), data)
         elif preso and not documento and shutil.which("ffmpeg"):  # a new document holds only this sound
             video = await vids_driver.exportar(p)
+            marca("exportar")
             arquivo, exportado = pastas.livre(pasta / (nome + ".m4a")), True
             if extrair(video, arquivo):
                 video.unlink(missing_ok=True)
@@ -384,6 +526,10 @@ def register(mcp, previa=None) -> None:
             r = erros.explicar(msg, enviado)
             if getattr(e, "documento", ""):
                 r["documento"] = e.documento
+            if enviado:  # names only: tells whether the page really talked to Google after the click
+                r["chamadas_do_envio"] = getattr(e, "rede", [])
+            if getattr(e, "tela", ""):
+                r["tela"] = e.tela
             if r["enviado"] == erros.SIM:
                 r["o_que_fazer"] = "Abra o documento e confira a cena. Se o som ou a imagem estiver lá, use vids_exportar. Não gere de novo sem a pessoa decidir."
             return r

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mcp_server"))
-import celular, erros, flow_driver as d, labs_driver as labs, labs_quota, menu, pastas, server, vids_driver, vids_som as vs
+import celular, endpoints as ep, erros, flow_driver as d, labs_driver as labs, labs_quota, menu, pastas, server, vids_driver, vids_som as vs
 from flow_driver import FlowError
 from playwright.async_api import async_playwright
 
@@ -21,18 +21,29 @@ def tom(segundos=1.0):
 
 
 SOM = "data:audio/wav;base64," + base64.b64encode(tom()).decode()
-NARRACAO = """<div id=timeline-container><button>Cena 1 de 1</button></div><div role=complementary><button id=v>Alterar voz</button><span id=qual>Kore</span>
-<div role=form aria-label=Scripts contenteditable style="min-height:30px">Introduza o guião</div><button id=g disabled>Inserir narração</button><p id=aviso></p></div>
-<div id=menu hidden><div role=menuitemradio aria-label="Mata: brasileira"><span>Mata</span></div><button id=s>Selecionar</button></div><script>{
+NARRACAO = """<div id=timeline-container><button>Cena 1 de 1</button><p id=vazia>Esta cena não tem objetos.</p></div><div role=complementary><h2>Narração de IA</h2>
+<div role=form aria-label=Scripts contenteditable style="min-height:30px"></div><button id=v aria-label="Alterar voz">Alterar</button><div id=qual>Mata</div><div>Português (Brasil) · Tom médio</div>
+<button id=g disabled>Inserir narração</button><p id=aviso></p></div>
+<div role=dialog id=menu hidden><h2>Selecione uma voz</h2><input placeholder="Pesquise por nome, idioma ou região"><div id=vozes></div><button id=s>Selecionar</button></div><script>{
 window.envios=0;const $=q=>document.querySelector(q);let nova='';$('#v').onclick=()=>$('#menu').hidden=false;
-$('[role=menuitemradio]').onclick=()=>nova='Mata';$('#s').onclick=()=>{$('#qual').textContent=nova;$('#menu').hidden=true};
+$('input').oninput=e=>{vozes.innerHTML=['Mata','Matar','Lix'].filter(x=>x.toLowerCase().includes(e.target.value.toLowerCase())).map(x=>`<div class=c><button aria-label="Ouvir ${x}">▷</button><div>${x}</div><div>Português (Brasil)</div></div>`).join('');
+document.querySelectorAll('.c').forEach(c=>c.onclick=()=>nova=c.children[1].textContent)};
+$('#s').onclick=()=>{if(nova)$('#qual').textContent=nova;$('#menu').hidden=true};document.onkeydown=e=>{if(e.key=='Escape')$('#menu').hidden=true};
 $('[role=form]').oninput=()=>$('#g').disabled=false;$('#g').onclick=()=>{envios++;setTimeout(()=>{__R__},300)}}</script>"""
-NARRADA = "fetch('https://som.test/a').then(r=>r.blob());$('#timeline-container').innerHTML+='<button>Faixa de narração</button>';$('#g').textContent='Atualizar narração'"
-PAINEL = """<div role=complementary><div role=textbox contenteditable style="min-height:20px"></div><button id=o>__ATUAL__</button><button id=g disabled>Gerar</button>
-<p>__SALDO__</p><div id=saida></div></div><div role=menu id=m hidden>__OPCOES__</div><script>{window.envios=0;window.preso=0;const $=q=>document.querySelector(q);
-$('#o').onclick=()=>$('#m').hidden=false;document.querySelectorAll('[role=menuitemradio]').forEach(e=>e.onclick=()=>{$('#o').textContent=e.textContent;$('#m').hidden=true});
+NARRADA = "fetch('https://som.test/a').then(r=>r.blob());$('#vazia').textContent='';$('#timeline-container').insertAdjacentHTML('beforeend','<button>Faixa de narração</button>');$('#g').textContent='Atualizar narração'"
+# Music: the box of options covers the button and closes only on the button that opened it.
+MUSICA = """<div role=complementary style="position:relative;width:300px;height:500px"><h2>Gere uma música</h2><div role=textbox contenteditable style="min-height:20px"></div>
+<button id=o>Completa • Definições vocais</button><button id=g disabled style="position:absolute;top:200px;left:10px;width:200px;height:40px">Gerar</button><p>__SALDO__</p><div id=saida style="position:absolute;top:400px"></div>
+<div id=m hidden style="position:absolute;top:150px;left:0;width:280px;height:200px;background:#eee;z-index:9"><div role=radiogroup><button role=radio aria-checked=false>30 seg</button><button role=radio aria-checked=true>Completa</button></div>
+Instrumental <button role=switch aria-label=Instrumental aria-checked=false>.</button></div></div><script>{window.envios=0;window.preso=0;const $=q=>document.querySelector(q);
+$('#o').onclick=()=>$('#m').hidden=!$('#m').hidden;const rs=document.querySelectorAll('[role=radio]');rs.forEach(e=>e.onclick=()=>{rs.forEach(x=>x.setAttribute('aria-checked',x==e));$('#o').textContent=e.textContent+' • Definições vocais'});
+$('[role=switch]').onclick=e=>e.target.setAttribute('aria-checked',e.target.getAttribute('aria-checked')!='true');
 $('[role=textbox]').oninput=()=>$('#g').disabled=false;$('#g').onclick=()=>{envios++;setTimeout(()=>{__R__},300)}}</script>"""
-OPCOES = {"musica": "<div role=menuitemradio>Completa</div><div role=menuitemradio>30 s</div>", "imagem": "<div role=menuitemradio>Quadrado</div><div role=menuitemradio>Horizontal</div>"}
+# Image: the button wakes up with real keys only, and the panel keeps loading its own example pictures.
+IMAGEM = """<div role=complementary><h2>Gerar imagem</h2><div id=ex></div><textarea aria-label="Descreva a sua ideia"></textarea><button id=o aria-label=Formato>__ATUAL__</button><button>Adicionar estilo</button>
+<button id=g aria-label=Criar disabled>↑</button><div id=saida></div></div><div role=menu id=m hidden><div role=menuitemradio>1:1</div><div role=menuitemradio>16:9</div></div><script>{window.envios=0;window.preso=0;const $=q=>document.querySelector(q);
+$('#o').onclick=()=>$('#m').hidden=!$('#m').hidden;document.querySelectorAll('[role=menuitemradio]').forEach(e=>e.onclick=()=>{$('#o').textContent=e.textContent;$('#m').hidden=true});
+$('textarea').onkeyup=()=>$('#g').disabled=!$('textarea').value;$('#g').onclick=()=>{envios++;ex.innerHTML=`<img alt=exemplo src="https://exemplo.test/a.svg">`;setTimeout(()=>{__R__},3000)}}</script>"""
 
 
 class Edge(unittest.IsolatedAsyncioTestCase):
@@ -46,13 +57,15 @@ class Edge(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(b.close); self.ctx = await b.new_context(accept_downloads=True); self.page = await self.ctx.new_page()
         async def som(r): await r.fulfill(body=tom(), content_type="audio/wav", headers={"Access-Control-Allow-Origin": "*"})
         await self.ctx.route("https://som.test/**", som)
+        async def exemplo(r): await r.fulfill(body="<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'/>", content_type="image/svg+xml")
+        await self.ctx.route("https://exemplo.test/**", exemplo)
         async def painel(p, _): return p.get_by_role("complementary")
         self.enterContext(patch.object(vids_driver, "panel", painel)); self.enterContext(patch.object(vids_driver, "saved", AsyncMock()))
 
 
 class Paineis(Edge):
     async def abre(self, tipo, resposta, atual="Completa", saldo=""):
-        html = NARRACAO if tipo == "narracao" else PAINEL.replace("__OPCOES__", OPCOES[tipo]).replace("__ATUAL__", atual).replace("__SALDO__", saldo)
+        html = {"narracao": NARRACAO, "musica": MUSICA, "imagem": IMAGEM}[tipo].replace("__ATUAL__", atual).replace("__SALDO__", saldo)
         await self.page.set_content(html.replace("__R__", resposta))
         return vs.Som(self.page, tipo)
 
@@ -72,10 +85,28 @@ class Paineis(Edge):
     async def test_music_picks_the_clip_reads_the_balance_and_downloads(self):
         s = await self.abre("musica", f"$('#saida').innerHTML='<audio src=\"{SOM}\"></audio><button onclick=\"preso++\">Inserir</button>'", saldo="47 músicas restantes")
         r = await s.preparar("samba leve com violão", "30s")
-        self.assertEqual((r["restam_no_mes"], await self.page.locator("#o").inner_text()), (47, "30 s"))
+        self.assertEqual((r["restam_no_mes"], await self.page.locator("#o").inner_text()), (47, "30 seg • Definições vocais"))
+        self.assertTrue(await self.page.locator("#m").is_hidden()); self.assertEqual(r["instrumental"], "desligado")
         await s.gerar("samba leve com violão", 20)
         self.assertEqual(await s.audio(), tom()); self.assertTrue(await s.guardar_no_documento())
         self.assertEqual(await self.page.evaluate("[envios, preso]"), [1, 1])
+
+    async def test_no_voice_turns_the_switch_on(self):
+        s = await self.abre("musica", "")
+        self.assertEqual((await s.preparar("samba leve, sem voz", "completa"))["instrumental"], "ligado")
+        self.assertEqual(await self.page.locator("[role=switch]").get_attribute("aria-checked"), "true")
+
+    async def test_a_covered_button_is_never_counted_as_sent(self):
+        s = await self.abre("musica", "")
+        await s.preparar("samba", "completa")
+        await self.page.evaluate("document.body.insertAdjacentHTML('beforeend','<div style=\"position:fixed;inset:0;z-index:99\">x</div>')")
+        with self.assertRaisesRegex(FlowError, "Nada enviado"): await s.gerar("samba", 5)
+        self.assertEqual((s.enviado, await self.page.evaluate("envios")), (False, 0)); self.assertIn("Gerar", await s.retrato())
+
+    async def test_another_voice_is_searched_and_confirmed(self):
+        s = await self.abre("narracao", NARRADA)
+        await s.preparar("Oi.", "Lix")
+        self.assertEqual(await self.page.locator("#qual").inner_text(), "Lix")
 
     async def test_no_balance_on_the_screen_is_said_and_zero_stops(self):
         s = await self.abre("musica", "")
@@ -98,13 +129,13 @@ class Paineis(Edge):
 
     async def test_image_goes_into_the_document(self):
         foto = "<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22300%22/>"
-        s = await self.abre("imagem", f"$('#saida').innerHTML=`<img src='data:image/svg+xml,{foto}'><button onclick='preso++'>Inserir</button>`", atual="Quadrado")
+        s = await self.abre("imagem", f"$('#saida').innerHTML=`<img src='data:image/svg+xml,{foto}'><button onclick='preso++'>Inserir</button>`", atual="1:1")
         await s.preparar("uma praia", "16:9"); await s.gerar("uma praia", 20)
         self.assertTrue(await s.guardar_no_documento()); self.assertEqual(await self.page.evaluate("[envios, preso]"), [1, 1])
 
 
-BIB = """<div id=l></div><div role=menu id=m hidden><div role=menuitem id=b>Download</div></div><div role=menu id=f hidden><div role=menuitem>MP3</div><div role=menuitem>WAV</div></div><script>{
-const faixas=__F__;let qual='';l.innerHTML=faixas.map(t=>`<div role=button tabindex=0><button aria-label="Select song">x</button><p>${t}</p><button aria-label="More" data-t="${t}">…</button></div>`).join('');
+BIB = """<script>fetch("/api/songs")</script><div id=l></div><div role=menu id=m hidden><div role=menuitem id=b>Download</div></div><div role=menu id=f hidden><div role=menuitem>MP3</div><div role=menuitem>WAV</div></div><script>{
+const faixas=__F__;let qual='';l.innerHTML=faixas.map(t=>`<div role=button tabindex=0><button aria-label="Select song">x</button><p>${t}</p><button aria-label="More options for ${t}" data-t="${t}">…</button></div>`).join('');
 document.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{qual=e.dataset.t;m.hidden=false});b.onclick=()=>f.hidden=false;
 f.querySelectorAll('div').forEach(e=>e.onclick=()=>{m.hidden=f.hidden=true;window.pedido=[qual,e.textContent];const a=document.createElement('a');a.href='__SOM__';a.download='x.wav';a.click()})}</script>"""
 
@@ -116,8 +147,11 @@ class FlowMusic(Edge):
         self.enterContext(patch.multiple(d, HOME=casa, STATE=casa / "state.json"))
         self.enterContext(patch.object(pastas, "SPLIT", False)); self.enterContext(patch.object(pastas, "BASE", casa / "out"))
         self.enterContext(patch.dict(pastas._current, name="teste"))
-        self.faixas = ["Samba 2:10", "Forró 0:31"]
-        async def rota(r): await r.fulfill(body=BIB.replace("__F__", __import__("json").dumps(self.faixas)).replace("__SOM__", SOM), content_type="text/html; charset=utf-8")
+        self.faixas, self.dados = ["Samba 2:10", "Forró 0:31"], []
+        async def rota(r):
+            if r.request.url.endswith("/api/songs"): return await r.fulfill(json=self.dados)
+            if r.request.url.endswith(".wav"): return await r.fulfill(body=tom(2), content_type="audio/wav")
+            await r.fulfill(body=BIB.replace("__F__", __import__("json").dumps(self.faixas)).replace("__SOM__", SOM), content_type="text/html; charset=utf-8")
         await self.ctx.route("https://www.flowmusic.app/**", rota)
         await self.page.goto(labs.BIBLIOTECA)
         @asynccontextmanager
@@ -129,15 +163,48 @@ class FlowMusic(Edge):
         self.assertEqual((r["envios"], await self.page.evaluate("pedido")), (0, ["Forró 0:31", "MP3"]))
         self.assertEqual(Path(r["files"][0]).read_bytes(), tom()); self.assertEqual(Path(r["files"][0]).suffix, ".wav")  # by content
 
+    async def test_takes_the_file_from_its_own_address_without_any_menu(self):
+        async def direto(url, **k): r = AsyncMock(); r.ok = url.endswith("b.wav"); r.body.return_value = tom(2); return r
+        self.dados = {"songs": [{"title": "Samba 2:10", "audio": {"url": "https://cdn.flowmusic.app/a.wav"}}, {"title": "Samba 2:10", "audio": {"url": "https://cdn.flowmusic.app/b.wav"}},
+                                {"title": "Forró 0:31", "audio": {"url": "https://malicioso.test/x.wav"}}]}
+        self.faixas = ["Samba 2:10", "Samba 2:10", "Forró 0:31"]
+        with patch.object(self.ctx.request, "get", direto):
+            r = await labs.flow_music_baixar("samba", posicao=2)
+        self.assertEqual((r["baixado_por"], r["bytes"]), ("direto do endereço da música", len(tom(2)))); self.assertIsNone(await self.page.evaluate("window.pedido ?? null"))
+        self.assertEqual((await labs.flow_music_baixar("forró"))["baixado_por"], "menu Download")  # an address outside the service is not opened
+        self.assertNotIn("cdn.flowmusic", str(r))
+
     async def test_names_what_the_screen_offers(self):
-        with self.assertRaisesRegex(ValueError, "formato m4a. Opções na tela: .*MP3"): await labs.flow_music_baixar("samba", "m4a")
-        with self.assertRaisesRegex(ValueError, "0 na lista"): await labs.flow_music_baixar("rock")
+        r = await labs.flow_music_baixar("samba", "m4a")
+        self.assertRegex(r["error"], "formato m4a. Opções na tela: .*MP3"); self.assertEqual(r["enviado"], erros.NAO)
+        self.assertIn("0 na lista", (await labs.flow_music_baixar("rock"))["error"])
 
     async def test_only_new_and_finished_songs_are_downloaded(self):
         antes = [labs._chave(t) for t in await (await labs._faixas(self.page, self.page)).all_inner_texts()]
         self.faixas = ["Baião A 2:00", "Baião B 2:05", "Baião C", "Samba 2:10", "Forró 0:31"]
         prontas, falhas = await labs._baixar_novas(self.page, self.page, antes, "mp3", 60)
         self.assertEqual((len(prontas), falhas), (2, [])); self.assertTrue(all("Baião" in x["titulo"] for x in prontas))
+
+
+class Endpoints(unittest.TestCase):
+    def test_names_carry_nothing_personal(self):
+        for url in ("https://flow.google.com/_/AiSandboxAngularFrontend/data/batchexecute?rpcids=nzlxg&f.sid=-77&at=SEGREDO&bl=x",
+                    "https://flow-content.google/video/3f2a9c11-1111?Expires=9&Signature=SEGREDO",
+                    "https://docs.google.com/videos/u/0/d/1AbCdEfSEGREDO0123456789/save?token=SEGREDO"):
+            n = ep.nome("POST", url)
+            self.assertNotIn("SEGREDO", n); self.assertNotIn("3f2a", n); self.assertNotIn("f.sid", n)
+        self.assertTrue(ep.nome("POST", "https://flow.google.com/a/data/batchexecute?rpcids=nzlxg").endswith("nzlxg"))
+        self.assertIsNone(ep.nome("GET", "https://exemplo.com/x")); self.assertIsNone(ep.nome("GET", "https://google.com.golpe.com/x"))
+
+    def test_compares_with_what_the_code_uses(self):
+        r = ep.comparar("flow", {"nzlxg", "o30O0e", "Novo12"})
+        self.assertEqual((r["chamadas"]["nzlxg"]["estado"], r["chamadas"]["eb1hJf"]["estado"], r["desconhecidas"]), (ep.IGUAL, ep.SEM_GERAR, ["Novo12"]))
+        self.assertEqual(ep.comparar("flow", {"Novo12"})["chamadas"]["nzlxg"]["estado"], ep.SUMIU)
+        self.assertEqual(ep.comparar("flow", set())["chamadas"]["nzlxg"]["estado"], ep.SEM_VER)
+        fonte = (Path(ep.__file__).parent / "flow_driver.py").read_text(encoding="utf-8")
+        import re
+        usados = set(re.findall(r"rpcids=(\w{5,6})\b", fonte)) | {"iFxMud", "jwpduf"}
+        self.assertLessEqual(usados, set(ep.REDE["flow"]))  # a new call in the driver has to enter the check
 
 
 class SemNavegador(unittest.IsolatedAsyncioTestCase):

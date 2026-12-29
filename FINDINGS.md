@@ -249,6 +249,24 @@ mp4 público, por isso o módulo baixa pelo botão `Salvar`, como uma pessoa.
 Depois de ligar um conector, o agente pode sugerir tarefas sozinho (vimos uma tarefa aberta sem pedido,
 que só preparou opções). Vale olhar a aba Atividade de vez em quando.
 
+## Conferência de rede e botões
+
+`python scripts/teste_real.py ler` abre Flow, Gemini, Vids e Flow Music, só lê, e compara com o que o código espera. As listas ficam em
+`mcp_server/endpoints.py`. Ele mostra nomes, nunca cookie, corpo, token, conta, título ou link assinado.
+
+| Serviço | Depende de nome de chamada | Situação em 29/12/2026 |
+|---|---|---|
+| Flow, saldo | `nzlxg` | lido pela última vez em 28/12/2026, no menu. A conferência refaz |
+| Flow, imagem | `Z9cAtf`, `iFxMud`, reserva `ogiZ0b` | só aparece gerando. Imagem gasta a franquia do dia, zero crédito |
+| Flow, vídeo | `eb1hJf`, `iFxMud`, reserva `jwpduf` | só aparece gerando. O mais barato gasta 10 créditos |
+| Flow, foto de referência | `maseQ` | só aparece ao enviar uma foto |
+| Flow, guardar quadro | `jeNy9c` | só aparece ao guardar um quadro |
+| Gemini, Vids, Flow Music | não | dirigidos pelos botões. O arquivo vem direto da resposta da página quando ela o entrega |
+
+Telas do Vids lidas em 27/12/2026: o quadro de duração da música cobre o botão Gerar e só fecha no botão que o abriu. O botão Criar da
+imagem não liga com texto colado, só com teclas de verdade. A voz é escolhida em cartões, com campo de busca. No Flow Music o menu da
+faixa se chama "More options for <título>".
+
 ## Quando quebrar
 
 Sintoma típico: tempo esgotado, mas a mídia aparece no projeto (e o vídeo foi cobrado). Foi

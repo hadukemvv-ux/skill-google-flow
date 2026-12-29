@@ -20,9 +20,9 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `flow_generate_images` | — | `prompts`, `specs`, `aspect="16:9"`, `resolution="2K"`, `pasta` |
 | `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `budget`, `defer=false` |
 | `flow_login` | — | — |
-| `flow_music_baixar` | — | `titulo`, `formato="mp3"`, `posicao=1` |
+| `flow_music_baixar` | — | `titulo`, `formato="auto"`, `posicao=1` |
 | `flow_music_biblioteca` | — | `filtro` |
-| `flow_music_criar` | — | `sessao`, `comando`, `executar=false`, `formato="mp3"`, `esperar_s=300` |
+| `flow_music_criar` | — | `sessao`, `comando`, `executar=false`, `formato="auto"`, `esperar_s=300` |
 | `flow_queue` | — | `budget_id` |
 | `flow_quota` | — | — |
 | `flow_zoom_out` | `file` | `amount=0.7`, `instruction`, `pasta`, `executar=false` |

@@ -31,7 +31,9 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 - **Flow Music baixa sozinho.** `flow_music_criar` espera e salva as faixas novas. `flow_music_baixar` pega uma que já existe.
 - **Onde você quer criar?** também para narração e música.
 - **Vídeo demorado no Gemini** volta como "ainda gerando" e é recuperado depois, sem novo envio.
-- Tudo isto passou só em páginas simuladas. Falta o teste numa conta real.
+- **Arquivo direto.** Som, música e vídeo do Gemini são pegos da própria resposta da página. Menu e exportação ficam de reserva.
+- **Conferência de rede e botões** com `python scripts/teste_real.py ler`, sem gerar.
+- Narração, música, imagem do Vids e Flow Music ainda não geraram numa conta real.
 
 ## Novidades 2.10.0
 
