@@ -149,7 +149,9 @@ class FlowMusic(Edge):
         self.enterContext(patch.dict(pastas._current, name="teste"))
         self.faixas, self.dados = ["Samba 2:10", "Forró 0:31"], []
         async def rota(r):
-            if r.request.url.endswith("/api/songs"): return await r.fulfill(json=self.dados)
+            if r.request.url.endswith("/api/songs"):
+                await __import__("asyncio").sleep(1)  # slower than the list, as on a loaded machine
+                return await r.fulfill(json=self.dados)
             if r.request.url.endswith(".wav"): return await r.fulfill(body=tom(2), content_type="audio/wav")
             await r.fulfill(body=BIB.replace("__F__", __import__("json").dumps(self.faixas)).replace("__SOM__", SOM), content_type="text/html; charset=utf-8")
         await self.ctx.route("https://www.flowmusic.app/**", rota)

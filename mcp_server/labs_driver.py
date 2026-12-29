@@ -436,7 +436,12 @@ class _Enderecos:
 
     async def baixar(self, ctx, titulo, formato, vez) -> bytes | None:
         """The file itself. None when the site did not say where it is, so the menu takes over."""
-        formas = self.por_titulo.get(" ".join(titulo.split()).casefold(), {})
+        chave = " ".join(titulo.split()).casefold()
+        for _ in range(15):  # the row can show up a moment before the answer that brought it is read
+            if len(max(self.por_titulo.get(chave, {}).values(), key=len, default=[])) > vez:
+                break
+            await asyncio.sleep(0.2)
+        formas = self.por_titulo.get(chave, {})
         for ext in ("wav", "m4a", "mp3") if formato == "auto" else (formato,):
             urls = formas.get(ext, [])
             if len(urls) > vez:
