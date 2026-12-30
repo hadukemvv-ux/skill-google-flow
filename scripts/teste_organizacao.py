@@ -34,6 +34,8 @@ async def flow() -> dict:
     from flow_driver import JS_CONTROLS, FLOW, Flow
     async with Flow() as f:
         um = await f.open_project()
+        if not mapa.onde("Flow"):
+            return {"criou": False, "aviso": getattr(f, "aviso_projeto", None)}
         dois = await f.open_project()
         lugar = mapa.onde("Flow")
         await f.page.goto(FLOW, wait_until="domcontentloaded")

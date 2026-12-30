@@ -272,6 +272,8 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
                         # A catalog failure must never make an already submitted call look retryable.
                         if isinstance(result,dict):result["acervo"]="Metadados indisponíveis. Atualize o índice."
                 if isinstance(result, dict):
+                    if aviso := getattr(obj, "aviso_projeto", None):
+                        result.setdefault("organizacao", aviso)
                     if not read:
                         result.setdefault("gasto_previsto", gastos.previsao(f"{cls.__name__} {method}", result.get("credits_cost"),
                                                                             kwargs.get("quantidade",1), kwargs.get("resolution","2K"), _load_state))
@@ -283,11 +285,17 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
                 return result
         except (FlowError,consent.Recusa) as e:
             await _no_mapa_se_enviado(clicou(),obj,cls.__name__,method,args,kwargs)
-            return erros.explicar(str(e),clicou(),baixa)
+            return {**erros.explicar(str(e),clicou(),baixa), **_item(obj)}
         except Exception as e:  # browser/page failures: report them instead of an opaque tool error
             await _no_mapa_se_enviado(clicou(),obj,cls.__name__,method,args,kwargs)
             detalhe = (str(e).splitlines() or [""])[0][:300]
-            return {**erros.explicar("",clicou(),baixa), "error": f"Falha inesperada ({e.__class__.__name__}): {detalhe}"}
+            return {**erros.explicar("",clicou(),baixa), "error": f"Falha inesperada ({e.__class__.__name__}): {detalhe}", **_item(obj)}
+
+
+def _item(obj) -> dict:
+    """The video that was already sent, so the caller can fetch it by its id instead of generating again."""
+    item = getattr(obj, "item_enviado", None)
+    return {"item_id": item} if isinstance(item, str) and item else {}
 
 
 async def _no_mapa_se_enviado(enviado, obj, servico, method, args, kwargs):
@@ -793,7 +801,7 @@ async def flow_ampliar_video(item_id: str, resolucao: str = "1080p", executar: b
     item_id: o do vídeo pronto em 360p. Vídeo de mais de 10 s, preço na tela ou oferta de plano param antes do clique.
     Pedindo 1080p, se o Flow só oferecer 720p ele amplia para 720p e avisa: não prometa 1080p antes.
     executar=false só mostra o plano. conferir_tela=true abre o vídeo, lê as opções e sai sem ampliar.
-    Ainda não foi visto numa conta real: na primeira vez use conferir_tela=true e mostre as opções à pessoa."""
+    Visto em 30/12/2026 num vídeo de 3 s: só apareceu 720p, custou 0 e levou 44 s."""
     if not executar and not conferir_tela:
         return [json.dumps({"dry_run": True, "envios": 0, "item_id": item_id, "resolucao": resolucao,
                             "gasto_previsto": gastos.previsao("Flow upscale_video")}, ensure_ascii=False)]

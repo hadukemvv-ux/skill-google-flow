@@ -26,6 +26,8 @@ Cada passo é `& $py -B scripts/teste_real.py PASSO`, menos os da parte 3, que u
 | 3 | `tela-organizar` (em `teste_real.py`) | lê os menus, sem clicar em mover. Cria 1 documento em branco | nada |
 | 4 | `cota` | lê a janela de uso do Gemini | nada |
 
+**Rodada de 30/12/2026, só leitura e organização:** rode apenas a parte 3. As partes 1 e 2 já foram feitas e não se repetem.
+
 Regras:
 
 1. Um comando de cada vez, com limite de pelo menos 15 minutos. Leia a saída antes do próximo.

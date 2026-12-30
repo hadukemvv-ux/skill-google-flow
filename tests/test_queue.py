@@ -116,6 +116,8 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
             await self.submit(1)
         self.assertEqual(list(d._load_state()["pending_videos"]), [ITEM])
         self.assertEqual(self.f.download_video.await_args.args[0], ITEM)
+        self.assertGreaterEqual(self.f.download_video.await_args.kwargs["wait_s"], 60)
+        self.assertEqual(self.f.item_enviado, ITEM)
 
     async def test_missing_or_empty_file_stays_pending(self):
         self.f._queue(ITEM, "test", 24)

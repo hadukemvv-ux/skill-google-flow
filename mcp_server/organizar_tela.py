@@ -13,6 +13,8 @@ RX_CADERNO = re.compile(r"^\s*(adicionar a(o)? (notebook|caderno)|add to noteboo
 RX_NOVO_CADERNO = re.compile(r"^\s*(novo (notebook|caderno)|criar (notebook|caderno)|new notebook)\b", re.I)
 RX_CRIAR = re.compile(r"^\s*(criar|create|adicionar|add|conclu[ií]do|conclu[ií]r|done|guardar|salvar|save)\s*$", re.I)
 RX_EDITAR = re.compile(r"^\s*(editar (o )?(projeto|nome)|edit project)\b", re.I)
+RX_ABA_PROJETOS = re.compile(r"\b(projetos|projects)\s*$", re.I)
+RX_PULAR = re.compile(r"^\s*(skip|pular|saltar|ignorar)\s*$", re.I)
 RX_CONFIRMAR = re.compile(r"^\s*(renomear|mudar o nome|rename|guardar|salvar|save|conclu[ií]do|conclu[ií]r|done|check|ok)\s*$", re.I)
 
 
@@ -114,10 +116,27 @@ async def gemini(page, chat_url: str, nome: str) -> bool:
     return nome.casefold() in (await link.inner_text()).casefold()
 
 
+async def aba_projetos(page) -> bool:
+    """Show the list of projects on Flow's home page. It may open on the quick flows tab, behind a tour that only "skip" closes."""
+    try:
+        aba = page.get_by_role("tab", name=RX_ABA_PROJETOS)
+        if await aba.count() != 1:
+            return False
+        pular = page.get_by_role("button", name=RX_PULAR)
+        if await pular.count() == 1 and await pular.is_visible():
+            await pular.click(timeout=3000)
+        await aba.click(timeout=5000)
+        return True
+    except Exception:
+        return False
+
+
 async def flow(page, inicio: str, projeto_id: str, nome: str) -> bool:
     """Name one Flow project from the home list, found by its own address. The caller goes back to the project."""
     await page.goto(inicio, wait_until="domcontentloaded")
-    link = await _um(page.locator(f'a[href*="/project/{projeto_id}"]'), 15000)
+    link = await _um(page.locator(f'a[href*="/project/{projeto_id}"]'), 5000)
+    if link is None and await aba_projetos(page):
+        link = await _um(page.locator(f'a[href*="/project/{projeto_id}"]'), 15000)
     if link is None:
         return False
     await link.hover()
