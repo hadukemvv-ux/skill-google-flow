@@ -348,14 +348,17 @@ class Flow:
         self.page: Page | None = None
         self.credits: int | None = None
         self.resets_at: int | None = None
+        self.fila_s = 0.0  # time spent waiting for another session to let go of the profile
 
     async def _acquire_profile(self, wait_s: int = 900) -> None:
         """Cross-process lock: several Claude sessions each run their own MCP server, but only
         one browser can use the profile at a time. Later callers wait their turn."""
         HOME.mkdir(parents=True, exist_ok=True)
         self._lockf = open(HOME / "profile.lock", "a+")
-        deadline = time.monotonic() + wait_s
+        inicio = time.monotonic()
+        deadline = inicio + wait_s
         while True:
+            self.fila_s = time.monotonic() - inicio
             try:
                 if os.name == "nt":
                     import msvcrt

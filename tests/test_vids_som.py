@@ -91,6 +91,17 @@ class Paineis(Edge):
         self.assertEqual(await s.audio(), tom()); self.assertTrue(await s.guardar_no_documento())
         self.assertEqual(await self.page.evaluate("[envios, preso]"), [1, 1])
 
+    async def test_sound_accepted_by_the_document_counts_even_when_the_scene_says_nothing(self):
+        for codigo, preso in ((200, True), (500, False)):
+            async def rota(r): await r.fulfill(status=codigo, body="ok", headers={"access-control-allow-origin": "*"})
+            await self.ctx.route("https://docs.google.com/**", rota)
+            s = await self.abre("musica", f"$('#saida').innerHTML='<audio src=\"{SOM}\"></audio><button onclick=\"fetch(`https://docs.google.com/videos/u/0/d/x1/insertmedia`,{{method:`POST`}})\">Inserir</button>'")
+            await self.page.evaluate("document.body.insertAdjacentHTML('afterbegin','<div id=timeline-container><button>Cena 1 de 1</button><p>Esta cena não tem objetos.</p></div>')")
+            await s.preparar("samba leve", "completa"); await s.gerar("samba leve", 20)
+            with patch.object(self.page, "wait_for_timeout", AsyncMock(side_effect=lambda ms: __import__("asyncio").sleep(ms / 5000))):
+                self.assertEqual(await s.guardar_no_documento(), preso)
+            await self.ctx.unroute("https://docs.google.com/**")
+
     async def test_no_voice_turns_the_switch_on(self):
         s = await self.abre("musica", "")
         self.assertEqual((await s.preparar("samba leve, sem voz", "completa"))["instrumental"], "ligado")
@@ -174,7 +185,7 @@ class FlowMusic(Edge):
             r = await labs.flow_music_baixar("samba", posicao=2)
         self.assertEqual((r["baixado_por"], r["bytes"]), ("direto do endereço da música", len(tom(2)))); self.assertIsNone(await self.page.evaluate("window.pedido ?? null"))
         self.assertEqual((await labs.flow_music_baixar("forró"))["baixado_por"], "menu Download")  # an address outside the service is not opened
-        self.assertNotIn("cdn.flowmusic", str(r))
+        self.assertNotIn("cdn.flowmusic", str(r)); self.assertEqual((await labs.flow_music_baixar())["com_esse_titulo"], 2)  # of three in the library
 
     async def test_names_what_the_screen_offers(self):
         r = await labs.flow_music_baixar("samba", "m4a")
@@ -197,6 +208,10 @@ class Endpoints(unittest.TestCase):
             self.assertNotIn("SEGREDO", n); self.assertNotIn("3f2a", n); self.assertNotIn("f.sid", n)
         self.assertTrue(ep.nome("POST", "https://flow.google.com/a/data/batchexecute?rpcids=nzlxg").endswith("nzlxg"))
         self.assertIsNone(ep.nome("GET", "https://exemplo.com/x")); self.assertIsNone(ep.nome("GET", "https://google.com.golpe.com/x"))
+
+    def test_the_shape_of_an_answer_has_no_text_of_the_person(self):
+        r = ep.forma({"quotas": [{"feature": "MUSIC_CLIP", "remaining": "49", "id": 123456789012, "dono": "Fulano de Tal", "AbC-9": "a@b.c"}], "ok": True})
+        self.assertEqual(r, {"quotas": [{"feature": "MUSIC_CLIP", "remaining": "49", "id": "número", "dono": "texto", "*": "texto"}], "ok": True})
 
     def test_compares_with_what_the_code_uses(self):
         r = ep.comparar("flow", {"nzlxg", "o30O0e", "Novo12"})
@@ -244,6 +259,7 @@ class SemNavegador(unittest.IsolatedAsyncioTestCase):
         self.mundo(audio=AsyncMock(return_value=tom()))
         r = await self.tools["vids_gerar_narracao"]("Oi, tudo bem?", executar=True)
         self.assertEqual(Path(r["files"][0]).read_bytes(), tom()); self.assertEqual(Path(r["files"][0]).parent.name, "audio")
+        self.assertEqual(list(r["tempos_s"]), ["autorizar", "fila", "navegador", "abrir", "preparar", "google", "baixar", "guardar_no_documento", "total"])
         self.assertEqual(self.ask.await_args[0][0], "Vids generate_narracao"); self.assertIn("Vids generate_narracao", celular.INCLUSOS)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "sem ffmpeg")

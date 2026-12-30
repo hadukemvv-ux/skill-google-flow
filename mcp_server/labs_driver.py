@@ -563,7 +563,10 @@ async def flow_music_baixar(titulo: str = "", formato: str = "auto", posicao: in
         if len(achadas) < posicao:
             raise ValueError(f"Música não encontrada: {len(achadas)} na lista com esse título. Nada enviado.")
         r = await _baixar_faixa(p, rows, achadas[posicao - 1], formato.lower(), enderecos)
-        return dict(envios=0, gasto_previsto="Exato: nada. Só baixa.", files=[r["arquivo"]], titulo=r["titulo"], com_esse_titulo=len(achadas),
+        iguais = 0  # by the title itself: an empty search matches the whole library
+        for i in achadas:
+            iguais += await _titulo(rows.nth(i)) == r["titulo"]
+        return dict(envios=0, gasto_previsto="Exato: nada. Só baixa.", files=[r["arquivo"]], titulo=r["titulo"], com_esse_titulo=iguais,
                     bytes=r["bytes"], duracao_s=r["duracao_s"], baixado_por=r["baixado_por"], tempos_s={"total": round(time.monotonic() - t0, 1)})
 
 

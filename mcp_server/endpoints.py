@@ -5,6 +5,7 @@ caminho sem identificadores e `rpcids`. Nunca guarda cookie, corpo, token, conta
 """
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import parse_qs, urlsplit
 
@@ -20,7 +21,8 @@ REDE = {
         "maseQ": ("enviar foto de referência", False), "jeNy9c": ("guardar quadro de um vídeo", False)},
 }
 # Vistas ao abrir o Flow e já anotadas em FINDINGS.md. Uma chamada fora daqui pode ser o nome novo de outra.
-CONHECIDAS = {"flow": {"jHPbke", "ngNC2", "as29s", "mYWVGd", "o30O0e", "WuwhI", "QLXvEd", "KV2T2d", "xI9TVb", "NfrxTb"}}
+CONHECIDAS = {"flow": {"jHPbke", "ngNC2", "as29s", "mYWVGd", "o30O0e", "WuwhI", "QLXvEd", "KV2T2d", "xI9TVb", "NfrxTb",
+                       "DTaVef", "HTrJv", "LPzVkd", "Yizz8d", "Zzl0ze", "cPZSdc", "mrlkwd", "qJcgMc", "tRARke", "ve2Lsc", "yBhWQ"}}  # second line: 29/12/2026
 # Serviço que a skill dirige pelos botões: função -> (papel, nome). Lidos na tela real em 27/12/2026.
 BOTOES = {
     "vids video": {"comando": ("textbox", ""), "definições": ("button", r"^(defini[cç][oõ]es|configura[cç][oõ]es) de gera|^generation settings"),
@@ -29,7 +31,7 @@ BOTOES = {
                       "inserir": ("button", r"^(Inserir narra[cç][aã]o|Insert voiceover)$")},
     "vids musica": {"comando": ("textbox", ""), "duração e voz": ("button", r"(Completa|Full|30 s)"), "gerar": ("button", r"^(Gerar|Generate)$")},
     "vids imagem": {"comando": ("textbox", ""), "formato": ("button", r"^(Formato|Aspect ratio|Format)$"), "criar": ("button", r"^(Criar|Create)$")},
-    "flow music": {"selecionar faixa": ("button", r"^Select song$"), "menu da faixa": ("button", r"^More options"), },
+    "flow music": {"menu da faixa": ("button", r"^More options")},
     "gemini": {"ferramentas": ("button", r"carregamento e ferramentas|upload (and|&) tools")},
 }
 
@@ -93,6 +95,21 @@ async def botoes(raiz, tela: str) -> dict:
     return out
 
 
+def forma(x, nivel: int = 0):
+    """The shape of an answer: field names, small numbers and fixed words in capitals. Any other text becomes "texto"."""
+    if nivel > 8:
+        return "..."
+    if isinstance(x, dict):
+        return {(k if re.fullmatch(r"[A-Za-z_]{1,40}", str(k)) else "*"): forma(v, nivel + 1) for k, v in list(x.items())[:30]}
+    if isinstance(x, list):
+        return [forma(v, nivel + 1) for v in x[:30]]
+    if x is None or isinstance(x, bool):
+        return x
+    if isinstance(x, (int, float)):
+        return x if abs(x) < 1e6 else "número"
+    return x if re.fullmatch(r"\d{1,6}|[A-Z]{2,}(_[A-Z0-9]+)+", str(x)) else "texto"
+
+
 async def _servico(nome_, f) -> dict:
     try:
         return await f()
@@ -126,7 +143,8 @@ async def ler() -> dict:
     async def google_vids():
         async with Flow(True) as f:
             p, out = f.page, {}
-            rede = Rede(p)
+            rede, saldos = Rede(p), []
+            p.on("response", lambda r: saldos.append(r) if (nome(r.request.method, r.url) or "").endswith("/quotaSummary") else None)
             await vids.open_doc(p, "")
             await vids.role(p, "button", "Crie um vídeo horizontal").click()
             await p.get_by_text("Vídeo em branco", exact=True).click()
@@ -141,6 +159,12 @@ async def ler() -> dict:
                     return r
                 out[painel] = await _servico(painel, um)
             out["chamadas_ao_abrir"] = sorted(rede.antes)
+            out["saldo_na_rede"] = SEM_VER  # the panels show no balance: this tells whether the page receives it
+            for r in saldos[:1]:
+                try:
+                    out["saldo_na_rede"] = forma(json.loads((await r.text()).removeprefix(")]}'")))
+                except Exception:
+                    pass
             return out
 
     async def flow_music():
@@ -150,8 +174,11 @@ async def ler() -> dict:
             linhas = await labs._faixas(p, r)
             n = await linhas.count()
             if not n:
-                return {"estado": SEM_VER, "motivo": "a biblioteca está vazia", "chamadas_vistas": sorted(rede.agora)}
-            out = {"faixas": n, "botoes": await botoes(linhas.first, "flow music")}
+                menus = await r.get_by_role("button", name=re.compile("^More options for ", re.I)).count()
+                return {**({"botoes": {"selecionar faixa": SUMIU}} if menus else {"estado": SEM_VER, "motivo": "a biblioteca está vazia"}),
+                        "chamadas_vistas": sorted(rede.agora)}
+            # The rows are found by this button, by its label. On the page it only turns visible with the pointer over the row.
+            out = {"faixas": n, "botoes": {"selecionar faixa": IGUAL, **await botoes(linhas.first, "flow music")}}
             rede.marcar()
             await linhas.first.hover()
             await linhas.first.get_by_role("button", name=labs.RX_MAIS).last.click()

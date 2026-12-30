@@ -24,10 +24,10 @@ A ajuda do Google tem dois números para vídeo no Vids: a tabela de limites diz
 | Imagem no Gemini | sim | conta real |
 | Imagem no Antigravity | sim, em cerca de 1K e com ok a cada imagem | conta real, 1024x1024. O agy só cria por um subagente: se a pessoa tem regra sobre isso, cada imagem é uma exceção que ela autoriza |
 | Vídeo no Gemini | quando demora, a ferramenta avisa e recupera depois | um vídeo saiu em 23/12/2026. Em 27/12/2026 o Google recusou dois pedidos sem dizer o motivo |
-| Narração no Vids | corrigido em 29/12/2026 | a primeira tentativa real, em 27/12/2026, parou na escolha da voz |
-| Música no Vids | corrigido em 29/12/2026 | parou antes do clique: um quadro cobria o botão |
-| Imagem no Vids | corrigido em 29/12/2026, fica no documento, sem arquivo | parou com o botão desligado. O Google diz que ela é para uso [apenas no Slides e no Vids](https://support.google.com/docs/answer/16091479) |
-| Flow Music | corrigido em 29/12/2026, cria e baixa | parou no menu da faixa |
+| Narração no Vids | sim | conta real em 29/12/2026, voz Mata, WAV de 2,6 s |
+| Música no Vids | sim | conta real em 29/12/2026, clipe de 30 s instrumental, WAV de 28,9 s. A música completa não foi testada |
+| Imagem no Vids | gera e fica no documento, sem arquivo | conta real em 29/12/2026, em 16:9. O Google diz que ela é para uso [apenas no Slides e no Vids](https://support.google.com/docs/answer/16091479) |
+| Flow Music | baixa sozinho. Criar pela skill não foi testado | conta real em 29/12/2026, WAV de uma música que já existia |
 
 ## O que vale ligar depois
 

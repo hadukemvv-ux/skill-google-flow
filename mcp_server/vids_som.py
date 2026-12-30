@@ -104,6 +104,7 @@ class Som:
         self.p, self.tipo, self.ctx, self.enviado, self.restam = page, tipo, ctx, False, None
         self._inseria, self._mudou_em, self._abre, self._nova, self._linha = False, None, None, None, ""
         self.rede = endpoints.Rede(page)
+        self._inserido = False  # the document accepted the media (insertmedia answered well)
         self._sons: list[bytes] = []  # whole files, taken from the page's own answers from the click on
         self._chegou = asyncio.Event()
         self._tarefas: set = set()
@@ -280,6 +281,8 @@ class Som:
                 raise FlowError(f"Não consegui escolher {opcao} no Vids. Nada enviado.")
 
     def _escutar(self, r) -> None:
+        if r.status == 200 and (endpoints.nome(r.request.method, r.url) or "").endswith("/insertmedia"):
+            self._inserido = True
         tipo = (r.headers.get("content-type") or "").lower()
         if r.status in (200, 206) and (tipo.startswith("audio/") or r.request.resource_type == "media"
                                        or (tipo.startswith("application/octet-stream") and r.request.resource_type in ("fetch", "xhr"))):
@@ -402,16 +405,21 @@ class Som:
                             await foto.click(timeout=5000)
                             break
                     await self.p.wait_for_timeout(1500)
+                self._inserido = False  # only what comes after this click counts
                 await self.p.get_by_role("button", name=RX_INSERT).last.click(timeout=8000)
             await vids_driver.saved(self.p)
             linha = self.p.locator("#timeline-container")
             if not await linha.count():
                 return True
-            for _ in range(10):  # saved is not proof: the scene has to show something new
+            for _ in range(20):  # saved is not proof: the scene has to show something new
+                # A scene with only sound may go on saying it has no objects. There the proof is the document accepting the media
+                # (seen on 29/12/2026: the document grew by the size of the sound and the scene text gave no sign).
+                if self.tipo != "imagem" and self._inserido:
+                    return True
                 agora = await linha.aria_snapshot()
                 if agora != self._linha and not RX_VAZIA.search(agora):
                     return True
-                await self.p.wait_for_timeout(1000)
+                await self.p.wait_for_timeout(500)
             return False
         except Exception:
             return False
@@ -419,9 +427,11 @@ class Som:
 
 async def criar(tipo: str, texto: str, opcao: str, documento: str = "", so_conferir: bool = False) -> dict:
     import vids_driver
+    inicio = time.monotonic()
     async with Flow(True) as f:
-        p = f.page
-        tempos, t0 = {}, time.monotonic()
+        p, t0 = f.page, time.monotonic()
+        fila = float(f.fila_s)  # another session of the skill was using the browser
+        tempos = {"fila": round(fila, 1), "navegador": round(t0 - inicio - fila, 1)}
         def marca(fase):
             nonlocal t0
             tempos[fase], t0 = round(time.monotonic() - t0, 1), time.monotonic()
@@ -508,12 +518,15 @@ def register(mcp, previa=None) -> None:
         plano = dict(servico="Google Vids", documento=link or "novo", projeto=pastas.project(), gasto_previsto=gasto, **extra)
         if not executar and not conferir_tela:
             return dict(dry_run=True, envios=0, texto_final=limpo, **plano, proximo="Se a pessoa já pediu, repita com executar=true.")
+        t0 = time.monotonic()
         try:
             if not conferir_tela:
                 pastas.require_project()
                 menu.esquecer_leitura()
                 await consent.ask("Vids generate_" + tipo, dict(destino=link or "documento novo", comando=limpo, gasto=gasto, **extra))
+            autorizar = round(time.monotonic() - t0, 1)
             r = await criar(tipo, limpo, opcao, link, so_conferir=conferir_tela)
+            r["tempos_s"] = {"autorizar": autorizar, **r["tempos_s"], "total": round(time.monotonic() - t0, 1)}
             if conferir_tela:
                 return r
             r = {**r, **extra, "gasto_previsto": gasto}

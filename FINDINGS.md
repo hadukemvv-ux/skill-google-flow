@@ -256,7 +256,7 @@ que só preparou opções). Vale olhar a aba Atividade de vez em quando.
 
 | Serviço | Depende de nome de chamada | Situação em 29/12/2026 |
 |---|---|---|
-| Flow, saldo | `nzlxg` | lido pela última vez em 28/12/2026, no menu. A conferência refaz |
+| Flow, saldo | `nzlxg` | igual em 29/12/2026 |
 | Flow, imagem | `Z9cAtf`, `iFxMud`, reserva `ogiZ0b` | só aparece gerando. Imagem gasta a franquia do dia, zero crédito |
 | Flow, vídeo | `eb1hJf`, `iFxMud`, reserva `jwpduf` | só aparece gerando. O mais barato gasta 10 créditos |
 | Flow, foto de referência | `maseQ` | só aparece ao enviar uma foto |
@@ -266,6 +266,28 @@ que só preparou opções). Vale olhar a aba Atividade de vez em quando.
 Telas do Vids lidas em 27/12/2026: o quadro de duração da música cobre o botão Gerar e só fecha no botão que o abriu. O botão Criar da
 imagem não liga com texto colado, só com teclas de verdade. A voz é escolhida em cartões, com campo de busca. No Flow Music o menu da
 faixa se chama "More options for <título>".
+
+### Teste real de 29/12/2026
+
+| Motor | Preparar | Google | Baixar | Resultado |
+|---|---|---|---|---|
+| Narração no Vids | 3,2 s | 8,5 s | 0 s | WAV de 2,6 s, da própria página |
+| Música no Vids, 30 s | 5,2 s | 14,2 s | 6,2 s | WAV de 28,9 s, da própria página |
+| Imagem no Vids, 16:9 | 3,9 s | 15 s | não baixa | ficou no documento |
+| Flow Music, baixar | | | 9,8 s no total | WAV de 50,6 s, do endereço da música |
+
+- Os três motores do Vids geram por `genai/generate` e põem no documento por `insertmedia`. São nomes vistos, o código não os chama.
+- **Som no documento.** A resposta dizia que o som não tinha entrado, mas o tamanho dos dois documentos no Drive era o do som mais menos de
+  1 KB. O texto da linha do tempo não serve de prova para som. Agora vale a resposta boa de `insertmedia` depois do clique. Isso também corta
+  cerca de 10 s de espera.
+- **Tempo escondido.** A narração levou 58,1 s, e as fases somavam 29,9 s. Os outros 28 s passaram antes de o documento ser criado: fila
+  do navegador, abertura do Edge ou autorização. `tempos_s` agora separa `autorizar`, `fila`, `navegador` e `total`.
+- **Saldo de som e imagem.** Os painéis não mostram quanto resta. Ao abrir, a página chama `genai/quotaSummary`. A conferência agora mostra a
+  forma dessa resposta em `saldo_na_rede`, sem textos, para saber se dá para ler o saldo dali.
+- **Flow.** Ao abrir apareceram 11 chamadas novas, agora em `CONHECIDAS`. Nenhuma que o código usa ao abrir mudou. As de gerar continuam sem
+  conferir.
+- **Flow Music.** O botão "Select song" não aparece na busca por papel, provavelmente porque só fica visível com o ponteiro na linha. A
+  conferência passou a usar o mesmo seletor do código. `com_esse_titulo` contava a biblioteca toda quando o pedido vinha sem título.
 
 ## Quando quebrar
 

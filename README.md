@@ -33,7 +33,7 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 - **Vídeo demorado no Gemini** volta como "ainda gerando" e é recuperado depois, sem novo envio.
 - **Arquivo direto.** Som, música e vídeo do Gemini são pegos da própria resposta da página. Menu e exportação ficam de reserva.
 - **Conferência de rede e botões** com `python scripts/teste_real.py ler`, sem gerar.
-- Narração, música, imagem do Vids e Flow Music ainda não geraram numa conta real.
+- Narração, música e imagem do Vids já geraram numa conta real, e o Flow Music já baixou uma música que existia. Falta testar a música completa do Vids e a criação no Flow Music.
 
 ## Novidades 2.10.0
 
