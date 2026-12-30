@@ -154,6 +154,12 @@ class Publicar(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "quotaExceeded.*Nada enviado"): self.pede(Google(recusa=403), executar=True)
             self.assertEqual(self.pede(Google(), executar=True)["video_id"], "vid123")
 
+    def test_upload_that_never_moves_stops(self):
+        g = Google(); normal = g.__call__
+        def parado(m, u, d=None, c=None, e=60):
+            return (308, {}, b"") if u.startswith("https://up") else normal(m, u, d, c, e)
+        with patch.object(consent, "ask", AsyncMock()), self.assertRaisesRegex(ValueError, "não confirmei o fim"): self.pede(parado, executar=True)
+
     def test_every_publication_has_its_own_ok(self):
         celular.ligar()
         g = Google()
@@ -162,6 +168,9 @@ class Publicar(unittest.TestCase):
         import re
         celular.liberar(re.search(r"Código (\d+)", str(e.exception))[1], "pode publicar")
         with self.assertRaisesRegex(ValueError, "Falta o ok"): self.pede(g, executar=True, visibilidade="publico", titulo="Outro título")
+        velho = self.f.read_bytes(); self.f.write_bytes(b"trocado" * 500)
+        with self.assertRaisesRegex(ValueError, "Falta o ok"): self.pede(g, executar=True, visibilidade="publico")
+        self.f.write_bytes(velho)
         self.assertEqual(self.pede(g, executar=True, visibilidade="publico")["envios"], 1)
         self.f.write_bytes(b"segundo" * 500)
         with self.assertRaisesRegex(ValueError, "Falta o ok"): self.pede(Google(), executar=True, visibilidade="publico")

@@ -233,18 +233,19 @@ def _enviar(p: Path, corpo: dict, avisar_inscritos: bool) -> dict:
             if s == 308:
                 m = re.search(r"-(\d+)$", next((v for k, v in cab.items() if k.lower() == "range"), ""))
                 nova = int(m[1]) + 1 if m else 0
-                if nova > pos:
-                    falhas = 0
+                andou = nova > pos
+                falhas = 0 if andou else falhas
                 pos, perguntar = nova, False
+                if andou:
+                    continue
             elif s in (0, 500, 502, 503, 504):
                 perguntar = True
             else:
                 raise YouTubeErro(f"O YouTube recusou no meio do envio ({_motivo(b)}). Confira o YouTube Studio antes de repetir.")
-            if s != 308 or falhas:
-                falhas += 1
-                if falhas > 6:
-                    raise YouTubeErro("O envio ao YouTube começou e não confirmei o fim. Confira o YouTube Studio antes de repetir.")
-                time.sleep(min(2 ** falhas, 30))
+            falhas += 1
+            if falhas > 6:
+                raise YouTubeErro("O envio ao YouTube começou e não confirmei o fim. Confira o YouTube Studio antes de repetir.")
+            time.sleep(min(2 ** falhas, 30))
 
 
 def _por_capa(video: str, capa: str) -> bool:
@@ -293,7 +294,7 @@ async def youtube_publicar(file: str, titulo: str, descricao: str = "", visibili
     c = await asyncio.to_thread(canal)
     plano = {"canal": c["nome"], "titulo": corpo["snippet"]["title"], "descricao": corpo["snippet"]["description"], "visibilidade": visibilidade,
              "vai_ao_ar_em": publicar_em or "assim que o YouTube processar", "para_criancas": para_criancas, "conteudo_ia": conteudo_ia, "publicidade": publicidade,
-             "tags": corpo["snippet"]["tags"], "capa": capa, "avisar_inscritos": avisar_inscritos, "arquivo": str(p)}
+             "tags": corpo["snippet"]["tags"], "capa": capa, "avisar_inscritos": avisar_inscritos, "arquivo": str(p), "conteudo": marca[:12]}  # the ok holds for these exact bytes
     if not executar:
         return {"plano": True, "envios": 0, **plano, "gasto_previsto": "Sem custo. Usa 1 dos 100 envios do dia da API.",
                 "proximo": "Mostre tudo isto à pessoa. Com o ok dela para este vídeo, repita com executar=true, sem mudar nada."}
