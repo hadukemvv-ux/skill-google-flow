@@ -199,7 +199,7 @@ class Gemini(Flow):
     def _working(self, minutes: int | None = None) -> dict:
         since = f" O pedido saiu há {minutes} min." if minutes is not None else ""
         return {"files": [], "service": "gemini", "status": "pending", "enviado": "sim", "chat_url": self._tracked,
-                "aviso": "O Gemini ainda está gerando o vídeo." + since,
+                "aviso": "O Gemini aceitou o pedido e o vídeo ainda não apareceu no chat." + since,
                 "proximo": f"Avise a pessoa e tente gemini_recuperar(chat_url=\"{self._tracked}\") daqui a uns 5 minutos. "
                            "Só baixa, não gasta cota. Não gere de novo."}
 
