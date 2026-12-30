@@ -106,7 +106,7 @@ class Browser(unittest.IsolatedAsyncioTestCase):
     async def test_video_mode_that_switched_off_sends_nothing(self):
         self.html = page_html("", answer=False)
         async def modo(_): await self.o._open_chat()
-        with patch.object(self.o, "_video_mode", modo), self.assertRaisesRegex(d.FlowError, "se desligou.*Nada enviado"):
+        with patch.object(self.o, "_video_mode", modo), self.assertRaisesRegex(d.FlowError, "na hora do envio.*Nada enviado"):
             await self.o.generate_video("smoke", timeout_s=3)
         self.assertEqual((await self.o.page.evaluate("window.sent ?? 0"), self.o.enviado), (0, False))
 

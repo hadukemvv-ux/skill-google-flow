@@ -723,7 +723,7 @@ class Gemini(Flow):
         if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
             raise FlowError("Comando divergente. Nada enviado.")
         if not chat_url and not await self._formato_ligado(aspect):
-            raise FlowError("O Criar vídeo do Gemini se desligou antes do envio. Nada enviado.")
+            raise FlowError("O Gemini não mostrou a escolha de formato do vídeo na hora do envio. Nada enviado.")
         self.diagnostico = {"na_caixa_antes_do_envio": await gemini_diagnostico.caixa(page), "formato": aspect, "segundos_no_texto": segundos}
         answers = page.locator("model-response")
         antes = self._antes = await answers.count()
