@@ -20,6 +20,7 @@ python scripts/teste_real.py ampliar      amplia esse vídeo para 1080p. Para an
 python scripts/teste_real.py vozes        lista as vozes brasileiras do Vids, sem gerar
 python scripts/teste_real.py gem-video, gem-editar ou gem-prolongar   Gemini: 1 vídeo de 5 s, uma mudança nele, e mais 5 s. Um vídeo cada, uma vez só
 python scripts/teste_real.py gem-imagem, gem-corrigir ou gem-lote       Gemini: 1 imagem, uma correção nela, e 3 variações. Uma vez só cada
+python scripts/teste_real.py flow-precos   lê no painel do Flow o preço de cada duração em 360p e 720p, sem escrever nem enviar
 python scripts/teste_real.py tela-organizar   lê os menus de renomear, caderno e mover, sem clicar neles. Cria 1 documento em branco
 python scripts/teste_real.py ok CODIGO "PALAVRAS DA PESSOA"   libera o envio que pediu o ok
 python scripts/teste_real.py telas     lê os botões das telas, sem gerar e sem gastar cota
@@ -78,6 +79,8 @@ PRAIA = dict(setting="wide empty sandy beach at dusk with coconut palms and gent
              motion="the dog walks, stops and turns its head to look at the camera", physics="paws press shallow prints into wet sand, waves roll in and recede",
              camera_move="smooth side tracking shot at the dog's eye level", pace="0-3 s walks, 3-5 s stops and looks",
              end="the dog looks at the camera, full body in frame", purpose="a cheerful everyday moment", sound="soft waves and light wind, no music, no voice")
+# The same scene in one plain sentence, to tell whether the long request is what makes Gemini fail.
+CURTO = "A caramel-coloured dog walks along an empty beach at sunset, stops and looks at the camera. Slow side tracking shot. Sound of soft waves."
 GERA = {"narracao": "tela-narracao", "musica": "tela-musica", "imagem-vids": "tela-imagem"}
 
 
@@ -100,12 +103,18 @@ async def gemini_uma_vez(passo: str) -> dict:
     d = json.loads(GEM.read_text()) if GEM.exists() else {"feitos": [], "chats": {}}
     if passo in d["feitos"]:
         raise SystemExit(f"{passo} já foi enviado. Não repito.")
+    videos = {"gem-video", "gem-video-curto", "gem-editar", "gem-prolongar"}
+    if passo in videos and len(videos & set(d["feitos"])) >= 3:
+        raise SystemExit("Os 3 vídeos combinados já foram enviados. Nada enviado.")
+    if "gem-video-curto" in d["chats"]:  # the first one failed: go on from this one
+        d["chats"].setdefault("gem-video", d["chats"]["gem-video-curto"])
     s, de = server, {"gem-editar": "gem-video", "gem-prolongar": "gem-video", "gem-corrigir": "gem-imagem"}.get(passo)
     if de and de not in d["chats"]:
         raise SystemExit(f"Falta o resultado de {de}. Nada enviado.")
     chat = d["chats"].get(de)
     foto = FOTO.format(fundo=CENARIO)
     envio = {"gem-video": lambda: s.gemini_generate_video(spec=PRAIA, aspect="9:16", dry_run=False, segundos=5),
+             "gem-video-curto": lambda: s._run(s.Gemini, "generate_video", CURTO, aspect="9:16", segundos=5),
              "gem-editar": lambda: s.gemini_continuar(chat, "add a red bandana around the dog's neck", "editar_video", executar=True),
              "gem-prolongar": lambda: s.gemini_continuar(chat, "the dog walks away along the shore", "prolongar_video", segundos=5, executar=True),
              "gem-imagem": lambda: s.gemini_generate_image(foto, aspect="1:1", executar=True),
@@ -140,7 +149,9 @@ async def tela_organizar() -> dict:
             p = g.page
             await g._open_chat(chats[-1])
             achou = await organizar_tela.menu_da_conversa(p, chats[-1])
-            out["gemini_menu"] = curto(await p.get_by_role("menuitem").all_inner_texts()) if achou else "não achei a conversa na lista lateral"
+            out["gemini_menu"] = curto(await p.get_by_role("menuitem").all_inner_texts()) if achou else {
+                "não achei": "a conversa na lista lateral", "links_dela": await p.locator(f'a[href*="{chats[-1].rsplit("/", 1)[-1]}"]').count(),
+                "links_de_conversa": await p.locator('a[href*="/app/"]').count(), "botoes": curto([await b.get_attribute("aria-label") or "" for b in await p.locator("button[aria-label]:visible").all()])}
             item = p.get_by_role("menuitem", name=organizar_tela.RX_CADERNO)
             if achou and await item.count() == 1:
                 await item.click()
@@ -158,12 +169,9 @@ async def tela_organizar() -> dict:
         await p.locator("#docs-file-menu").click()
         await p.wait_for_timeout(800)
         out["vids_arquivo"] = curto(await p.get_by_role("menuitem").all_inner_texts())
-        mover = p.get_by_role("menuitem", name="Mover")
-        if await mover.count() == 1:
-            await mover.click()
-            await p.wait_for_timeout(5000)
-            out["vids_mover"] = [{"quadro": q.url.split("?")[0][:80], **{k: curto(await q.get_by_role(k).all_inner_texts()) for k in ("button", "tab", "textbox")}} for q in p.frames][:8]
-        await p.keyboard.press("Escape")
+        await p.keyboard.press("Escape")  # only read: on 30/12/2026 a click on "Mover" here hit "Mover para o lixo"
+        out["vids_topo"] = curto(await p.evaluate("""() => [...document.querySelectorAll('#docs-titlebar-container [aria-label], #docs-titlebar-container [data-tooltip], .docs-titlebar-badges [aria-label]')]
+            .filter(e => e.getClientRects().length).map(e => e.getAttribute('aria-label') || e.getAttribute('data-tooltip') || '')"""))
     return out
 
 
@@ -206,6 +214,10 @@ async def main(passo: str):
         return await server.labs_driver.flow_music_baixar()
     if passo == "vozes":
         return await ferramenta("vids_vozes")()
+    if passo == "flow-precos":
+        async with server.Flow() as f:
+            f.so_leitura = True
+            return await f.ler_precos()
     if passo in ("flow-custo", "flow-360"):
         # The budget is stored by the skill: the same id never spends more than 3 credits in total, even if this runs again.
         fotos = sorted((f for f in server.pastas.paths()["imagem"].glob("*") if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")), key=lambda f: f.stat().st_mtime)

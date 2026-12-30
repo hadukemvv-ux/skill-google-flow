@@ -57,8 +57,10 @@ async def menu_da_conversa(page, chat_url: str):
     ident = chat_url.rstrip("/").split("/")[-1]
     if not re.fullmatch(r"[\w-]{6,}", ident):
         return None
-    link = await _um(page.locator(f'a[href*="/app/{ident}"]'))
-    if link is None:
+    link = page.locator(f'a[href*="/app/{ident}"]:visible').first  # the same address twice is still the same conversation
+    try:
+        await link.wait_for(timeout=10000)
+    except Exception:
         return None
     await link.hover()
     menu = await botao_do_menu(link)

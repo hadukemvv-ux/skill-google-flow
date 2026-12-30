@@ -75,6 +75,21 @@ class Ampliar(unittest.IsolatedAsyncioTestCase):
         r = await self.f.upscale_video(ITEM)
         self.assertEqual(r["credits_cost"], 3); self.assertIn("caiu 3", r["aviso"])
 
+    async def test_new_project_button_by_name_or_says_what_it_saw(self):
+        for html in ("<button>Novo projeto</button>", "<button aria-label='Criar projeto'>+</button>", "<a href='#'>New project</a>"):
+            await self.page.set_content(f"<main>{html}</main>")
+            self.assertTrue(await (await self.f._botao_novo_projeto()).is_visible())
+        await self.page.set_content("<main><button>Aceitar novidades</button><button>Projeto antigo</button></main>")
+        with patch.object(self.page, "wait_for_timeout", AsyncMock()), self.assertRaisesRegex(d.FlowError, "Nada criado.*Aceitar novidades"):
+            await self.f._botao_novo_projeto()
+
+    async def test_reads_the_prices_without_sending(self):
+        await self.page.set_content("<button role=radio aria-checked=true>360p</button><input type=range aria-label=Duração min=3 max=10 value=3>"
+                                    "<button aria-label='Acionador de definições'>x</button><p>A geração vai usar 6 créditos</p>")
+        self.f.open_project = self.f._video_settings = AsyncMock()
+        r = (await self.f.ler_precos(segundos=(3,)))["precos"][0]
+        self.assertEqual((r["creditos"], r["barras"][0]["valor"], r["marcadas"]), (6, "3", ["360p"])); self.assertIn("usar 6 créditos", " ".join(r["frases"]))
+
     async def test_picks_the_length_and_reads_it_back(self):
         await self.page.set_content(PAINEL)
         await self.f._pick_seconds(3)

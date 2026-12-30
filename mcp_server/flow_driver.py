@@ -36,7 +36,7 @@ EDGE_PATHS = [
 ]
 
 # UI labels are localized; accept Portuguese (PT/BR) and English.
-RX_NEW_PROJECT = re.compile(r"novo projeto|new project", re.I)
+RX_NEW_PROJECT = re.compile(r"\b(novo|criar(?: um)?(?: novo)?|new|create(?: a)?(?: new)?) (?:proje[c]?to|project)\b", re.I)
 # The prompt bar's settings button; the page header also has a plain "Definições"/"Settings" button.
 RX_SETTINGS_TRIGGER = re.compile(r"acionador de defini|settings trigger|generation settings", re.I)
 RX_PROMPT = re.compile(r"o que quer criar|o que voc[eê] quer criar|what do you want to create", re.I)
@@ -483,6 +483,18 @@ class Flow:
     # ---------- navigation ----------
     so_leitura = False  # quota, checks and dry runs never create a project
 
+    async def _botao_novo_projeto(self):
+        """The words, or a button that only has an icon and a name for screen readers. When neither shows, say what the page has."""
+        page = self.page
+        botao = page.get_by_role("button", name=RX_NEW_PROJECT).or_(page.get_by_role("link", name=RX_NEW_PROJECT)).or_(page.get_by_text(RX_NEW_PROJECT))
+        for _ in range(50):
+            for i in range(min(await botao.count(), 5)):
+                if await botao.nth(i).is_visible():
+                    return botao.nth(i)
+            await page.wait_for_timeout(500)
+        vistos = [str(c.get("name") or c)[:40] if isinstance(c, dict) else str(c)[:40] for c in (await page.evaluate(JS_CONTROLS) or [])][:25]
+        raise FlowError("O Flow não mostrou o botão Novo projeto. Nada criado nem enviado. Botões na tela: " + (", ".join(vistos) or "nenhum"))
+
     async def open_project(self, item_id: str | None = None) -> str:
         """The client's own project when organization is on (mapa.py), else the shared one. item_id: open the project that holds it."""
         import mapa
@@ -500,7 +512,7 @@ class Flow:
         if proprio and "/project/" in page.url:
             raise FlowError("O Flow não mostrou a lista de projetos, então não criei o do cliente. Nada enviado.")
         if "/project/" not in page.url:
-            await page.get_by_text(RX_NEW_PROJECT).first.click()
+            await (await self._botao_novo_projeto()).click()
             await page.wait_for_url(re.compile(r"/project/[0-9a-f-]{36}"), timeout=30000)
             pid = re.search(r"/project/([0-9a-f-]{36})", page.url).group(1)
             if proprio:
@@ -1258,6 +1270,33 @@ class Flow:
             await self._pick_seconds(seconds)
         await page.keyboard.press("Escape")
         await page.wait_for_timeout(800)
+
+    async def ler_precos(self, aspect: str = "9:16", segundos: tuple = (3, 5, 8)) -> dict:
+        """What the settings panel charges for each resolution and length. Only moves the panel: nothing is written, attached or sent."""
+        page, out = self.page, []
+        await self.open_project()
+        for resolucao in ("360p", "720p"):
+            for s in segundos:
+                linha = {"resolucao": resolucao, "segundos": s}
+                try:
+                    await self._video_settings("ingredientes", aspect, "omni", resolucao, s)
+                    await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
+                    await page.wait_for_timeout(1500)
+                    linha["creditos"] = await self._cost_shown()
+                    linha.update(await page.evaluate("""() => {
+                        const v = e => e.offsetParent || e.getClientRects().length;
+                        const barras = [...document.querySelectorAll('input[type=range],[role=slider]')].filter(v).map(e => ({
+                            nome: (e.getAttribute('aria-label') || '').slice(0, 40), valor: e.value ?? e.getAttribute('aria-valuenow'), texto: e.getAttribute('aria-valuetext'),
+                            min: e.min || e.getAttribute('aria-valuemin'), max: e.max || e.getAttribute('aria-valuemax'), passo: e.step || null}));
+                        const marcadas = [...document.querySelectorAll('[role=radio][aria-checked=true]')].filter(v).map(e => e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 40));
+                        const linhas = document.body.innerText.split('\\n').map(x => x.trim());
+                        return {barras, marcadas, frases: [...new Set(linhas.filter(x => /cr[ée]dito|credit|^\\d+\\s*s(eg\\w*)?$/i.test(x)))].slice(0, 12).map(x => x.slice(0, 120))} }"""))
+                    await page.keyboard.press("Escape")
+                except FlowError as e:
+                    linha["erro"] = str(e)
+                    await page.keyboard.press("Escape")
+                out.append(linha)
+        return {"envios": 0, "precos": out}
 
     async def _check_cost_x1(self, max_credits: int) -> int:
         page = self.page
