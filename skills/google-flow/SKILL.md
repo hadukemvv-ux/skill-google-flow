@@ -13,7 +13,7 @@ Identifique o que a pessoa quer agora. Para comparar opções, consultar saldo, 
 
 Para uma geração pedida, siga estes passos.
 
-1. **Projeto.** Use `pasta_projeto(nome="...")` com o projeto confirmado. Não invente uma pasta para liberar a criação.
+1. **Projeto e peça.** Use `pasta_projeto(nome="...", peca="...")` com o projeto confirmado e o trabalho nas palavras da pessoa. Se o trabalho já existe, chame antes `google_mapa` e continue de lá, com a mesma peça. Não invente uma pasta para liberar a criação. Veja [ORGANIZACAO.md](references/ORGANIZACAO.md).
 2. **Onde criar.** Para imagem ou vídeo, chame `google_onde_criar(tipo="video")` ou `tipo="imagem"` com os dados do pedido e mostre o campo `texto` inteiro no chat antes de gerar. Ele traz cada serviço, saldo, gasto e sugestão. Se o serviço ainda estiver aberto, aguarde a escolha. Uma opção já definida continua valendo dentro do pedido.
 3. **Plano.** Para ferramentas com simulação, use `executar=false` (imagem) ou `dry_run=true` (vídeo). Confira os efeitos dessa operação antes da chamada, em especial em correções, prolongamentos e uploads. Veja [proteção contra envios involuntários](#proteção-contra-envios-involuntários).
 4. **Gasto à vista.** Antes de enviar, mostre serviço, modelo, quantidade e `gasto_previsto`. Diga se o valor é exato, estimado ou desconhecido. Se o plano divergir do escolhido, pare para nova decisão.

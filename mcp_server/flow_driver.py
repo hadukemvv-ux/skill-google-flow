@@ -481,10 +481,15 @@ class Flow:
                 pass
 
     # ---------- navigation ----------
-    async def open_project(self) -> str:
+    so_leitura = False  # quota, checks and dry runs never create a project
+
+    async def open_project(self, item_id: str | None = None) -> str:
+        """The client's own project when organization is on (mapa.py), else the shared one. item_id: open the project that holds it."""
+        import mapa
         page = self.page
-        state = _load_state()
-        pid = state.get("project_id")
+        antigo = _load_state().get("project_id")
+        pid = mapa.flow_projeto(antigo, item_id, self.so_leitura)
+        proprio = pid is None and mapa.ligado()  # a new project just for this client
         await page.goto(f"{FLOW}/project/{pid}" if pid else FLOW, wait_until="domcontentloaded")
         try:  # projects with videos keep streaming, so the network may never go idle
             await page.wait_for_load_state("networkidle", timeout=8000)
@@ -492,12 +497,24 @@ class Flow:
             pass
         if "accounts.google.com" in page.url or page.url.rstrip("/").endswith("/about"):
             raise FlowError("Não está logado no Flow neste perfil: rode a ferramenta de login.")
+        if proprio and "/project/" in page.url:
+            raise FlowError("O Flow não mostrou a lista de projetos, então não criei o do cliente. Nada enviado.")
         if "/project/" not in page.url:
             await page.get_by_text(RX_NEW_PROJECT).first.click()
             await page.wait_for_url(re.compile(r"/project/[0-9a-f-]{36}"), timeout=30000)
             pid = re.search(r"/project/([0-9a-f-]{36})", page.url).group(1)
-            with _update() as current:
-                current["project_id"] = pid
+            if proprio:
+                import organizar_tela
+                mapa.guardar_lugar("Flow", pid)  # before the name: a failed rename must not lead to a second project
+                try:
+                    if await organizar_tela.flow(page, FLOW, pid, mapa.nome_do_grupo()):
+                        mapa.guardar_lugar("Flow", pid, aplicado=True)
+                except Exception:
+                    pass  # the name stays pending in the map
+                await page.goto(f"{FLOW}/project/{pid}", wait_until="domcontentloaded")
+            if not proprio or not antigo:
+                with _update() as current:
+                    current["project_id"] = pid
         await page.get_by_role("textbox", name=RX_PROMPT).wait_for(timeout=30000)
         return page.url
 
@@ -927,8 +944,8 @@ class Flow:
 
     async def open_item(self, item_id: str | None = None) -> str:
         """Open an image item's page (/edit/<itemId>); default: the last generated one."""
-        pid_url = await self.open_project()
         item_id = item_id or _load_state().get("last_item_id")
+        pid_url = await self.open_project(item_id)
         if item_id:
             await self.page.goto(f"{pid_url.split('/edit/')[0]}/edit/{item_id}", wait_until="domcontentloaded")
         else:  # nothing recorded: open the newest tile in the project
@@ -1081,6 +1098,11 @@ class Flow:
             budget_info(self.budget, cost, reserve=True)
 
     def _queue(self, item_id, prompt, cost):
+        import mapa
+        try:
+            mapa.item(item_id, mapa.endereco_limpo("Flow", self.page.url))
+        except Exception:
+            pass  # the video was already paid for: a note must not interrupt it
         with _update() as state:
             state.setdefault("pending_videos", {})[item_id] = {
                 "at": time.strftime("%Y-%m-%d %H:%M:%S"), "prompt": prompt[:80],
@@ -1490,7 +1512,7 @@ class Flow:
 
     async def _open_video_item(self, item_id: str) -> None:
         page = self.page
-        base = (await self.open_project()).split("/edit/")[0]
+        base = (await self.open_project(item_id)).split("/edit/")[0]
         await page.goto(f"{base}/edit/{item_id}", wait_until="domcontentloaded")
         try:
             await page.locator("video").first.wait_for(timeout=30000)
@@ -1738,7 +1760,7 @@ class Flow:
         """Download a finished video item from its player (original 720p file; costs nothing).
         wait_s: how long to wait for the player (a video still rendering shows up when done)."""
         page = self.page
-        base = (await self.open_project()).split("/edit/")[0]
+        base = (await self.open_project(item_id)).split("/edit/")[0]
         await page.goto(f"{base}/edit/{item_id}", wait_until="domcontentloaded")
         src = None
         for i in range(wait_s):

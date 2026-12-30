@@ -256,12 +256,17 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
         def marca(fase):
             nonlocal t0
             tempos[fase], t0 = round(time.monotonic() - t0, 1), time.monotonic()
+        import mapa
+        formato = "vertical" if aspect == "9:16" else "horizontal"
+        documento = documento or mapa.continuar("Google Vids", formato)
         await vids_driver.open_doc(p, documento)
         if not documento:
             await vids_driver.role(p, "button", "Crie um vídeo " + ("vertical" if aspect == "9:16" else "horizontal")).click()
             await p.get_by_text("Vídeo em branco", exact=True).click()
-            await vids_driver.step(p, dict(acao="nome", valor=f"{pastas.project()} {time.strftime('%d-%m %H%M')}"), False)
+            await vids_driver.step(p, dict(acao="nome", valor=mapa.nome() if mapa.ligado() else f"{pastas.project()} {time.strftime('%d-%m %H%M')}"), False)
         link = vids_driver.target(p.url).split("?")[0]
+        if mapa.ligado():  # now, not at the end: if this fails, the retry reuses this document instead of leaving an empty one
+            mapa.guardar_lugar("Google Vids", link, formato, aplicado=True)
         v = VidsVideo(p, f.ctx)
         marca("abrir")
         try:
@@ -299,4 +304,5 @@ async def gerar_video(prompt: str, aspect: str, segundos: int, resolucao: str, r
             creations.capture("Google Vids", "generate_video", {"prompt": prompt}, out, link)
         except Exception:
             pass  # the file is saved: the catalog must not hide it
+        mapa.anotar("Google Vids", "video", prompt, references, out, link)
         return out

@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 75 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 78 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Depois do sinal de igual vem o valor padrão. A descrição de cada ferramenta no cliente traz os valores aceitos. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -42,9 +42,12 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `google_generate_video` | `start_file` | `prompt`, `spec`, `end_file`, `aspect="9:16"`, `service="auto"`, `dry_run=true`, `budget`, `defer=false` |
 | `google_limite` | `alvo`, `valor`, `resposta` | `periodo="dia"` |
 | `google_lote` | `servico: notebooklm / stitch / flow_music`, `projeto`, `identificador`, `comandos` | `destino`, `executar=false` |
+| `google_mapa` | — | `projeto`, `peca`, `limite=15` |
 | `google_ok` | `codigo`, `resposta` | — |
 | `google_onde_criar` | — | `tipo="video"`, `quantidade=1`, `segundos=8`, `resolucao="2K"`, `referencias=0`, `quadro_final=false`, `transparente=false`, `atualizar=false` |
 | `google_opcoes` | — | — |
+| `google_organizacao` | — | `modo`, `antigravity_projeto` |
+| `google_origem` | `arquivo` | — |
 | `google_planejar` | `tarefa: campanha / roteiro / imagem / video / edicao / musica / voz / legendas / revisao / site / automacao / codigo / planilha / documento / cotas` | `somente_local=false`, `saldo_flow`, `custo_unitario`, `teto_lote`, `quantidade=1` |
 | `google_quota` | — | `incluir_barras=false`, `modelo_api` |
 | `google_recursos` | — | `tipo="todos"` |
@@ -58,7 +61,7 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `muse_quota` | — | — |
 | `notebooklm_ler` | `link` | `trecho`, `limite=5000` |
 | `notebooklm_perguntar` | `link`, `pergunta` | `executar=false` |
-| `pasta_projeto` | — | `nome` |
+| `pasta_projeto` | — | `nome`, `peca` |
 | `pomelli_perfil` | — | `site`, `executar=false` |
 | `refine_prompt` | `kind` | `spec`, `prompt` |
 | `review_open` | `file` | `where="claude"` |

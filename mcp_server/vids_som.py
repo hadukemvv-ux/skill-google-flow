@@ -482,12 +482,16 @@ async def criar(tipo: str, texto: str, opcao: str, documento: str = "", so_confe
         def marca(fase):
             nonlocal t0
             tempos[fase], t0 = round(time.monotonic() - t0, 1), time.monotonic()
+        import mapa
+        documento = documento or mapa.continuar("Google Vids")  # sound fits a document of any shape
         await vids_driver.open_doc(p, documento)
         if not documento:
             await vids_driver.role(p, "button", "Crie um vídeo horizontal").click()
             await p.get_by_text("Vídeo em branco", exact=True).click()
-            await vids_driver.step(p, dict(acao="nome", valor=f"{pastas.project()} {tipo} {time.strftime('%d-%m %H%M')}"), False)
+            await vids_driver.step(p, dict(acao="nome", valor=mapa.nome() if mapa.ligado() else f"{pastas.project()} {tipo} {time.strftime('%d-%m %H%M')}"), False)
         link = vids_driver.target(p.url).split("?")[0]
+        if mapa.ligado():
+            mapa.guardar_lugar("Google Vids", link, "" if documento else "horizontal", aplicado=True)
         s = Som(p, tipo, f.ctx)
         marca("abrir")
         try:
@@ -514,6 +518,7 @@ async def criar(tipo: str, texto: str, opcao: str, documento: str = "", so_confe
         if tipo == "imagem":
             if not preso:
                 raise _enviado("A imagem do Vids ficou pronta, mas não consegui pôr no documento. O pedido JÁ FOI ENVIADO.", link)
+            mapa.anotar("Google Vids", tipo, texto, None, out, link)
             out["aviso"] = "A imagem ficou no documento. O Google só permite usar essas imagens no Vids e no Slides, então não baixo o arquivo."
             return out
         nome = f"{time.strftime('%Y%m%d-%H%M%S')}_vids_{tipo}_" + (re.sub(r"[^a-z0-9]+", "_", pastas.slug(texto))[:36].strip("_") or "som")

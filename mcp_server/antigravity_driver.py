@@ -101,10 +101,16 @@ async def pedir_ok(details: dict, regra: bool) -> None:
     await asyncio.to_thread(consent.authorize, "Antigravity generate_image", {**details, "excecao": EXCECAO})
 
 
+def rotulo() -> str:
+    """agy lists a conversation by the start of its first message, and has no flag to name it."""
+    import mapa
+    return f"[{mapa.nome()}] (label of this conversation only, never draw it) " if mapa.ligado() else ""
+
+
 def pedido(prompt: str, aspect: str, fotos: list[str], excecao: bool = False) -> str:
     """excecao: only after the person said yes to it for this image."""
     usar = (" Use these image files from the current folder as references: " + ", ".join(fotos) + ".") if fotos else ""
-    return ("Use your built-in image generation tool exactly once to create one image. Do not write code, do not run terminal "
+    return (rotulo() + "Use your built-in image generation tool exactly once to create one image. Do not write code, do not run terminal "
             "commands, do not search the web, do not ask questions, do not retry if it fails."
             + (" The user explicitly authorized, for this single request only, the image-generator subagent with its default model, "
                "as an exception to their own subagent rule. Use no other subagent." if excecao else "") +
@@ -126,6 +132,13 @@ def _imagens(pastas_: list[Path], ignorar: set[str]) -> list[tuple[Path, bytes, 
     return out
 
 
+def no_projeto() -> list[str]:
+    """The official --project flag takes the ID of a project the person already made. Without one, agy uses its default."""
+    import mapa
+    ident = mapa.continuar("Antigravity")
+    return ["--project", ident] if ident else []
+
+
 def gerar(prompt: str, aspect: str, references: list[str] | None, excecao: bool = False) -> dict:
     """One headless run in an empty folder. Never passes --dangerously-skip-permissions."""
     exe = quota_readers.agy_path()
@@ -139,7 +152,7 @@ def gerar(prompt: str, aspect: str, references: list[str] | None, excecao: bool 
             ignorar.add(hashlib.sha256(src.read_bytes()).hexdigest())
         try:
             r = subprocess.run([str(exe), "-p", pedido(prompt, aspect, fotos, excecao), "--output-format", "json", "--sandbox",
-                                "--print-timeout", f"{ESPERA_S // 60}m"],
+                                "--print-timeout", f"{ESPERA_S // 60}m", *no_projeto()],
                                stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", cwd=tmp, env=env,
                                timeout=ESPERA_S + 30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except subprocess.TimeoutExpired:
@@ -165,7 +178,7 @@ def gerar(prompt: str, aspect: str, references: list[str] | None, excecao: bool 
         _, data, ext = achadas[-1]
         slug = re.sub(r"[^a-z0-9]+", "_", prompt.lower())[:40].strip("_") or "antigravity"
         path = pastas.guardar(pastas.out_dir("imagem"), f"{time.strftime('%Y%m%d-%H%M%S')}_antigravity_{slug}", ext, data)
-    out = {"files": [str(path)], "service": "antigravity", "tokens": (saida.get("usage") or {}).get("total_tokens")}
+    out = {"files": [str(path)], "service": "antigravity", "conversa": conversa, "tokens": (saida.get("usage") or {}).get("total_tokens")}
     from PIL import Image
     try:
         with Image.open(path) as im:
@@ -220,4 +233,6 @@ def register(mcp, refine, previa):
             creations.capture("Antigravity", "generate_image", {"prompt": final}, r)
         except Exception:
             r["acervo"] = "Metadados indisponíveis."
+        import mapa
+        mapa.anotar("Antigravity", "imagem", final, references, r, r.get("conversa", ""))
         return previa({**r, "gasto_previsto": gasto, "restava_antes": antes["resta"], "prompt_used": final})
