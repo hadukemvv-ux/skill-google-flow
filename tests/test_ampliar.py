@@ -97,6 +97,36 @@ class Ampliar(unittest.IsolatedAsyncioTestCase):
         await self.page.set_content("<button>x</button>")
         with self.assertRaisesRegex(d.FlowError, "Nada enviado"): await self.f._pick_seconds(3)
 
+    async def test_a_bar_that_counts_positions(self):
+        barra = "<input type=range min=0 max=12 value=5 oninput='v.textContent=(+this.value+SOMA)+\"s\"'><span id=v class=duration-slider-value>8s</span>"
+        for seg in (3, 5, 10):
+            await self.page.set_content(barra.replace("SOMA", "3"))
+            await self.f._pick_seconds(seg)
+            self.assertEqual(await self.page.locator("#v").inner_text(), f"{seg}s")
+        await self.page.set_content(barra.replace("SOMA", "4"))
+        with self.assertRaisesRegex(d.FlowError, "escolher 3 s.*mostra 4 s"): await self.f._pick_seconds(3)
+        await self.page.set_content("<input type=range min=1 max=9>")
+        with self.assertRaisesRegex(d.FlowError, "começa em 1"): await self.f._pick_seconds(3)
+
+    async def test_the_price_must_be_the_one_of_that_length(self):
+        await self.page.set_content("<button aria-label='Acionador de definições'>x</button><button role=radio aria-checked=true>x1</button><p>A geração vai usar 6 créditos</p>")
+        with self.assertRaisesRegex(d.FlowError, "6 créditos na tela.*seriam 3"): await self.f._check_cost_x1(30, 3)
+        self.assertEqual(await self.f._check_cost_x1(30, 6), 6)
+
+    async def test_the_sites_notice_of_a_pause(self):
+        await self.page.set_content("<p>unusual activity</p>"); self.assertFalse(await self.f._bloqueado())
+        await self.page.set_content("<div role=alert>We noticed some unusual activity. Try later</div>"); self.assertTrue(await self.f._bloqueado())
+
+    async def test_balance_zero_is_not_one(self):
+        for corpo, saldo in (('"nzlxg","[null,1,2,2,null,null,[1797291583,79000000]]"', 0), ('"nzlxg","[684,1,2]"', 684), ('"eb1hJf","[null,227,', 227)):
+            r = AsyncMock(url="x?rpcids=nzlxg"); r.text.return_value = corpo
+            await self.f._watch_quota(r); self.assertEqual(self.f.credits, saldo)
+
+    async def test_only_720p_on_offer(self):
+        await self.tela(opcoes="<div role=menuitem>360p Original</div><div role=menuitem>720p Ampliado</div>", saida="720x1280")
+        r = await self.f.upscale_video(ITEM)
+        self.assertEqual(r["resolucao_do_arquivo"], "720p"); self.assertIn("só ofereceu 720p", r["aviso"])
+
 
 class Pedido(unittest.IsolatedAsyncioTestCase):
     async def test_plan_and_limits(self):

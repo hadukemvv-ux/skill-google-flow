@@ -191,15 +191,16 @@ def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segun
         itens.append(x)
         saldo = flow.get("credits")
         for nome, preco in FLOW_VIDEO.items():
-            total = preco * quantidade
+            seg = segundos if nome == "Flow Omni" and 3 <= segundos <= 10 else 8
+            total = (3 * seg if nome == "Flow Omni" else preco) * quantidade
             ok = type(saldo) is int
             itens.append({"servico": nome, "ferramenta": "flow_frames_video", "certeza": "exato", "gasta": f"{total} créditos",
                           "creditos": total, "resta": f"{saldo} créditos" if ok else "não consegui ler",
                           "sobra": f"{saldo - total} créditos" if ok and saldo >= total else None, "renova": _data(flow.get("resets_at")),
-                          "livre": round(100 * saldo / FLOW_MES) if ok else None, "cabe": saldo >= total if ok else None, "duracao": "8 s"})
+                          "livre": round(100 * saldo / FLOW_MES) if ok else None, "cabe": saldo >= total if ok else None, "duracao": f"{seg} s"})
         if not referencias:
             itens[2]["aviso"] = "Parte de uma imagem, que eu crio antes sem gastar crédito."
-        itens[2]["aviso"] = " ".join(filter(None, [itens[2].get("aviso"), f"Para economizar: em 360p gasta {8 * quantidade} créditos, e depois amplio para 1080p sem custo. Não fica igual ao 720p."]))
+        itens[2]["aviso"] = " ".join(filter(None, [itens[2].get("aviso"), f"Para economizar: em 360p gasta {(segundos if 3 <= segundos <= 10 else 8) * quantidade} créditos, e depois amplio sem custo até onde o Flow oferecer, 720p ou 1080p. Não fica igual ao 720p."]))
         if quadro_final:
             for x in itens[:2]:
                 x.update(cabe=False, aviso="Não termina numa foto exata. Só o Flow faz isso.")
