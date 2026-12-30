@@ -595,7 +595,7 @@ def register(mcp, previa=None) -> None:
             r = {**r, **extra, "gasto_previsto": gasto}
             if tipo == "narracao" and RX_ETIQUETA.search(limpo) and r["files"]:
                 import tts
-                sobra = await asyncio.to_thread(tts._extra_words, Path(r["files"][0]), limpo)
+                sobra = await asyncio.to_thread(tts._extra_words, Path(r["files"][0]), limpo, None, True)
                 r["etiquetas"] = "não conferidas no som" if sobra is None else "não foram lidas em voz alta" if len(sobra) < 2 else "ouça antes de usar: pode ter lido a etiqueta em voz alta"
             return previa(r) if previa and r["files"] else r
         except Exception as e:

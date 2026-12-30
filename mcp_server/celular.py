@@ -131,6 +131,8 @@ def gasto(pool: str, creditos: int, quantidade: int = 1) -> str:
         return f"{creditos} créditos do Flow"
     if pool in INCLUSOS or pool.startswith("Studio "):
         return "incluso"
+    if pool.startswith("YouTube"):
+        return "sem custo, 1 publicação"
     return "preço desconhecido" + (f", {quantidade} envios" if quantidade > 1 else "")
 
 
@@ -169,6 +171,9 @@ def autorizar(pool, details, creditos, renewal, quantidade, lote, projeto) -> No
             custo = "1 imagem da cota do Antigravity, que não mostra o limite"
             if isinstance(details, dict) and details.get("excecao"):
                 custo += f". {details['excecao']}"
+        if pool.startswith("YouTube") and isinstance(details, dict):
+            custo += (f". Canal: {details.get('canal')}. Título: {details.get('titulo')}. Visibilidade: {details.get('visibilidade')}. "
+                      f"Vai ao ar: {details.get('vai_ao_ar_em')}")
         _exigir_ok(pool, _impressao(pool, details, creditos, quantidade, projeto), creditos, quantidade, projeto, custo)
     if not consent.update(rows, tetos, date, reserve_now=True, batch=lote):
         raise ValueError("Reserva não confirmada. Nada enviado.")

@@ -39,6 +39,7 @@ Dúvidas comuns nesses passos:
 - Para cota de imagem ou vídeo, use o campo `texto` de `google_onde_criar` quando precisar de saldos atuais. Para um pedido exclusivamente local, use `google_planejar` com `somente_local=true`. Sem acesso ao saldo, diga o que falta. Se a pergunta for apenas sobre custo, pare após explicar.
 - Para comparar destinos, entender modalidades ou escolher opções, veja [serviços](references/ESCOLHA.md).
 - **Antes de qualquer geração, edição, continuação ou lote**, leia [produção e conferência](references/PRODUCAO.md) e as restrições do [serviço escolhido](references/ESCOLHA.md). Recupere o material aprovado sem reinterpretar o pedido. Preserve o controle da pessoa sobre cada ação e a cota. Se faltar uma referência obrigatória, não dispare.
+- Para pôr legendas da fala ou publicar no YouTube, leia [YOUTUBE.md](references/YOUTUBE.md). Cada publicação pede o ok da pessoa para aquele vídeo.
 - Para atualização explicitamente pedida ou consulta do acervo existente, abra [manutenção e criações](references/MANUTENCAO.md).
 - Verifique o custo e mostre o gasto previsto antes do envio. O plano de execução não autoriza a ação. As aprovações exigidas pelo serviço continuam valendo.
 

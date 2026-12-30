@@ -1255,7 +1255,7 @@ async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: 
     Only when the user asks for a voice; the default for text in videos is captions."""
     if not executar:
         return {"simulacao":True,"envios":0,"gasto_previsto":gastos.previsao("API ")}
-    await consent.ask("API gemini_tts",dict(modelo=tts.MODELS[0],pedido=locals().copy(),alerta="API com chave. Preço não verificado, pode haver cobrança. Um áudio só. Se o modelo principal recusar por cota, tenta uma vez no reserva, "+tts.MODELS[1]+"."))
+    await consent.ask("API gemini_tts",dict(modelo=tts.MODELS[0],pedido=locals().copy(),alerta="API com chave. Preço não verificado, pode haver cobrança. Um áudio só. Se o modelo principal recusar por cota, tenta uma vez no reserva, "+tts.MODELS[1]+". Depois a API escuta o áudio para conferir as palavras."))
     try:
         result=await asyncio.to_thread(tts.speak, text, voice, style, speakers)
         try:
@@ -1417,6 +1417,10 @@ mcp.tool()(google_lote)
 mcp.tool()(creations.google_criacoes)
 mcp.tool()(creations.google_criacao)
 mapa.register(mcp)
+import legendas
+import youtube
+legendas.register(mcp)
+youtube.register(mcp)
 
 if __name__ == "__main__":
     mcp.run()

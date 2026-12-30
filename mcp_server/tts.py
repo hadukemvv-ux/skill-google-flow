@@ -53,25 +53,19 @@ def _voice(name: str) -> str:
     return v
 
 
-def _extra_words(wav: Path, text: str, timing: list | None = None) -> list[str] | None:
+def _extra_words(wav: Path, text: str, timing: list | None = None, so_local: bool = False) -> list[str] | None:
     """Words heard in the audio that are not in the text (a tag or direction read aloud).
     Fills `timing` with [start_s, word] for timing captions and scenes.
-    Uses local faster-whisper if installed; None when it is not."""
-    try:
-        import numpy as np
-        from faster_whisper import WhisperModel
-    except ImportError:
+    Google's transcription hears it, and the local faster-whisper is the reserve; None when neither can."""
+    import legendas
+    ditas = legendas.local(wav) if so_local else legendas.ouvir(wav)[0]  # so_local: the sound was not made by this API, so it stays here
+    if ditas is None:
         return None
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-i", str(wav), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
-                         capture_output=True).stdout
-    segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(
-        np.frombuffer(raw, dtype=np.float32), word_timestamps=True)
-    segs = list(segs)
     if timing is not None:
-        timing += [[round(w.start, 2), w.word.strip()] for x in segs for w in (x.words or [])]
+        timing += [[a, w] for a, _, w in ditas]
     norm = lambda t: re.findall(r"[a-zà-ú]{4,}", t.lower())  # noqa: E731
     want = set(norm(re.sub(r"\[[^\]]*\]|<[^>]*>", " ", text)))
-    return [w for w in norm(" ".join(x.text for x in segs)) if w not in want]
+    return [w for w in norm(" ".join(x[2] for x in ditas)) if w not in want]
 
 
 # Gemini 3.8 TTS reads `text` verbatim: only these stay inline, in angle brackets. Any other [tag]

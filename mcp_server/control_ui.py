@@ -297,6 +297,8 @@ def nice(key):
         "Studio": "AI Studio",
         "API gemini_tts": "API · Gemini TTS",
         "API video_watch": "API · Video Watch",
+        "API gemini_transcribe": "API · Legendas",
+        "YouTube": "YouTube · publicar",
         pastas.NO_PROJECT: "Sem projeto",
     }.get(key, key)
 

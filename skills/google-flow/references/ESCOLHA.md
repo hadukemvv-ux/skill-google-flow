@@ -20,6 +20,8 @@
 | Rascunho de imagem fora do Flow e do Gemini | `antigravity_generate_image` | cota do Antigravity, com ok a cada envio |
 | Vídeo com pessoa mostrando o produto | `muse_generate_video`, veja [MUSE.md](MUSE.md) | cota do Muse |
 | Juntar clipes, legenda, música, logo | `video_compose` | nada, é local |
+| Legenda com o tempo de cada palavra | `legendas_da_voz` | grátis na faixa gratuita da API, que usa o áudio para melhorar os produtos do Google |
+| Publicar um vídeo pronto | `youtube_publicar`, veja [YOUTUBE.md](YOUTUBE.md) | nada, com ok a cada vídeo |
 | Editar no Google Vids | `vids_editar`, veja [VIDS.md](VIDS.md) | nada, salvo geração com IA |
 
 O que cada serviço dá por mês está em [PLANO.md](PLANO.md). Pedidos prontos para copiar estão em [EXEMPLOS.md](EXEMPLOS.md). Se algo falhar, leia `enviado` e `o_que_fazer` na resposta e siga [ERROS.md](ERROS.md). Com `enviado: "sim"`, recupere o arquivo. Nunca gere de novo.

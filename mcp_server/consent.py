@@ -98,6 +98,8 @@ SERVICES = [
     "Vids",
     "Antigravity",
     "API gemini_tts",
+    "API gemini_transcribe",
+    "YouTube",
     "API video_watch",
     "Labs stitch",
     "Labs notebooklm",
@@ -309,7 +311,7 @@ def authorize(
     rows = listing(scopes(pool, project, quantity, credits, renewal))
     scope = (
         approval_key(pool, details, credits, renewal)
-        if batch is None and quantity == 1
+        if batch is None and quantity == 1 and not pool.startswith("YouTube")  # every publication has its own ok
         else None
     )
     if scope and update(

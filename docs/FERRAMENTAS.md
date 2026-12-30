@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 79 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 82 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Depois do sinal de igual vem o valor padrão. A descrição de cada ferramenta no cliente traz os valores aceitos. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -55,6 +55,7 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `labs_abrir` | `servico: stitch / notebooklm / pomelli / flow_music` | — |
 | `labs_painel` | `servico: stitch / notebooklm / pomelli / flow_music` | `link`, `filtro`, `detalhes=false` |
 | `labs_status` | `servico: stitch / notebooklm / pomelli / flow_music` | — |
+| `legendas_da_voz` | `file` | `idioma="pt-BR"`, `palavras_por_legenda=4`, `executar=false` |
 | `muse_generate_image` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `drive_folder`, `dry_run=true` |
 | `muse_generate_video` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `imagem_inicial`, `drive_folder`, `dry_run=true` |
 | `muse_login` | — | — |
@@ -85,3 +86,5 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `vids_gerar_video` | — | `prompt`, `spec`, `aspect="9:16"`, `segundos=8`, `resolucao="720p"`, `references`, `documento`, `dry_run=true`, `conferir_tela=false` |
 | `vids_inspecionar` | `documento` | `painel`, `menu`, `foto=true`, `aba` |
 | `vids_vozes` | — | `filtro="Português (Brasil)"`, `documento` |
+| `youtube_conectar` | — | `acao="ver"` |
+| `youtube_publicar` | `file`, `titulo` | `descricao`, `visibilidade="privado"`, `para_criancas`, `conteudo_ia`, `publicidade`, `publicar_em`, `tags`, `capa`, `avisar_inscritos=false`, `executar=false` |
