@@ -29,8 +29,8 @@ certo e dar nome ao que ela mesma cria. Mude só quando a pessoa pedir. Nenhum m
 
 ## O que a skill ainda não faz sozinha
 
-- Pôr a conversa no caderno do Gemini, mover o documento do Vids para a pasta e separar por coleção no Flow. Faltam as telas reais.
-- Dar nome no Gemini e no Flow foi escrito pela [ajuda do Gemini](https://support.google.com/gemini/answer/13666746) e do
+- Mover o documento do Vids para a pasta e separar por coleção no Flow. Faltam as telas reais.
+- Dar nome no Gemini e no Flow e pôr a conversa no caderno foi escrito pela [ajuda do Gemini](https://support.google.com/gemini/answer/13666746) e do
   [Flow](https://support.google.com/flow/answer/16935308), sem teste na tela em português. Se não achar o botão, desiste e o mapa mostra `nome_aplicado: 0`.
 - O Flow não documenta como passar um item de um projeto para outro. Itens antigos continuam no projeto antigo, e a skill os abre lá.
 - Apagar um caderno no app Gemini apaga também as conversas dele. A skill não apaga cadernos.

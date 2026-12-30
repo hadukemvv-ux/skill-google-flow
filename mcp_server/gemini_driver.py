@@ -415,6 +415,20 @@ class Gemini(Flow):
                 await page.wait_for_timeout(500)
             raise FlowError("A conversa do Gemini não abriu com as respostas anteriores. Nada enviado.")
 
+    async def _abrir_da_peca(self) -> str:
+        """The conversation of the piece in hand, when organization is on. Else, or if it is gone or still busy, a new one."""
+        import mapa
+        chat = mapa.continuar("Gemini")
+        if chat and not any(p["chat_url"] == chat for p in pending()):
+            try:
+                await self._open_chat(chat)
+                return chat
+            except FlowError as e:
+                if "logado" in str(e):
+                    raise
+        await self._open_chat()
+        return ""
+
     async def _last_response_text(self) -> str:
         txt = await self.page.evaluate(
             "() => { const r = [...document.querySelectorAll('model-response')].pop();"
@@ -435,7 +449,7 @@ class Gemini(Flow):
             raise FlowError("Cota indisponível ou sem margem para imagem.")
         if q.get("paid_overage","").lower() not in ("desativado","desativada","off","disabled"):
             raise FlowError("Não foi possível confirmar que o excedente pago está desativado.")
-        await self._open_chat(chat_url)
+        await (self._open_chat(chat_url) if chat_url else self._abrir_da_peca())
         if references:
             await self._upload(references)
         answers = page.locator("model-response")
@@ -571,7 +585,7 @@ class Gemini(Flow):
     async def _video_mode(self, aspect: str) -> None:
         """Open a chat, turn on "Criar vídeo" and pick the shape. Types and sends nothing."""
         page = self.page
-        await self._open_chat()
+        await self._abrir_da_peca()
         await page.get_by_role("button", name=RX_TOOLS).first.click()
         await page.get_by_text(RX_CREATE_VIDEO).first.click()
         try_btn = page.get_by_role("button", name=RX_TRY)

@@ -9,6 +9,9 @@ import re
 
 RX_MAIS = re.compile(r"^\s*(mais op[cç][oõ]es|mais|op[cç][oõ]es|more options|more)\b", re.I)
 RX_RENOMEAR = re.compile(r"^\s*(renomear|mudar o nome|rename)\b", re.I)
+RX_CADERNO = re.compile(r"^\s*(adicionar a(o)? (notebook|caderno)|add to notebook)\b", re.I)
+RX_NOVO_CADERNO = re.compile(r"^\s*(novo (notebook|caderno)|criar (notebook|caderno)|new notebook)\b", re.I)
+RX_CRIAR = re.compile(r"^\s*(criar|create|adicionar|add|conclu[ií]do|conclu[ií]r|done|guardar|salvar|save)\s*$", re.I)
 RX_EDITAR = re.compile(r"^\s*(editar (o )?(projeto|nome)|edit project)\b", re.I)
 RX_CONFIRMAR = re.compile(r"^\s*(renomear|mudar o nome|rename|guardar|salvar|save|conclu[ií]do|conclu[ií]r|done|check|ok)\s*$", re.I)
 
@@ -22,14 +25,14 @@ async def _um(alvo, espera: int = 6000):
         return None
 
 
-async def _escrever(page, nome: str) -> bool:
+async def _escrever(page, nome: str, confirmar=RX_CONFIRMAR) -> bool:
     campo = await _um(page.get_by_role("dialog").get_by_role("textbox"))
     if campo is None:
         return False
     await campo.fill(nome)
     if (await campo.input_value()).strip() != nome:
         return False
-    botao = await _um(page.get_by_role("dialog").get_by_role("button", name=RX_CONFIRMAR))
+    botao = await _um(page.get_by_role("dialog").get_by_role("button", name=confirmar))
     if botao is None:
         return False
     await botao.click()
@@ -37,20 +40,67 @@ async def _escrever(page, nome: str) -> bool:
     return True
 
 
-async def gemini(page, chat_url: str, nome: str) -> bool:
-    """Name one conversation, found by its own address in the side list."""
+async def botao_do_menu(link):
+    """The "more" button that belongs to this row: the nearest level that has exactly one. A level with more is already the whole list."""
+    nivel = link
+    for _ in range(5):
+        botao = nivel.get_by_role("button", name=RX_MAIS)
+        n = await botao.count()
+        if n:
+            return botao if n == 1 else None
+        nivel = nivel.locator("xpath=..")
+    return None
+
+
+async def menu_da_conversa(page, chat_url: str):
+    """Open the menu of one conversation, found by its own address in the side list. Answers its link, or None."""
     ident = chat_url.rstrip("/").split("/")[-1]
     if not re.fullmatch(r"[\w-]{6,}", ident):
-        return False
+        return None
     link = await _um(page.locator(f'a[href*="/app/{ident}"]'))
     if link is None:
-        return False
+        return None
     await link.hover()
-    linha = link.locator("xpath=ancestor-or-self::*[.//button or following-sibling::*//button or following-sibling::button][1]")
-    menu = await _um(linha.get_by_role("button", name=RX_MAIS).or_(linha.locator("xpath=following-sibling::*").get_by_role("button", name=RX_MAIS)))
+    menu = await botao_do_menu(link)
     if menu is None:
-        return False
+        return None
     await menu.click()
+    return link
+
+
+async def caderno(page, chat_url: str, grupo: str) -> bool:
+    """Put one conversation in the project's notebook, making the notebook only when no option has that exact name."""
+    if await menu_da_conversa(page, chat_url) is None:
+        return False
+    item = await _um(page.get_by_role("menuitem", name=RX_CADERNO))
+    if item is None:
+        await page.keyboard.press("Escape")
+        return False
+    await item.click()
+    await page.wait_for_timeout(1500)
+    igual = page.get_by_text(grupo, exact=True)
+    n = await igual.count()
+    if n == 1:
+        await igual.click()
+    elif n == 0 and (novo := await _um(page.get_by_text(RX_NOVO_CADERNO))) is not None:
+        await novo.click()
+        if not await _escrever(page, grupo, RX_CRIAR):
+            await page.keyboard.press("Escape")
+            return False
+    else:
+        await page.keyboard.press("Escape")
+        return False
+    if (botao := await _um(page.get_by_role("dialog").get_by_role("button", name=RX_CRIAR), 1500)) is not None:
+        await botao.click()
+    await page.wait_for_timeout(1200)
+    return await page.get_by_role("dialog").count() == 0
+
+
+async def gemini(page, chat_url: str, nome: str) -> bool:
+    """Name one conversation, found by its own address in the side list."""
+    link = await menu_da_conversa(page, chat_url)
+    if link is None:
+        return False
     item = await _um(page.get_by_role("menuitem", name=RX_RENOMEAR))
     if item is None:
         await page.keyboard.press("Escape")

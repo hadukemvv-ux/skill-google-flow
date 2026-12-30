@@ -320,6 +320,8 @@ async def _no_mapa(servico, method, params, result, page, read):
         try:
             if await organizar_tela.gemini(page, chat, mapa.nome()):
                 mapa.guardar_lugar("Gemini", chat, aplicado=True)
+            if not await organizar_tela.caderno(page, chat, mapa.nome_do_grupo()) and isinstance(result, dict):
+                result["organizacao"] = "A conversa não entrou no caderno do projeto sozinha."
         except Exception:
             pass
 

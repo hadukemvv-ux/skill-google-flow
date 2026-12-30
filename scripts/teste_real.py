@@ -20,6 +20,7 @@ python scripts/teste_real.py ampliar      amplia esse vídeo para 1080p. Para an
 python scripts/teste_real.py vozes        lista as vozes brasileiras do Vids, sem gerar
 python scripts/teste_real.py gem-video, gem-editar ou gem-prolongar   Gemini: 1 vídeo de 5 s, uma mudança nele, e mais 5 s. Um vídeo cada, uma vez só
 python scripts/teste_real.py gem-imagem, gem-corrigir ou gem-lote       Gemini: 1 imagem, uma correção nela, e 3 variações. Uma vez só cada
+python scripts/teste_real.py tela-organizar   lê os menus de renomear, caderno e mover, sem clicar neles. Cria 1 documento em branco
 python scripts/teste_real.py ok CODIGO "PALAVRAS DA PESSOA"   libera o envio que pediu o ok
 python scripts/teste_real.py telas     lê os botões das telas, sem gerar e sem gastar cota
 python scripts/teste_real.py cota      mostra a franquia de imagens e a sugestão Flow ou Gemini
@@ -125,6 +126,45 @@ async def gemini_uma_vez(passo: str) -> dict:
     return {"segundos": round(time.monotonic() - t0, 1), **out}
 
 
+async def tela_organizar() -> dict:
+    """What the menus of Gemini and Vids offer for naming, notebooks and folders. Opens menus and one dialog, confirms nothing."""
+    import organizar_tela
+    import vids_driver as vids
+    out = {"envios": 0}
+    curto = lambda nomes: [" ".join(n.split())[:40] for n in nomes if n.strip()][:40]  # noqa: E731
+    chats = list(json.loads(GEM.read_text())["chats"].values()) if GEM.exists() else []
+    if chats:
+        async with server.Gemini() as g:
+            p = g.page
+            await g._open_chat(chats[-1])
+            achou = await organizar_tela.menu_da_conversa(p, chats[-1])
+            out["gemini_menu"] = curto(await p.get_by_role("menuitem").all_inner_texts()) if achou else "não achei a conversa na lista lateral"
+            item = p.get_by_role("menuitem", name=organizar_tela.RX_CADERNO)
+            if achou and await item.count() == 1:
+                await item.click()
+                await p.wait_for_timeout(2500)
+                caixa = p.get_by_role("dialog")
+                out["gemini_caderno"] = {k: curto(await caixa.get_by_role(k).all_inner_texts()) for k in ("button", "option", "menuitem", "radio", "textbox")}
+            await p.keyboard.press("Escape")
+            out["gemini_botoes_do_topo"] = curto([await b.get_attribute("aria-label") or "" for b in await p.get_by_role("banner").get_by_role("button").all()])
+    async with server.Flow(True) as f:
+        p = f.page
+        await vids.open_doc(p, "")
+        await vids.role(p, "button", "Crie um vídeo horizontal").click()
+        await p.get_by_text("Vídeo em branco", exact=True).click()
+        await vids.step(p, dict(acao="nome", valor="teste organizar"), False)
+        await p.locator("#docs-file-menu").click()
+        await p.wait_for_timeout(800)
+        out["vids_arquivo"] = curto(await p.get_by_role("menuitem").all_inner_texts())
+        mover = p.get_by_role("menuitem", name="Mover")
+        if await mover.count() == 1:
+            await mover.click()
+            await p.wait_for_timeout(5000)
+            out["vids_mover"] = [{"quadro": q.url.split("?")[0][:80], **{k: curto(await q.get_by_role(k).all_inner_texts()) for k in ("button", "tab", "textbox")}} for q in p.frames][:8]
+        await p.keyboard.press("Escape")
+    return out
+
+
 async def main(passo: str):
     server.pasta_projeto("teste-novidades-google")
     if passo == "menu":
@@ -177,6 +217,8 @@ async def main(passo: str):
             raise SystemExit("Rode flow-360 antes.")
         return json.loads((await server.flow_ampliar_video(json.loads(ITEM_360.read_text())["item_id"], executar=passo == "ampliar",
                                                            conferir_tela=passo == "ampliar-tela"))[0])
+    if passo == "tela-organizar":
+        return await tela_organizar()
     if passo.startswith("gem-"):
         return await gemini_uma_vez(passo)
     if passo == "agy":

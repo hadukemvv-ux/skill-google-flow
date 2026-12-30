@@ -52,7 +52,7 @@ async def vids() -> dict:
 
 async def gemini() -> dict:
     from gemini_driver import Gemini
-    from organizar_tela import RX_MAIS
+    from organizar_tela import botao_do_menu
     async with Gemini() as g:
         await g._open_chat()
         p = g.page
@@ -62,9 +62,8 @@ async def gemini() -> dict:
         except Exception:
             return {"aviso": "A lista de conversas não apareceu: pode estar recolhida."}
         await link.hover()
-        menu = link.locator("xpath=ancestor-or-self::*[.//button or following-sibling::*//button or following-sibling::button][1]")
-        menu = menu.get_by_role("button", name=RX_MAIS).or_(menu.locator("xpath=following-sibling::*").get_by_role("button", name=RX_MAIS))
-        achados = await menu.count()
+        menu = await botao_do_menu(link)
+        achados = int(menu is not None)
         opcoes = []
         if achados == 1:
             await menu.click()

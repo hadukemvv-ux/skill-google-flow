@@ -154,6 +154,34 @@ class Browser(unittest.IsolatedAsyncioTestCase):
             await self.o.generate_image("x", chat_url=CHAT)
         self.assertFalse(self.o.enviado)
 
+    async def test_piece_goes_on_in_its_own_chat(self):
+        """Organization on: a new request is written in the piece's conversation. A busy or lost conversation means a new one."""
+        import mapa
+        abertos = []
+        async def abrir(url=""):
+            abertos.append(url)
+            if url and self.perdida: raise d.FlowError("A conversa do Gemini não abriu com as respostas anteriores. Nada enviado.")
+        self.perdida = False
+        with patch.object(self.o, "_open_chat", abrir), patch.object(mapa, "continuar", return_value=CHAT):
+            self.assertEqual(await self.o._abrir_da_peca(), CHAT)
+            self.perdida = True
+            self.assertEqual(await self.o._abrir_da_peca(), "")
+            g._set_pending(CHAT, {"chat_url": CHAT, "at": int(g.time.time())})
+            self.assertEqual(await self.o._abrir_da_peca(), "")
+        self.assertEqual(abertos, [CHAT, CHAT, "", ""])
+
+    async def test_notebook_is_picked_or_made_never_guessed(self):
+        import organizar_tela as t
+        base = """<div><a href="/app/abc123def456">x</a><button aria-label="Mais opções" onclick="m.hidden=0">.</button></div>
+          <div id=m hidden><button role=menuitem onclick="m.hidden=1;c.hidden=0">Adicionar ao notebook</button><button role=menuitem onclick="window.ruim=1">Eliminar</button></div>
+          <div id=c hidden role=dialog>%s<button onclick="novo.hidden=0;this.hidden=1">Novo notebook</button><span id=novo hidden><input><button onclick="window.fez=novo.querySelector('input').value;c.remove()">Criar</button></span></div>"""
+        for opcoes, esperado in (("", "Loja"), ("<button onclick=\"window.fez='achou';c.remove()\">Loja</button>", "achou"), ("<b>Loja</b><b>Loja</b>", None)):
+            self.html = base % opcoes
+            await self.o.page.goto("https://gemini.google.com/app")
+            with self.subTest(opcoes):
+                self.assertEqual(await t.caderno(self.o.page, CHAT, "Loja"), esperado is not None)
+                self.assertEqual(await self.o.page.evaluate("[window.fez??null, window.ruim??null]"), [esperado, None])
+
     async def test_upload_waits_for_every_call(self):
         """A file goes up in a start call and a data call: the first one ending is not the end."""
         html = """<button aria-label="Enviar e ferramentas">+</button><button onclick="f.click()">Enviar ficheiros</button><input id=f type=file hidden><script>
