@@ -5,6 +5,7 @@ like a person would (type, send, wait, click "download original size"); no cooki
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 import time
@@ -198,7 +199,7 @@ class Gemini(Flow):
     def _working(self, minutes: int | None = None) -> dict:
         since = f" O pedido saiu há {minutes} min." if minutes is not None else ""
         return {"files": [], "service": "gemini", "status": "pending", "enviado": "sim", "chat_url": self._tracked,
-                "aviso": "O Gemini ainda está gerando o vídeo." + since,
+                "aviso": "O Gemini aceitou o pedido e o vídeo ainda não apareceu no chat." + since,
                 "proximo": f"Avise a pessoa e tente gemini_recuperar(chat_url=\"{self._tracked}\") daqui a uns 5 minutos. "
                            "Só baixa, não gasta cota. Não gere de novo."}
 
@@ -243,6 +244,36 @@ class Gemini(Flow):
                 pass
             return None
 
+    async def _todas_juntas(self, srcs: list[str]) -> list[bytes]:
+        """Ask for every picture and only then wait. Gemini takes 10 to 20 s to prepare each one, and one after the other that adds up.
+        Fewer than asked is fine: the caller goes back for the rest, one at a time."""
+        page, chegando = self.page, []
+
+        def chegou(d):
+            chegando.append(asyncio.ensure_future(d.path()))
+        page.on("download", chegou)
+        try:
+            for src in srcs:
+                box = page.locator("model-response").last.locator("single-image")
+                box = box.filter(has=page.locator(f'img[src="{src}"]')).first
+                await box.locator("img").first.hover(timeout=5000)
+                await box.get_by_role("button", name=RX_MORE).first.click(timeout=5000)
+                await page.get_by_role("menuitem", name=RX_ANY_DL).first.click(timeout=5000)
+            for _ in range(120):
+                if len(chegando) >= len(srcs):
+                    break
+                await page.wait_for_timeout(500)
+        except Exception:
+            try:
+                await page.keyboard.press("Escape")
+            except Exception:
+                pass
+        finally:
+            page.remove_listener("download", chegou)
+        prontos = await asyncio.gather(*chegando, return_exceptions=True)
+        dados = [Path(p).read_bytes() for p in prontos if p and not isinstance(p, BaseException)]
+        return [d for d in dict.fromkeys(dados) if _media_ext(d) in ("png", "jpg", "webp")]
+
     async def _picture(self, src: str) -> tuple[bytes | None, str]:
         """Best way first: the menu for blob: pictures, the address for the older layout, then the other one."""
         async def menu():
@@ -267,8 +298,14 @@ class Gemini(Flow):
     async def _save_images(self, srcs: list[str], name: str) -> dict:
         """Save every picture of the newest answer. The chat stays pending while one is missing."""
         files, ways, lost = [], set(), 0
-        for src in srcs:
+        vistas = await self._todas_juntas(srcs) if len(srcs) > 1 and all(s.startswith("blob:") for s in srcs) else []
+        for data in vistas:
+            files.append(str(self._write(data, name)))
+            ways.add("menu Mais opções")
+        for src in srcs if len(vistas) < len(srcs) else []:
             data, how = await self._picture(src)
+            if data is not None and data in vistas:
+                continue
             if data is None:
                 lost += 1
             else:
@@ -362,7 +399,7 @@ class Gemini(Flow):
                 if note.get("tipo") == "video":
                     minutes = max(0, int((time.time() - note["at"]) / 60))
                     if minutes < VIDEO_SLOW_MIN:
-                        return {**self._working(minutes), "envios": 0}
+                        return {**self._working(minutes), "tela_diz": (await self._last_response_text())[:200], "envios": 0}
                     raise FlowError(f"O pedido de vídeo saiu há {minutes} min e o chat ainda não mostra vídeo. Ele pode ter se perdido no Gemini. "
                                     f"Abra o chat com a pessoa: {url}. Gerar de novo gasta cota outra vez, então só com o ok dela.")
                 raise FlowError("Este chat ainda não mostra imagem nem vídeo na última resposta. Nada foi enviado."
@@ -680,7 +717,7 @@ class Gemini(Flow):
                 raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
         if not src:
             if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
-                return {**self._working(), "quota_before": before["gemini"]}
+                return {**self._working(), "tela_diz": (await self._last_response_text())[:200], "quota_before": before["gemini"]}
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
         tempos["google"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         saved = await self._save_media({"kind": "video", "src": src}, prompt)
