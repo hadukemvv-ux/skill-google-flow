@@ -1,5 +1,10 @@
 # Roadmap
 
+## 2.12.1 · Botão do vídeo no Gemini
+
+- Com a organização ligada, a skill reabria a conversa do pedido que falhou e esperava 30 s por um botão. Agora começa outra conversa. Testado só em simulação.
+- [ ] Um vídeo no Gemini de ponta a ponta com a organização ligada.
+
 ## 2.12.0 · Organização, preços e falhas do Gemini
 
 - [x] No Windows em 30/12/2026: preços do Flow, vídeo de 3 s em 360p, ampliação para 720p, projeto do Flow criado e com nome, vozes do Vids.

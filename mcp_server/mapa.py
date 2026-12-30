@@ -147,6 +147,16 @@ def conhece(servico: str, endereco: str) -> bool:
         return c.execute("SELECT 1 FROM lugares WHERE servico=? AND endereco=?", (servico, endereco)).fetchone() is not None
 
 
+def ultimo_falhou(servico: str, endereco: str) -> bool:
+    """Whether the last request noted in this place ended without a file: a new request should not start there."""
+    try:
+        with closing(_db()) as c:
+            r = c.execute("SELECT estado FROM pedidos WHERE servico=? AND endereco=? ORDER BY id DESC LIMIT 1", (servico, endereco)).fetchone()
+    except (sqlite3.Error, OSError):
+        return False
+    return bool(r) and r["estado"] == "conferir"
+
+
 def continuar(servico: str, formato: str = "") -> str:
     """Address to reuse, only when the person turned organization on. Empty means: do as before."""
     try:

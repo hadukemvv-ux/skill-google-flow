@@ -53,6 +53,14 @@ class Mapa(unittest.TestCase):
         mapa.definir_modo("ligado")
         self.assertEqual(mapa.continuar("Gemini"), CHAT)
 
+    def test_conversa_que_falhou_nao_recebe_pedido_novo(self):
+        self.projeto("Marca Teste", "vitrine")
+        self.assertFalse(mapa.ultimo_falhou("Gemini", CHAT))
+        mapa.anotar("Gemini", "generate_video", "um gato", [], {}, CHAT)
+        self.assertTrue(mapa.ultimo_falhou("Gemini", CHAT))
+        mapa.anotar("Gemini", "generate_video", "um gato", [], {"files": ["/b/gato.mp4"]}, CHAT)
+        self.assertFalse(mapa.ultimo_falhou("Gemini", CHAT))
+
     def test_cada_peca_no_seu_lugar_e_formato(self):
         mapa.definir_modo("ligado")
         self.projeto("Loja Um", "forno")

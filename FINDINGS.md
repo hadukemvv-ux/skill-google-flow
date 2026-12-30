@@ -336,3 +336,9 @@ assim em 11/12. Para achar o que mudou sem gastar à toa:
 3. Imagem é grátis: teste quantas vezes precisar. Vídeo: grave o tráfego já no primeiro teste
    e, se o código não perceber o fim, baixe com `flow_download_video` (não cobra de novo).
 4. Corrija aceitando o nome novo e mantendo o antigo, teste ao vivo, publique e anote aqui.
+
+## Clique parado antes do envio no Gemini (30/12/2026)
+
+- Visto: `gem-video-final` com a organização ligada parou em `Locator.click: Timeout 30000ms`, `enviado: não`, cota igual antes e depois.
+- Causa provável, não provada: a skill voltou à conversa já usada pelo projeto, a de um pedido que tinha falhado, e o botão esperado não estava lá. O erro antigo não dizia qual botão.
+- Mudança (2.12.1): conversa cujo último pedido terminou sem arquivo não recebe pedido novo; se o menu de vídeo não abre numa conversa antiga, a skill usa uma nova; cada clique espera 8 s e o erro diz o nome do botão.

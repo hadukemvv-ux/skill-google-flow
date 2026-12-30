@@ -26,6 +26,7 @@ USAGE = "https://gemini.google.com/usage"
 RX_TOOLS = re.compile(r"carregamento e ferramentas|upload (and|&) tools", re.I)
 RX_UPLOAD_FILES = re.compile(r"carregar ficheiros|carregar arquivos|upload files", re.I)
 RX_CREATE_VIDEO = re.compile(r"^\s*(criar v[ií]deo|create video)\s*$", re.I)
+CLIQUE_MS = 8000  # a button that is not there in this time is not coming
 RX_TRY = re.compile(r"^\s*(experimentar|try it|try now)\s*$", re.I)
 RX_VIDEO_DL = re.compile(r"transferir|baixar|download", re.I)
 ORIENT = {"16:9": re.compile(r"horizontal", re.I), "9:16": re.compile(r"vertical", re.I)}
@@ -502,7 +503,7 @@ class Gemini(Flow):
         """The conversation of the piece in hand, when organization is on. Else, or if it is gone or still busy, a new one."""
         import mapa
         chat = mapa.continuar("Gemini")
-        if chat and not any(p["chat_url"] == chat for p in pending()):
+        if chat and not mapa.ultimo_falhou("Gemini", chat) and not any(p["chat_url"] == chat for p in pending()):
             try:
                 await self._open_chat(chat)
                 return chat
@@ -666,16 +667,38 @@ class Gemini(Flow):
                     page.remove_listener(nome, f_)
 
     async def _video_mode(self, aspect: str) -> None:
-        """Open a chat, turn on "Criar vídeo" and pick the shape. Types and sends nothing."""
+        """Open a chat, turn on "Criar vídeo" and pick the shape. Types and sends nothing.
+        A conversation that already exists may show other buttons: then a new one is used instead."""
+        if await self._abrir_da_peca():
+            try:
+                return await self._ligar_video(aspect)
+            except FlowError:
+                await self._open_chat()
+        await self._ligar_video(aspect)
+
+    async def _clicar(self, alvo, nome: str) -> None:
+        try:
+            await alvo.click(timeout=CLIQUE_MS)
+        except Exception:
+            raise FlowError(f"O Gemini não mostrou {nome}. Nada enviado.")
+
+    async def _ligar_video(self, aspect: str) -> None:
         page = self.page
-        await self._abrir_da_peca()
-        await page.get_by_role("button", name=RX_TOOLS).first.click()
-        await page.get_by_text(RX_CREATE_VIDEO).first.click()
         try_btn = page.get_by_role("button", name=RX_TRY)
         orient = page.get_by_role("button", name=re.compile(r"horizontal|vertical", re.I)).last
+        if not await orient.count():  # already there when the conversation kept "Criar vídeo" on
+            await self._clicar(page.get_by_role("button", name=RX_TOOLS).first, "o botão de ferramentas")
+            # the same words may be in an old answer or in a chat title: what is in the open menu comes first
+            menu = page.locator("[role=menu], .cdk-overlay-container").get_by_text(RX_CREATE_VIDEO)
+            solto = page.get_by_text(RX_CREATE_VIDEO)
+            for _ in range(CLIQUE_MS // 250):
+                if await menu.count() or await solto.count():
+                    break
+                await page.wait_for_timeout(250)
+            await self._clicar(menu.first if await menu.count() else solto.first, "a opção Criar vídeo no menu")
         for _ in range(40):  # one of the two shows up: the welcome screen or the shape of the video
             if await try_btn.count():
-                await try_btn.first.click()
+                await self._clicar(try_btn.first, "o botão Experimentar")
                 await page.wait_for_timeout(500)
             elif await orient.count():
                 break
@@ -683,17 +706,17 @@ class Gemini(Flow):
         else:
             raise FlowError("O Gemini não mostrou a escolha de formato do vídeo. Nada enviado.")
         if not ORIENT[aspect].search(await orient.inner_text()):
-            await orient.click()
+            await self._clicar(orient, "a escolha de formato do vídeo")
             await page.wait_for_timeout(800)
-            await page.get_by_text(ORIENT[aspect]).last.click()
+            await self._clicar(page.get_by_text(ORIENT[aspect]).last, f"o formato {aspect}")
             await page.wait_for_timeout(800)
         if not ORIENT[aspect].search(await orient.inner_text()):
             raise FlowError(f"Não consegui escolher {aspect} no Gemini.")
-        fmt = page.get_by_role("button", name=re.compile(r"formato|format|gif", re.I)).last
-        if re.search(r"gif", await fmt.inner_text(), re.I):
-            await fmt.click()
+        fmt = page.get_by_role("button", name=re.compile(r"formato|format|gif", re.I)).last
+        if await fmt.count() and re.search(r"gif", await fmt.inner_text(), re.I):
+            await self._clicar(fmt, "a escolha entre vídeo e GIF")
             await page.wait_for_timeout(700)
-            await page.get_by_text(re.compile(r"^\s*v[ií]deo\s*$", re.I)).last.click()
+            await self._clicar(page.get_by_text(re.compile(r"^\s*v[ií]deo\s*$", re.I)).last, "a opção Vídeo")
 
     async def check_video(self, aspect: str = "9:16") -> dict:
         """The real screen up to the point of typing, to know whether the video path still works. Nothing is sent."""

@@ -249,6 +249,26 @@ class Browser(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await self.o._abrir_da_peca(), "")
         self.assertEqual(abertos, [CHAT, CHAT, "", ""])
 
+    async def test_video_button_missing_in_the_old_chat_goes_to_a_new_one(self):
+        """30/12/2026: organization on, the piece's conversation had no such button and the click waited 30 s. Nothing had been sent."""
+        import mapa
+        velha = "<model-response>Criar vídeo</model-response>"  # an old answer with the same words, and no menu
+        caixa = "<rich-textarea><div contenteditable=true style='min-height:30px'></div></rich-textarea>"
+        menu = ("<button onclick='m.hidden=0'>Carregamento e ferramentas</button><div id=m role=menu hidden><div onclick='f.hidden=0;m.hidden=1;window.ligou=1'>Criar vídeo</div></div>"
+                "<button id=f hidden onclick='v.hidden=0'>Horizontal</button><div id=v hidden onclick=\"f.innerText='Vertical';v.hidden=1\">Vertical (9:16)</div>")
+        ligado = "<button>Vertical</button>"
+        def tela(conversa, nova):
+            return caixa + "<div id=t></div><script>const a=%s,b=%s;t.innerHTML=location.pathname.length>5?a:b</script>" % (json.dumps(conversa), json.dumps(nova))
+        for nome, conversa, nova, onde in (("sem botão", velha, menu, "nova"), ("com menu", velha + menu, "", "velha"), ("já ligado", velha + ligado, "", "velha")):
+            self.html = tela(conversa, nova)
+            with self.subTest(nome), patch.object(g, "CLIQUE_MS", 700), patch.object(mapa, "continuar", return_value=CHAT):
+                await self.o._video_mode("9:16")
+                self.assertTrue(await self.o._formato_ligado("9:16")); self.assertEqual(self.o.page.url == CHAT, onde == "velha")
+        self.html = tela(velha, velha)
+        with patch.object(g, "CLIQUE_MS", 500), patch.object(mapa, "continuar", return_value=CHAT), self.assertRaisesRegex(d.FlowError, "botão de ferramentas. Nada enviado"):
+            await self.o.generate_video("smoke", timeout_s=3)
+        self.assertFalse(self.o.enviado)
+
     async def test_notebook_is_picked_or_made_never_guessed(self):
         import organizar_tela as t
         base = """<div><a href="/app/abc123def456">x</a><button aria-label="Mais opções" onclick="m.hidden=0">.</button></div>
