@@ -9,6 +9,8 @@ description: >
 
 ## Comece aqui
 
+**Se a conexão caiu depois do envio**, localize a peça pelo projeto, identificador e horário. Compare o registro de envios, a galeria e os arquivos já coletados. Se encontrar a peça, recupere o resultado e preserve a autorização usada. Se ainda estiver processando, acompanhe o mesmo trabalho. Se não houver confirmação, informe a dúvida e suspenda a repetição. Uma tela vazia não prova que a cota ficou intacta.
+
 Identifique o que a pessoa quer agora. Para comparar opções, consultar saldo, estimar gasto ou recuperar uma criação, siga o [procedimento da tarefa](#abra-só-o-procedimento-da-tarefa) e encerre na resposta. Não reserve cota nem abra um envio. Ideia, roteiro e crítica de um filme continuam com o Diretor.
 
 Para uma geração pedida, siga estes passos.
@@ -25,7 +27,7 @@ Dúvidas comuns nesses passos:
 
 - **Quantos segundos:** conte as cenas. Uma cena contínua é um clipe só, continuado do último quadro. Cada cenário diferente é um clipe com o tempo dele. Veja [Quantos segundos](references/ESCOLHA.md#quantos-segundos).
 - **Ela respondeu o menu com uma opção que mostrava créditos:** essa resposta é o ok para aquele valor. Faça a chamada, pegue o código e passe as palavras dela em `google_ok`. Se o preço na tela vier diferente, pergunte de novo.
-- **"Não quero ir no computador", "tira essa janela":** chame `google_aprovacao(acao="chat", resposta="as palavras dela")`. Para voltar, `acao="janela"`.
+- **Modo de aprovação.** Estar longe do computador não muda a configuração. Só quando a pessoa pedir a troca para aprovação no chat, chame `google_aprovacao(acao="chat", resposta="as palavras dela")`. Para voltar por solicitação dela, use `acao="janela"`.
 
 - **Como mostrar o plano:** um resumo no idioma da pessoa, com serviço, quantidade, formato, o que muda, o que fica e o gasto. O comando inteiro em inglês, só se ela pedir.
 - **“Já aprovo, pode mandar”.** Reaproveite o aceite do envio exato se a pessoa já viu o gasto e o serviço permite. Um sim anterior ao valor não autoriza gasto em créditos nem preço desconhecido. No modo de janela, o clique continua sendo dela. Se a janela vencer, pare e avise. Se ela já disse que está longe do computador, não abra a janela: ela vence em 10 minutos. Deixe o plano pronto e envie quando ela voltar.
