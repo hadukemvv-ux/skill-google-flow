@@ -80,6 +80,19 @@ class NoFlow(unittest.TestCase):
         self.assertEqual(p.cliques, 1)
         self.assertEqual(mapa.onde("Flow")["nome_aplicado"], 0)
 
+    def test_sem_o_botao_segue_no_projeto_de_sempre(self):
+        mapa.definir_modo("ligado")
+        self.enterContext(patch.dict(flow_driver._sem_botao, ate=0.0))
+        p = Page()
+        p.botao = AsyncMock(side_effect=flow_driver.FlowError("O Flow não mostrou o botão Novo projeto."))
+        self.assertIn(ANTIGO, self.abrir(p))
+        self.assertIn(ANTIGO, self.abrir(p))
+        self.assertEqual(p.botao.await_count, 1)  # the second request does not lose time looking again
+        self.assertIsNone(mapa.onde("Flow"))
+        flow_driver.STATE.write_text("{}", encoding="utf-8")  # no shared project to fall back to
+        with self.assertRaises(flow_driver.FlowError):
+            self.abrir(p)
+
     def test_leitura_nao_cria_projeto(self):
         mapa.definir_modo("ligado")
         p = Page()

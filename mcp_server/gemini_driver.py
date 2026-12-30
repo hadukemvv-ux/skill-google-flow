@@ -66,7 +66,7 @@ RX_CHAT = re.compile(r"^https://gemini\.google\.com/(?:u/\d+/)?app/[0-9a-zA-Z_-]
 RX_ANY_DL = re.compile(r"transferir|baixar|descarregar|download", re.I)
 RX_MORE = re.compile(r"^\s*(mais opções|more options)\s*$", re.I)
 PENDING_DAYS = 7
-RX_VIDEO_NO = re.compile(r"encountering an error|something went wrong|(?:ocorreu|encontr\w+|tive) um erro|algo (?:deu errado|correu mal)|can(?:[’']|no)t|couldn[’']t|unable to|having a hard time|n[aã]o (?:consigo|consegui|posso|foi poss[ií]vel)|limite|limit reached|"
+RX_VIDEO_NO = re.compile(r"encounter(?:ing|ed) an error|something went wrong|(?:ocorreu|encontr\w+|tive) um erro|algo (?:deu errado|correu mal)|can(?:[’']|no)t|couldn[’']t|unable to|having a hard time|n[aã]o (?:consigo|consegui|posso|foi poss[ií]vel)|limite|limit reached|"
                          r"try (?:another prompt|again)|tent[ea] (?:novamente|outr[oa])|experimente outr[oa]", re.I)
 RX_VIDEO_BUSY = re.compile(r"a (?:criar|gerar)\b|creating|generating|gerando|criando", re.I)
 VIDEO_SLOW_MIN = 60  # after this long without a player, the request was probably dropped

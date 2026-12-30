@@ -108,11 +108,12 @@ Configuração vista na telemetria (`WuwhI`, `MEDIA_GENERATION_SETTINGS`):
 - `BELUGA_THINKING_MED` = Nano Banana 3 com raciocínio médio (UI: Baixo / Médio / Alto)
 - resolução 1K / 2K; quantidade x1–x4; `aspectRatio` 3 = 16:9
 
-#### Outros nomes para gerar vídeo e a barra de duração (relato de 30/12/2026, não visto nesta conta)
+#### Outros nomes para gerar vídeo e a barra de duração (relato de 30/12/2026; barra e preços confirmados nesta conta no mesmo dia)
 - Segundo o [gflow-cli](https://github.com/ffroliva/gflow-cli/blob/main/docs/FLOW_WIRE_RPCS.md), cada tipo usa uma chamada: `YhhmEf` texto, `eb1hJf` quadro inicial,
   `nprQif` inicial e final, `MZZa6b` ingredientes, `jIps6` editar, `fZytfe` prolongar. O MCP aceita as seis.
 - A barra de duração do Omni vai da posição 0 à 12, e 0 vale 3 s. Em 30/12/2026 a tela pediu 6 créditos para "3 s" em 360p, o que combina com
   a posição 3 lida como segundos. O MCP agora soma os 3 e compara o preço com a tabela do Google antes de enviar.
+- Confirmado depois, na tela: 3, 5 e 8 s ficam nas posições 0, 2 e 5. Em 360p custam 3, 5 e 8 créditos. Em 720p, 9, 15 e 24.
 
 #### `eb1hJf` — gerar vídeo (com reCAPTCHA)
 ```
@@ -294,6 +295,22 @@ faixa se chama "More options for <título>".
   conferir.
 - **Flow Music.** O botão "Select song" não aparece na busca por papel, provavelmente porque só fica visível com o ponteiro na linha. A
   conferência passou a usar o mesmo seletor do código. `com_esse_titulo` contava a biblioteca toda quando o pedido vinha sem título.
+
+### Teste real de 30/12/2026
+
+| Motor | Tempo | Custo | Resultado |
+|---|---|---|---|
+| Flow, 3 s em 360p com foto | 70 s, mais 20 s para baixar | 3 créditos | MP4 de 360×640 |
+| Flow, ampliar esse vídeo | 44 s | 0 | MP4 de 720×1280. O menu só ofereceu 720p, não 1080p |
+| Gemini, vídeo com pedido longo | | incluso | erro do Google |
+| Gemini, vídeo com uma frase | 26 s | incluso | erro do Google, com outro texto |
+
+- **Player atrasado.** O Google deu o vídeo por pronto, mas a página do item ficou 5 s sem player e o MCP desistiu. Agora espera até 60 s e
+  recarrega a cada 15 s. Toda falha depois do envio devolve o `item_id`.
+- **Página inicial do Flow.** Ela pode abrir na aba "Fluxos rápidos", com um passeio por cima. O botão Novo projeto não aparece ali. O MCP
+  agora fecha o passeio e abre a aba "Projetos". O botão dentro dela ainda não foi visto pelo código.
+  Sem o botão, o pedido segue no projeto de sempre e a resposta avisa em `organizacao`.
+- **Gemini.** O pedido curto falhou como o longo, então o tamanho do texto sozinho não explica o erro. A causa não foi achada.
 
 ## Quando quebrar
 

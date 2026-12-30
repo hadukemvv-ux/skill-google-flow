@@ -36,6 +36,7 @@ EDGE_PATHS = [
 ]
 
 # UI labels are localized; accept Portuguese (PT/BR) and English.
+_sem_botao = {"ate": 0.0}  # until when this session stops looking for the new project button
 RX_NEW_PROJECT = re.compile(r"\b(novo|criar(?: um)?(?: novo)?|new|create(?: a)?(?: new)?) (?:proje[c]?to|project)\b", re.I)
 # The prompt bar's settings button; the page header also has a plain "Definições"/"Settings" button.
 RX_SETTINGS_TRIGGER = re.compile(r"acionador de defini|settings trigger|generation settings", re.I)
@@ -490,12 +491,15 @@ class Flow:
 
     async def _botao_novo_projeto(self):
         """The words, or a button that only has an icon and a name for screen readers. When neither shows, say what the page has."""
+        import organizar_tela
         page = self.page
         botao = page.get_by_role("button", name=RX_NEW_PROJECT).or_(page.get_by_role("link", name=RX_NEW_PROJECT)).or_(page.get_by_text(RX_NEW_PROJECT))
-        for _ in range(50):
+        for vez in range(50):
             for i in range(min(await botao.count(), 5)):
                 if await botao.nth(i).is_visible():
                     return botao.nth(i)
+            if vez in (3, 20):  # the home page may open on "Fluxos rápidos", with the projects behind another tab
+                await organizar_tela.aba_projetos(page)
             await page.wait_for_timeout(500)
         vistos = [str(c.get("name") or c)[:40] if isinstance(c, dict) else str(c)[:40] for c in (await page.evaluate(JS_CONTROLS) or [])][:25]
         raise FlowError("O Flow não mostrou o botão Novo projeto. Nada criado nem enviado. Botões na tela: " + (", ".join(vistos) or "nenhum"))
@@ -517,7 +521,21 @@ class Flow:
         if proprio and "/project/" in page.url:
             raise FlowError("O Flow não mostrou a lista de projetos, então não criei o do cliente. Nada enviado.")
         if "/project/" not in page.url:
-            await (await self._botao_novo_projeto()).click()
+            try:
+                if proprio and antigo and time.monotonic() < _sem_botao["ate"]:
+                    raise FlowError("O botão Novo projeto não apareceu há pouco.")
+                novo = await self._botao_novo_projeto()
+            except FlowError as e:
+                if not (proprio and antigo):
+                    raise
+                # Nothing was created. Organizing is a comfort: without the button the request goes on in the shared project, as before.
+                if time.monotonic() >= _sem_botao["ate"]:
+                    _sem_botao["ate"] = time.monotonic() + 3600  # do not spend the search again on every request
+                self.aviso_projeto = f"Usei o projeto de sempre do Flow, porque não consegui criar o deste trabalho. {e}"[:600]
+                await page.goto(f"{FLOW}/project/{antigo}", wait_until="domcontentloaded")
+                await page.get_by_role("textbox", name=RX_PROMPT).wait_for(timeout=30000)
+                return page.url
+            await novo.click()
             await page.wait_for_url(re.compile(r"/project/[0-9a-f-]{36}"), timeout=30000)
             pid = re.search(r"/project/([0-9a-f-]{36})", page.url).group(1)
             if proprio:
@@ -1116,6 +1134,7 @@ class Flow:
 
     def _queue(self, item_id, prompt, cost):
         import mapa
+        self.item_enviado = item_id
         try:
             mapa.item(item_id, mapa.endereco_limpo("Flow", self.page.url))
         except Exception:
@@ -1221,7 +1240,7 @@ class Flow:
                             "do MCP; passe o item_id (URL /edit/<id>) ao flow_download_video se o usuário tiver.")
         if not submitted:
             self._queue(item_id, prompt, cost)
-        files = await self.collect_video(item_id)
+        files = await self.collect_video(item_id, wait_s=60)  # ready for Google, but the page may still show no player for some seconds
         return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id, "chamadas_do_envio": rede.novas()}
 
     async def _pick_seconds(self, seconds: int) -> None:
@@ -1835,7 +1854,7 @@ class Flow:
         await page.goto(f"{base}/edit/{item_id}", wait_until="domcontentloaded")
         src = None
         for i in range(wait_s):
-            if i and i % 60 == 0:  # the item page does not always refresh itself when rendering ends
+            if i and i % 15 == 0:  # the item page does not always refresh itself when rendering ends
                 await page.reload(wait_until="domcontentloaded")
             src = await page.evaluate(
                 "() => { const v = document.querySelector('video'); return v ? (v.currentSrc || v.src) : null }")
@@ -1843,7 +1862,7 @@ class Flow:
                 break
             await page.wait_for_timeout(1000)
         if not src or "flow-content.google/video/" not in src:
-            raise FlowError("Não achei o player do vídeo na página do item.")
+            raise FlowError(f"Não achei o player do vídeo na página do item. item_id={item_id}")
         # An item edited or extended in Flow keeps its versions in a history: take the newest.
         steps = page.locator("flow-editor-history-step-video")
         if await steps.count() > 1:

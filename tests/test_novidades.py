@@ -253,6 +253,16 @@ class Errors(unittest.TestCase):
         self.assertEqual(asyncio.run(server._run(Quebra, "collect_video", "id"))["enviado"], "sim")
         self.assertEqual(asyncio.run(server._run(Quebra, "download_pending"))["enviado"], "incerto")
 
+    def test_a_failure_after_the_send_carries_the_item(self):
+        import asyncio
+        class Quebra:
+            enviado, item_enviado = True, "abc"
+            async def __aenter__(self): return self
+            async def __aexit__(self, *a): return False
+            async def collect_video(self, item): raise server.FlowError("Não achei o player do vídeo na página do item.")
+        r = asyncio.run(server._run(Quebra, "collect_video", "abc"))
+        self.assertEqual((r["item_id"], r["enviado"]), ("abc", "sim"))
+
     def test_guide_is_current(self):
         doc = Path(__file__).resolve().parents[1] / "skills/google-flow/references/ERROS.md"
         self.assertEqual(doc.read_text(encoding="utf-8"), erros.guia())

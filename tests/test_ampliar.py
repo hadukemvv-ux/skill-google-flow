@@ -83,6 +83,27 @@ class Ampliar(unittest.IsolatedAsyncioTestCase):
         with patch.object(self.page, "wait_for_timeout", AsyncMock()), self.assertRaisesRegex(d.FlowError, "Nada criado.*Aceitar novidades"):
             await self.f._botao_novo_projeto()
 
+    async def test_new_project_button_behind_the_projects_tab(self):
+        """Seen on 30/12/2026: the home page opened on the quick flows, with a tour over it."""
+        await self.page.set_content("""<main><button>Next</button><button onclick="volta.remove()">Skip</button><div id=volta style="position:fixed;inset:0;pointer-events:all"></div>
+          <button role=tab>spark Fluxos rápidos</button><button role=tab onclick="p.hidden=0">grid_view Projetos</button><div id=p hidden><button onclick="window.fez=1">Novo projeto</button></div></main>
+          <style>main button{position:relative;z-index:0} main button:nth-child(2){z-index:9}</style>""")
+        with patch.object(self.page, "wait_for_timeout", AsyncMock()):
+            await (await self.f._botao_novo_projeto()).click()
+        self.assertEqual(await self.page.evaluate("[window.fez, !!document.getElementById('volta')]"), [1, False])
+
+    async def test_waits_for_the_player_that_comes_late(self):
+        """A video that is ready may show no player at first: the page is opened again before giving up, and the error carries the id."""
+        self.f.open_project = AsyncMock(return_value="https://flow.google.com/project/p")
+        self.f._download = AsyncMock(return_value=["v.mp4"])
+        pagina = AsyncMock(); pagina.evaluate.side_effect = [None] * 16 + ["https://flow-content.google/video/x"]
+        passos = AsyncMock(); passos.count = AsyncMock(return_value=0); pagina.locator = lambda *a: passos
+        with patch.object(self.f, "page", pagina):
+            self.assertEqual(await self.f.download_video(ITEM, wait_s=60), ["v.mp4"])
+            self.assertEqual(pagina.reload.await_count, 1)
+            pagina.evaluate.side_effect = None; pagina.evaluate.return_value = None
+            with self.assertRaisesRegex(d.FlowError, ITEM): await self.f.download_video(ITEM, wait_s=3)
+
     async def test_reads_the_prices_without_sending(self):
         await self.page.set_content("<button role=radio aria-checked=true>360p</button><input type=range aria-label=Duração min=3 max=10 value=3>"
                                     "<button aria-label='Acionador de definições'>x</button><p>A geração vai usar 6 créditos</p>")

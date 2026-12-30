@@ -126,7 +126,7 @@ async def gemini_uma_vez(passo: str) -> dict:
     GEM.write_text(json.dumps(d))
     t0 = time.monotonic()
     r = await envio()
-    out = json.loads(r[0])
+    out = r if isinstance(r, dict) else json.loads(r[0])
     if out.get("enviado") == "não" or out.get("precisa_ok"):  # stopped before the send: it may run again
         d["feitos"].remove(passo)
     if out.get("files"):
@@ -158,6 +158,7 @@ async def tela_organizar() -> dict:
                 await p.wait_for_timeout(2500)
                 caixa = p.get_by_role("dialog")
                 out["gemini_caderno"] = {k: curto(await caixa.get_by_role(k).all_inner_texts()) for k in ("button", "option", "menuitem", "radio", "textbox")}
+                out["gemini_caderno"]["texto"] = " ".join((await caixa.all_inner_texts() or [""])[0].split())[:400]
             await p.keyboard.press("Escape")
             out["gemini_botoes_do_topo"] = curto([await b.get_attribute("aria-label") or "" for b in await p.get_by_role("banner").get_by_role("button").all()])
     async with server.Flow(True) as f:
