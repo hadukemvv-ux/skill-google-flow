@@ -95,8 +95,12 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         async def rota(r): await r.fulfill(body=json.loads('"' + corpo + '"'), content_type="application/json")
         await self.ctx.route("**/StreamGenerate*", rota)
         async def modo(_): await self.o._open_chat()
-        with patch.object(self.o, "_video_mode", modo), self.assertRaisesRegex(d.FlowError, "não gerou o vídeo"):
+        with patch.object(self.o, "_video_mode", modo), self.assertRaisesRegex(d.FlowError, "antes de chamar o gerador"):
             await self.o.generate_video("smoke", timeout_s=6, segundos=5)
+        self.assertEqual((g.falha_recente(), self.o.diagnostico["gerador_chamado"]), (0, False))
+        self.o.enviado = False
+        with self.assertRaisesRegex(d.FlowError, "falhou no Google há 0 min. Nada enviado"): await self.o.generate_video("smoke", timeout_s=3)
+        self.assertFalse(self.o.enviado); self.assertEqual(await self.o.page.evaluate("window.sent"), 1)
         v = self.o.diagnostico
         self.assertEqual((v["envio"], v["codigos_de_erro"], v["segundos_no_texto"]), (["StreamGenerate 200"], [1099], 5))
         self.assertIn("pressed=true", v["na_caixa_antes_do_envio"][0]); self.assertIn("Rápido", " ".join(v["na_caixa_antes_do_envio"]))
@@ -110,12 +114,24 @@ class Browser(unittest.IsolatedAsyncioTestCase):
             await self.o.generate_video("smoke", timeout_s=3)
         self.assertEqual((await self.o.page.evaluate("window.sent ?? 0"), self.o.enviado), (0, False))
 
+    async def test_reads_the_modes_without_choosing(self):
+        import gemini_diagnostico as gd
+        self.html = """<button aria-label="Abrir seletor de modos, atualmente, Helium" onclick="m.hidden=0">Helium</button><div id=m hidden>
+          <button role=menuitemradio onclick="window.trocou=1">Helium Rápido</button><button role=menuitemradio onclick="window.trocou=1">Pro Raciocínio</button></div>"""
+        await self.o.page.goto("https://gemini.google.com/app")
+        self.assertEqual(await gd.modos(self.o.page), {"atual": "Helium", "ofertas": ["Helium Rápido", "Pro Raciocínio"]})
+        self.assertIsNone(await self.o.page.evaluate("window.trocou ?? null"))
+
     async def test_reads_a_conversation_without_private_text(self):
         import gemini_diagnostico as gd
-        dentro = json.dumps(["c_abc123def456", ["fbb127bbb056c959", 7, "video_mode", "x" * 80, "a@b.com", "https://a.b/c"]])
+        dentro = json.dumps(["c_abc123def456", ["fbb127bbb056c959", 7, "video_mode", "x" * 80, "a@b.com", "https://a.b/c", "Receita da vovó", "image/jpeg", "gemini-helium"]])
         corpo = ")]}'\n\n12\n" + json.dumps([["wrb.fr", "hNvQHb", dentro]])
-        r = gd.conversa([("hNvQHb", corpo), ("outra", corpo.replace("abc123def456", "z"))], "abc123def456")
-        self.assertEqual(list(r), ["hNvQHb"]); txt = " ".join(r["hNvQHb"])
+        r = gd.conversa([("hNvQHb", corpo), ("MaZiqc", corpo.replace("video_mode", "titulo_alheio"))], "abc123def456")
+        self.assertEqual((r["modelo"], r["anexos"], r["gerador_chamado"]), (["gemini-helium"], 1, False)); txt = " ".join(r["dados"])
+        self.assertNotIn("Receita", txt); self.assertNotIn("titulo_alheio", txt)
+        self.assertTrue(gd.gerador_chamado([("StreamGenerate", '["video_generation"]')])); self.assertIsNone(gd.gerador_chamado([("MaZiqc", "video_generation")]))
+        self.assertIn("não gerou", g._frase_da_falha("Can't generate your video. Try another prompt.", False))
+        self.assertIn("não gerou", g._frase_da_falha("I encountered an error doing what you asked", True))
         self.assertIn("=7", txt); self.assertIn("=video_mode", txt)
         for proibido in ("x" * 30, "a@b", "https", "fbb127"): self.assertNotIn(proibido, txt)
         lido = await self.o.ler_conversa(CHAT)
@@ -126,7 +142,7 @@ class Browser(unittest.IsolatedAsyncioTestCase):
                       "O Gemini disse I seem to be encountering an error. Can I try something else for you?"):
             self.html = page_html("", answer=False).replace("A sua imagem está pronta. Editar", frase.replace("'", "\\'"))
             g._set_pending(CHAT, {"chat_url": CHAT, "tipo": "video", "pedido": "x", "projeto": "p", "at": int(g.time.time())})
-            with self.subTest(frase), self.assertRaisesRegex(d.FlowError, "não gerou o vídeo"): await self.o.recover_media(CHAT, wait_s=1)
+            with self.subTest(frase), self.assertRaisesRegex(d.FlowError, "Falha passageira" if "encountering" in frase else "não gerou o vídeo"): await self.o.recover_media(CHAT, wait_s=1)
             self.assertEqual(g.pending(), [])
         r = server.erros.explicar("O Gemini não gerou o vídeo: x", recuperando="sim")
         self.assertEqual(r["enviado"], "sim"); self.assertNotIn("repita só o download", r["o_que_fazer"])

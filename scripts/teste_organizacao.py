@@ -2,6 +2,7 @@
 
 python scripts/teste_organizacao.py contar   conta o que já existe, só lendo este computador
 python scripts/teste_organizacao.py flow     cria UM projeto novo no Flow, dá nome e confere se a segunda abertura volta nele
+python scripts/teste_organizacao.py nome     dá nome ao projeto que o passo flow criou, sem criar outro
 python scripts/teste_organizacao.py vids     cria UM documento novo no Vids, dá nome e confere se a segunda vez reusa o mesmo
 python scripts/teste_organizacao.py gemini   abre o menu da primeira conversa, lê os nomes das opções e fecha. Não escolhe nenhuma
 
@@ -95,7 +96,7 @@ if __name__ == "__main__":
     passo = sys.argv[1] if len(sys.argv) > 1 else ""
     if passo == "contar":
         runpy.run_path(str(RAIZ / "scripts/inventario.py"), run_name="__main__")
-    elif passo in ("flow", "vids", "gemini"):
+    elif passo in ("flow", "nome", "vids", "gemini"):
         preparar()
         print(json.dumps(asyncio.run(globals()[passo]()), ensure_ascii=False, indent=1))
     else:

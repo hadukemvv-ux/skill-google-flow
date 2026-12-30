@@ -177,6 +177,10 @@ def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segun
     itens = [_gemini(uso, tipo, quantidade, teto_gemini, por_video)]
     if tipo == "video":
         itens[0].update(duracao="uns 10 s")
+        import gemini_driver
+        falhou = gemini_driver.falha_recente(state, agora)
+        if falhou is not None:
+            itens[0].update(instavel=True, aviso=" ".join(filter(None, [itens[0].get("aviso"), f"Falhou no Google há {falhou} min, então pode falhar de novo."])))
         v = vids(state, agora)
         custo = segundos * quantidade
         x = {"servico": "Google Vids", "ferramenta": "vids_gerar_video", "certeza": "estimado", "gasta": f"{custo} s",
@@ -225,7 +229,7 @@ def _fechar(itens: list, tipo: str, quantidade: int) -> dict:
     """Order the options, pick the suggestion and say why."""
     bons = [x for x in itens if x["cabe"]]
     # What the plan includes comes first, then what asks for an ok, then credits. Inside each, the one with more left.
-    escolha = max(bons, key=lambda x: (not x.get("creditos"), not x.get("pede_ok"), x["livre"] or 0, x.get("creditos", 0)), default=None)
+    escolha = max(bons, key=lambda x: (not x.get("creditos"), not x.get("pede_ok"), not x.get("instavel"), x["livre"] or 0, x.get("creditos", 0)), default=None)
     itens.sort(key=lambda x: (x is not escolha, not x["cabe"], bool(x.get("creditos")), bool(x.get("pede_ok")), -(x["livre"] or 0)))
     for i, x in enumerate(itens, 1):
         x["numero"] = i

@@ -33,6 +33,9 @@ class Menu(unittest.TestCase):
         self.assertEqual(menu.montar("video", LIDO, s, agora=T)["sugestao"], "Gemini")  # no reading, no claim of more room
         menu.ler_vids(s, 482, T)
         self.assertEqual(menu.montar("video", LIDO, s, agora=T)["sugestao"], "Google Vids")
+        ruim = menu.montar("video", LIDO, {"gemini_video_falhou": T - 1200}, agora=T)  # Gemini stumbled 20 min ago: Vids first, Gemini still there
+        self.assertEqual(ruim["sugestao"], "Google Vids"); self.assertIn("Falhou no Google há 20 min", menu.texto(ruim))
+        self.assertEqual(menu.montar("video", LIDO, {"gemini_video_falhou": T - 7200}, agora=T)["sugestao"], "Gemini")
         self.assertEqual(menu.montar("video", LIDO, s, segundos=20, agora=T)["sugestao"], "Gemini")
 
     def test_credits_are_the_last_resort(self):

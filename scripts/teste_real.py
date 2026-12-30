@@ -104,7 +104,7 @@ async def gemini_uma_vez(passo: str) -> dict:
     d = json.loads(GEM.read_text()) if GEM.exists() else {"feitos": [], "chats": {}}
     if passo in d["feitos"]:
         raise SystemExit(f"{passo} já foi enviado. Não repito.")
-    videos = {"gem-video", "gem-video-curto", "gem-editar", "gem-prolongar"}
+    videos = {"gem-video", "gem-video-curto", "gem-video-final", "gem-editar", "gem-prolongar"}
     if passo in videos and len(videos & set(d["feitos"])) >= 3:
         raise SystemExit("Os 3 vídeos combinados já foram enviados. Nada enviado.")
     if "gem-video-curto" in d["chats"]:  # the first one failed: go on from this one
@@ -116,6 +116,7 @@ async def gemini_uma_vez(passo: str) -> dict:
     foto = FOTO.format(fundo=CENARIO)
     envio = {"gem-video": lambda: s.gemini_generate_video(spec=PRAIA, aspect="9:16", dry_run=False, segundos=5),
              "gem-video-curto": lambda: s._run(s.Gemini, "generate_video", CURTO, aspect="9:16", segundos=5),
+             "gem-video-final": lambda: s._run(s.Gemini, "generate_video", CURTO, aspect="9:16", segundos=5),
              "gem-editar": lambda: s.gemini_continuar(chat, "add a red bandana around the dog's neck", "editar_video", executar=True),
              "gem-prolongar": lambda: s.gemini_continuar(chat, "the dog walks away along the shore", "prolongar_video", segundos=5, executar=True),
              "gem-imagem": lambda: s.gemini_generate_image(foto, aspect="1:1", executar=True),
@@ -240,7 +241,7 @@ async def main(passo: str):
         achados = {}
         for f in (GEM, Path.home() / ".google-flow-mcp" / "state.json"):
             if f.exists():
-                for u in re.findall(r"https://gemini\\.google\\.com/app/[\\w-]{6,}", f.read_text(encoding="utf-8")):
+                for u in re.findall(r"https://gemini\.google\.com/app/[\w-]{6,}", f.read_text(encoding="utf-8")):
                     achados.setdefault(u, f.name)
         for u in sys.argv[2:]:
             achados[u] = "pedido"

@@ -70,6 +70,10 @@ RX_MORE = re.compile(r"^\s*(mais opções|more options)\s*$", re.I)
 PENDING_DAYS = 7
 RX_VIDEO_NO = re.compile(r"encounter(?:ing|ed) an error|something went wrong|(?:ocorreu|encontr\w+|tive) um erro|algo (?:deu errado|correu mal)|can(?:[’']|no)t|couldn[’']t|unable to|having a hard time|n[aã]o (?:consigo|consegui|posso|foi poss[ií]vel)|limite|limit reached|"
                          r"try (?:another prompt|again)|tent[ea] (?:novamente|outr[oa])|experimente outr[oa]", re.I)
+# Gemini's own hiccup, not an answer to the request. "Can't generate your video. Try another prompt" is not one of these.
+RX_PASSAGEIRO = re.compile(r"encounter(?:ing|ed) an error|something went wrong|having a hard time|(?:ocorreu|encontr\w+|tive) um erro|algo (?:deu errado|correu mal)", re.I)
+PAUSA_MIN = 10  # after a hiccup the skill waits this long before another video in Gemini
+AVISA_MIN = 60  # and the menu tells about it for this long
 RX_VIDEO_BUSY = re.compile(r"a (?:criar|gerar)\b|creating|generating|gerando|criando", re.I)
 VIDEO_SLOW_MIN = 60  # after this long without a player, the request was probably dropped
 # Newest answer only. The host filter leaves out avatars, icons and web-search thumbnails.
@@ -153,6 +157,30 @@ def _original_size(url: str) -> str:
 def _video_refused(said: str) -> bool:
     """Gemini can refuse many minutes after it accepted, for example "Can't generate your video. Try another prompt"."""
     return len(said) > 20 and bool(RX_VIDEO_NO.search(said)) and not RX_VIDEO_BUSY.search(said)
+
+
+def falha_recente(state: dict | None = None, agora: float | None = None) -> int | None:
+    """Minutes since Gemini's last video hiccup, while it still matters. A video that comes out clears it."""
+    em = ((_load_state() if state is None else state).get("gemini_video_falhou") or 0)
+    minutos = int(((agora or time.time()) - em) / 60)
+    return minutos if em and 0 <= minutos < AVISA_MIN else None
+
+
+def _marcar_falha(em: float) -> None:
+    try:
+        with _update() as state:
+            state["gemini_video_falhou"] = em
+    except Exception:
+        pass  # a busy state file must not hide what happened
+
+
+def _frase_da_falha(said: str, chamado: bool | None) -> str:
+    """Two different failures: the generator refused this request, or Gemini stumbled before calling it."""
+    if chamado or not RX_PASSAGEIRO.search(said):
+        return "O Gemini não gerou o vídeo: " + said[:300]
+    onde = " antes de chamar o gerador de vídeo" if chamado is False else ""
+    return (f"Falha passageira no Gemini{onde}, sem relação provada com o pedido: {said[:200]}. Nenhum vídeo saiu. "
+            f"A skill não repete sozinha e segura outro vídeo no Gemini por {PAUSA_MIN} min.")
 
 
 def pending() -> list[dict]:
@@ -398,6 +426,8 @@ class Gemini(Flow):
                 said = (await self._last_response_text())[:300]
                 if note.get("tipo") == "video" and _video_refused(said):
                     self._forget()
+                    if RX_PASSAGEIRO.search(said):
+                        raise FlowError("Falha passageira no Gemini. Nenhum vídeo saiu e o pedido deixou a lista de pendentes: " + said)
                     raise FlowError("O Gemini não gerou o vídeo e o pedido saiu da lista de pendentes: " + said)
                 if note.get("tipo") == "video":
                     minutes = max(0, int((time.time() - note["at"]) / 60))
@@ -660,7 +690,8 @@ class Gemini(Flow):
         itens = [" ".join(t.split())[:40] for t in await self.page.get_by_role("menuitem").all_inner_texts()]
         await self._video_mode(aspect)
         return {"tela": "gemini_video", "ferramentas_no_menu": [t for t in itens if t], "envios": 0, "pronta": True, "faltando": [], "formato": aspect,
-                "na_caixa": await gemini_diagnostico.caixa(self.page),
+                "na_caixa": await gemini_diagnostico.caixa(self.page), "modo": await gemini_diagnostico.modos(self.page),
+                "falha_ha_min": falha_recente(),
                 "aviso": "Abri Criar vídeo e escolhi o formato. Nada foi escrito nem enviado."}
 
     async def ler_conversa(self, chat_url: str) -> dict:
@@ -671,7 +702,7 @@ class Gemini(Flow):
         escuta.parar()
         said, video = await self._last_response_text(), await self.page.locator("model-response video").count()
         return {"envios": 0, "chat_url": chat_url, "tem_video": bool(video), "resposta": said[:200], "na_caixa": await gemini_diagnostico.caixa(self.page),
-                **escuta.resumo(), "dados": gemini_diagnostico.conversa(escuta.corpos, chat_url.rstrip("/").rsplit("/", 1)[-1])}
+                **escuta.resumo(), **gemini_diagnostico.conversa(escuta.corpos, chat_url.rstrip("/").rsplit("/", 1)[-1])}
 
     async def _formato_ligado(self, aspect: str) -> bool:
         """The shape button only exists while "Criar vídeo" is on."""
@@ -700,6 +731,10 @@ class Gemini(Flow):
         if segundos is not None and (type(segundos) is not int or not 3 <= segundos <= 10):
             raise FlowError("segundos vai de 3 a 10 no Gemini. Nada enviado.")
         conferir_referencias(references)
+        falhou = falha_recente()
+        if not dry_run and falhou is not None and falhou < PAUSA_MIN:
+            raise FlowError(f"O vídeo do Gemini falhou no Google há {falhou} min. Nada enviado. "
+                            f"Dá para tentar daqui a {PAUSA_MIN - falhou} min ou usar o Google Vids agora.")
         page, t0, tempos = self.page, time.monotonic(), {}
         before = await self.quota()
         if not videos_left(before.get("gemini", {})):
@@ -750,12 +785,16 @@ class Gemini(Flow):
             if _video_refused(said):
                 self._forget()
                 await self._guardar_falha(escuta)
-                raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
+                chamado = self.diagnostico.get("gerador_chamado")
+                if RX_PASSAGEIRO.search(said) and not chamado:
+                    _marcar_falha(time.time())
+                raise FlowError(_frase_da_falha(said, chamado))
         if not src:
             await self._guardar_falha(escuta)
             if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
                 return {**self._working(), "tela_diz": (await self._last_response_text())[:200], "quota_before": before["gemini"]}
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
+        _marcar_falha(0)
         tempos["google"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         saved = await self._save_media({"kind": "video", "src": src}, prompt)
         tempos["baixar"] = round(time.monotonic() - t0, 1)
