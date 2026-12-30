@@ -16,23 +16,23 @@ Cada passo é `& $py -B scripts/teste_real.py PASSO`, menos os da parte 3, que u
 
 | Parte | Passo | O que faz | Gasta |
 |---|---|---|---|
-| 1 | `recuperar LINK_DO_CHAT` | tenta baixar o vídeo do Gemini já enviado | nada |
-| 1 | `gem-editar` e `gem-prolongar` | uma mudança no vídeo, e mais 5 s. Só se o `recuperar` baixou | 1 vídeo do Gemini cada |
-| 2 | `flow-custo` | lê o preço de 3 s em 360p e o saldo | nada |
-| 2 | `flow-360` | 1 vídeo de 3 s em 360p | 3 créditos do Flow, no máximo |
-| 2 | `ampliar-tela` | abre o vídeo e lê as opções de ampliar | nada |
-| 2 | `ampliar` | amplia para 1080p e baixa | nada, segundo a ajuda do Google |
-| 2 | `vozes` | lista as vozes brasileiras do Vids | nada, cria 1 documento no Drive |
-| 3 | `contar`, `flow`, `vids`, `gemini` | cria 1 projeto de teste no Flow e 1 documento de teste no Vids, com nome | nada |
-| 3 | `tela-organizar` (em `teste_real.py`) | lê os menus de renomear, caderno e mover. Cria 1 documento em branco | nada |
+| 1 | `flow-precos` | lê no painel o preço de 3, 5 e 8 s em 360p e 720p | nada |
+| 1 | `flow-custo` | lê o preço de 3 s em 360p e o saldo | nada |
+| 1 | `flow-360` | 1 vídeo de 3 s em 360p. Só se o preço lido for 3 | 3 créditos do Flow, no máximo |
+| 1 | `ampliar-tela` e `ampliar` | amplia para 1080p, ou 720p se o Flow só oferecer isso, e baixa. Só depois do `flow-360` | nada, segundo a ajuda do Google |
+| 2 | `gem-video-curto` | a mesma cena, 5 s, pedida numa frase simples | 1 vídeo do Gemini |
+| 2 | `gem-editar` | uma mudança no vídeo. Só se o anterior baixou | 1 vídeo do Gemini |
+| 3 | `flow` | cria 1 projeto de teste no Flow, com nome | nada |
+| 3 | `tela-organizar` (em `teste_real.py`) | lê os menus, sem clicar em mover. Cria 1 documento em branco | nada |
 | 4 | `cota` | lê a janela de uso do Gemini | nada |
 
 Regras:
 
 1. Um comando de cada vez, com limite de pelo menos 15 minutos. Leia a saída antes do próximo.
 2. Gemini: teto de 3 vídeos e 5 imagens enviados no total, contando os que já saíram, sem crédito pago. Uma recusa conta como envio. Recusou: guarde o texto e não mande mais vídeo.
-3. `recuperar` com `status: "pending"`: guarde `tela_diz`, siga para a parte 2 e tente mais uma vez no fim.
+3. Resposta com `status: "pending"`: guarde `tela_diz`, siga para a parte 3 e rode `recuperar LINK_DO_CHAT` no fim. Ele só baixa.
 4. Só rode `flow-360` se `flow-custo` mostrar `credits_cost` 3. Outro valor, ou erro: pare o Flow. Ele roda uma vez só, e o teto de 3 créditos fica guardado. Não troque o teto nem gere por outro caminho.
+   `flow-precos` em 360p deve dar 3, 5 e 8 créditos, e em 720p 9, 15 e 24. Copie a tabela inteira, com a posição da barra.
 5. Só rode `ampliar` se `ampliar-tela` não mostrar crédito nem oferta de plano.
 6. Se um passo pedir o ok no chat, rode `ok CODIGO "PALAVRAS DA PESSOA"` com as palavras dela e repita o passo.
 7. Não mexa em conversa, projeto ou documento que já existia. Não mova, não renomeie e não apague nada dela.

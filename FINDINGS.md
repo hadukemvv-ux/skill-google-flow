@@ -108,6 +108,12 @@ Configuração vista na telemetria (`WuwhI`, `MEDIA_GENERATION_SETTINGS`):
 - `BELUGA_THINKING_MED` = Nano Banana 3 com raciocínio médio (UI: Baixo / Médio / Alto)
 - resolução 1K / 2K; quantidade x1–x4; `aspectRatio` 3 = 16:9
 
+#### Outros nomes para gerar vídeo e a barra de duração (relato de 30/12/2026, não visto nesta conta)
+- Segundo o [gflow-cli](https://github.com/ffroliva/gflow-cli/blob/main/docs/FLOW_WIRE_RPCS.md), cada tipo usa uma chamada: `YhhmEf` texto, `eb1hJf` quadro inicial,
+  `nprQif` inicial e final, `MZZa6b` ingredientes, `jIps6` editar, `fZytfe` prolongar. O MCP aceita as seis.
+- A barra de duração do Omni vai da posição 0 à 12, e 0 vale 3 s. Em 30/12/2026 a tela pediu 6 créditos para "3 s" em 360p, o que combina com
+  a posição 3 lida como segundos. O MCP agora soma os 3 e compara o preço com a tabela do Google antes de enviar.
+
 #### `eb1hJf` — gerar vídeo (com reCAPTCHA)
 ```
 [[[[null,null,[[["<prompt>"]]]],"veo_3_1_i2v_lite",2,null,

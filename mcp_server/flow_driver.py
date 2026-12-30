@@ -36,7 +36,7 @@ EDGE_PATHS = [
 ]
 
 # UI labels are localized; accept Portuguese (PT/BR) and English.
-RX_NEW_PROJECT = re.compile(r"novo projeto|new project", re.I)
+RX_NEW_PROJECT = re.compile(r"\b(novo|criar(?: um)?(?: novo)?|new|create(?: a)?(?: new)?) (?:proje[c]?to|project)\b", re.I)
 # The prompt bar's settings button; the page header also has a plain "Definições"/"Settings" button.
 RX_SETTINGS_TRIGGER = re.compile(r"acionador de defini|settings trigger|generation settings", re.I)
 RX_PROMPT = re.compile(r"o que quer criar|o que voc[eê] quer criar|what do you want to create", re.I)
@@ -71,6 +71,11 @@ IMAGE_MODELS = {  # the picker text can run straight into an icon name ("Nano Ba
     "nb3": re.compile(r"nano\s*banana\s*3(?!\.?\d)", re.I),
 }
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+# A video answers with a different call for each kind of request. Only eb1hJf was seen on this machine; the others are reported by
+# another open project (gflow-cli, docs/FLOW_WIRE_RPCS.md, read on 30/12/2026).
+VIDEO_RPCS = ("eb1hJf", "YhhmEf", "nprQif", "MZZa6b", "jIps6", "fZytfe")
+OMNI_CREDITOS = {"360p": 1, "720p": 3}  # per second, up to 10 s: https://support.google.com/flow/answer/16526234
+RX_BLOQUEIO = re.compile(r"unusual activity|atividade (?:incomum|invulgar|suspeita)|(?:too quickly|demasiado r[aá]pid|r[aá]pido demais|muito r[aá]pid)", re.I)
 RX_COST = re.compile(r"usar\s+(\d+)\s*cr[ée]ditos?|use\s+(\d+)\s*credits?", re.I)
 
 
@@ -471,9 +476,9 @@ class Flow:
         if "rpcids=nzlxg" in r.url or "rpcids=eb1hJf" in r.url:
             try:
                 body = await r.text()
-                m = re.search(r'"(?:nzlxg|eb1hJf)","\[(?:null,)?(\d+)', body)
-                if m:
-                    self.credits = int(m.group(1))
+                m = re.search(r'"nzlxg","\[(null|\d+),|"eb1hJf","\[null,(\d+)', body)
+                if m:  # a zero comes as null
+                    self.credits = int(m.group(2) or m.group(1).replace("null", "0"))
                 t = re.search(r'"nzlxg","\[[^"]*\[(\d{10}),', body)
                 if t:
                     self.resets_at = int(t.group(1))
@@ -482,6 +487,18 @@ class Flow:
 
     # ---------- navigation ----------
     so_leitura = False  # quota, checks and dry runs never create a project
+
+    async def _botao_novo_projeto(self):
+        """The words, or a button that only has an icon and a name for screen readers. When neither shows, say what the page has."""
+        page = self.page
+        botao = page.get_by_role("button", name=RX_NEW_PROJECT).or_(page.get_by_role("link", name=RX_NEW_PROJECT)).or_(page.get_by_text(RX_NEW_PROJECT))
+        for _ in range(50):
+            for i in range(min(await botao.count(), 5)):
+                if await botao.nth(i).is_visible():
+                    return botao.nth(i)
+            await page.wait_for_timeout(500)
+        vistos = [str(c.get("name") or c)[:40] if isinstance(c, dict) else str(c)[:40] for c in (await page.evaluate(JS_CONTROLS) or [])][:25]
+        raise FlowError("O Flow não mostrou o botão Novo projeto. Nada criado nem enviado. Botões na tela: " + (", ".join(vistos) or "nenhum"))
 
     async def open_project(self, item_id: str | None = None) -> str:
         """The client's own project when organization is on (mapa.py), else the shared one. item_id: open the project that holds it."""
@@ -500,7 +517,7 @@ class Flow:
         if proprio and "/project/" in page.url:
             raise FlowError("O Flow não mostrou a lista de projetos, então não criei o do cliente. Nada enviado.")
         if "/project/" not in page.url:
-            await page.get_by_text(RX_NEW_PROJECT).first.click()
+            await (await self._botao_novo_projeto()).click()
             await page.wait_for_url(re.compile(r"/project/[0-9a-f-]{36}"), timeout=30000)
             pid = re.search(r"/project/([0-9a-f-]{36})", page.url).group(1)
             if proprio:
@@ -1123,13 +1140,20 @@ class Flow:
         await self._prepare_paid_prompt(box, prompt, cost)
         rede = endpoints.Rede(page)
         page.on("response", collect)
-        async with page.expect_response(lambda r: "rpcids=eb1hJf" in r.url, timeout=60000) as info:
-            self.enviado = True
-            await page.locator("button[type=submit]").last.click()
-        body = await (await info.value).text()
-        if "eb1hJf" not in body or "wrb.fr" not in body:
-            raise FlowError("Resposta eb1hJf inesperada. Confira o projeto antes de repetir.")
-        m = re.search(r'"eb1hJf","\[null,(\d+)', body)
+        parou = "O Flow recusou o envio por atividade incomum ou pedidos rápidos demais. Pare os envios por pelo menos 1 hora. Confira o saldo antes de repetir."
+        try:
+            async with page.expect_response(lambda r: "batchexecute" in r.url and any(n in (re.search(r"rpcids=([\w,%]+)", r.url) or [""])[0] for n in VIDEO_RPCS), timeout=60000) as info:
+                self.enviado = True
+                await page.locator("button[type=submit]").last.click()
+            body = await (await info.value).text()
+        except Exception as e:
+            if await self._bloqueado():
+                raise FlowError(parou) from e
+            raise
+        nome = next((n for n in VIDEO_RPCS if f'"{n}"' in body), None)
+        if not nome or "wrb.fr" not in body:
+            raise FlowError(parou if await self._bloqueado() else "Resposta eb1hJf inesperada. Confira o projeto antes de repetir.")
+        m = re.search(rf'"{nome}","\[null,(\d+)', body)
         credits_left = int(m.group(1)) if m else None
         # Status polls carry [jobId, projectId, itemId, ...] and a state: 2 running, 3 done. The
         # poll RPC was jwpduf until Dec 2026 and is iFxMud now (the same one images use, so only
@@ -1152,6 +1176,9 @@ class Flow:
         item_id, status = None, None
         while time.monotonic() < deadline:
             await page.wait_for_timeout(5000)
+            if not submitted and await self._bloqueado():
+                page.remove_listener("response", collect)
+                raise FlowError(parou)
             for text in reversed(seen):
                 if '"jwpduf"' not in text and '"iFxMud"' not in text:
                     continue
@@ -1169,7 +1196,7 @@ class Flow:
                 break
             if status == 3:
                 break
-            if status is not None and status > 3:
+            if status is not None and status > 3 and status != 6:  # 6 is reported as "in the queue"
                 break
         page.remove_listener("response", collect)
         if status != 3 or not item_id:
@@ -1215,12 +1242,20 @@ class Flow:
         elif await rng.count():
             async def agora():
                 return round(float(await rng.last.evaluate("e => e.value ?? e.getAttribute('aria-valuenow')")))
+            minimo = float(await rng.last.evaluate("e => e.min || e.getAttribute('aria-valuemin') || 0"))
+            if minimo not in (0, 3):
+                raise FlowError(f"Não consegui escolher {seconds} s no Flow: a barra de duração começa em {minimo:g}, e não sei ler isso. Nada enviado.")
+            alvo = seconds if minimo == 3 else seconds - 3  # a bar that starts at 0 counts positions: 0 is 3 s
             for _ in range(15):
                 n = await agora()
-                if n == seconds:
+                if n == alvo:
+                    escrito = page.locator(".duration-slider-value:visible")
+                    lido = re.search(r"\d+", await escrito.last.inner_text()) if await escrito.count() else None
+                    if lido and int(lido[0]) != seconds:
+                        raise FlowError(f"Não consegui escolher {seconds} s no Flow: a tela mostra {lido[0]} s. Nada enviado.")
                     return
                 await rng.last.focus()
-                await page.keyboard.press("ArrowRight" if n < seconds else "ArrowLeft")
+                await page.keyboard.press("ArrowRight" if n < alvo else "ArrowLeft")
                 await page.wait_for_timeout(250)
         raise FlowError(f"Não consegui escolher {seconds} s no Flow. Nada enviado.")
 
@@ -1259,7 +1294,34 @@ class Flow:
         await page.keyboard.press("Escape")
         await page.wait_for_timeout(800)
 
-    async def _check_cost_x1(self, max_credits: int) -> int:
+    async def ler_precos(self, aspect: str = "9:16", segundos: tuple = (3, 5, 8)) -> dict:
+        """What the settings panel charges for each resolution and length. Only moves the panel: nothing is written, attached or sent."""
+        page, out = self.page, []
+        await self.open_project()
+        for resolucao in ("360p", "720p"):
+            for s in segundos:
+                linha = {"resolucao": resolucao, "segundos": s}
+                try:
+                    await self._video_settings("ingredientes", aspect, "omni", resolucao, s)
+                    await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
+                    await page.wait_for_timeout(1500)
+                    linha["creditos"] = await self._cost_shown()
+                    linha.update(await page.evaluate("""() => {
+                        const v = e => e.offsetParent || e.getClientRects().length;
+                        const barras = [...document.querySelectorAll('input[type=range],[role=slider]')].filter(v).map(e => ({
+                            nome: (e.getAttribute('aria-label') || '').slice(0, 40), valor: e.value ?? e.getAttribute('aria-valuenow'), texto: e.getAttribute('aria-valuetext'),
+                            min: e.min || e.getAttribute('aria-valuemin'), max: e.max || e.getAttribute('aria-valuemax'), passo: e.step || null}));
+                        const marcadas = [...document.querySelectorAll('[role=radio][aria-checked=true]')].filter(v).map(e => e.innerText.replace(/\\s+/g, ' ').trim().slice(0, 40));
+                        const linhas = document.body.innerText.split('\\n').map(x => x.trim());
+                        return {barras, marcadas, frases: [...new Set(linhas.filter(x => /cr[ée]dito|credit|^\\d+\\s*s(eg\\w*)?$/i.test(x)))].slice(0, 12).map(x => x.slice(0, 120))} }"""))
+                    await page.keyboard.press("Escape")
+                except FlowError as e:
+                    linha["erro"] = str(e)
+                    await page.keyboard.press("Escape")
+                out.append(linha)
+        return {"envios": 0, "precos": out}
+
+    async def _check_cost_x1(self, max_credits: int, esperado: int | None = None) -> int:
         page = self.page
         await page.get_by_role("button", name=RX_SETTINGS_TRIGGER).click()
         await page.wait_for_timeout(1200)
@@ -1270,9 +1332,18 @@ class Flow:
             raise FlowError("A quantidade não está em x1; abortei para não gerar vídeos a mais.")
         if cost < 0:
             raise FlowError("Não consegui ler o custo do vídeo; abortei para não gastar créditos às cegas.")
+        if esperado and cost != esperado:  # a price of another length means the length on the screen is not the one asked for
+            raise FlowError(f"Este vídeo custaria {cost} créditos na tela, e pela tabela do Google seriam {esperado}. A duração escolhida pode não ser a pedida. Abortei.")
         if cost > max_credits:
             raise FlowError(f"Este vídeo custaria {cost} créditos, acima do teto de {max_credits}. Abortei.")
         return cost
+
+    async def _bloqueado(self) -> bool:
+        """The site's own notice that it stopped this account for a while."""
+        try:
+            return bool(RX_BLOQUEIO.search(await self.page.evaluate("() => [...document.querySelectorAll('[role=alert],[role=status],[role=dialog],[aria-live],snack-bar-container,.mat-mdc-snack-bar-container')].map(e => e.innerText).join(' ')")))
+        except Exception:
+            return False
 
     async def _add_voice(self, voice: str) -> None:
         page = self.page
@@ -1311,7 +1382,7 @@ class Flow:
         if voice and not dry_run:
             await self._add_voice(voice)
         box = page.get_by_role("textbox", name=RX_PROMPT)
-        cost = await self._check_cost_x1(max_credits)
+        cost = await self._check_cost_x1(max_credits, seconds and OMNI_CREDITOS[resolution] * seconds)
         if dry_run:
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution, "videos": 1,
                     "references": [Path(f).name for f in references or []], "voice": voice}
@@ -1351,7 +1422,7 @@ class Flow:
             await self._add_references([f], opener=btn)
 
         box = page.get_by_role("textbox", name=RX_PROMPT)
-        cost = await self._check_cost_x1(max_credits)
+        cost = await self._check_cost_x1(max_credits, seconds and OMNI_CREDITOS[resolution] * seconds)
         if dry_run:
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution,
                     "videos": 1, "frames": [Path(f).name for _, f in slots]}
@@ -1801,9 +1872,9 @@ class Flow:
             raise FlowError(f"O vídeo tem {dur:.0f} s. A ampliação só é gratuita até 10 s, então parei. Nada enviado.")
         if lado > 480:
             raise FlowError(f"O vídeo já tem {lado}p. O Flow só amplia vídeo gerado em 360p. Nada enviado.")
-        rx = re.compile(rf"\b{resolution}\b", re.I)
 
         async def opcao():
+            rx = re.compile(rf"\b{resolution}\b", re.I)
             for papel in ("menuitem", "menuitemradio", "option", "radio", "button"):
                 x = page.get_by_role(papel, name=rx)
                 for i in range(await x.count()):
@@ -1819,8 +1890,12 @@ class Flow:
                 await page.wait_for_timeout(1200)
         vistos = [" ".join(t.split())[:80] for t in await page.locator("[role=menu]:visible, [role=dialog]:visible, [role=listbox]:visible").all_inner_texts()]
         escolha = await opcao()
+        pedida = resolution
+        if escolha is None and resolution == "1080p":  # some menus only go up to 720p
+            resolution, alvo = "720p", 720
+            escolha = await opcao()
         if escolha is None:
-            raise FlowError(f"O Flow não mostrou a ampliação para {resolution}. Na tela: {' | '.join(vistos) or 'nenhum menu'}. Nada enviado.")
+            raise FlowError(f"O Flow não mostrou a ampliação para {pedida}. Na tela: {' | '.join(vistos) or 'nenhum menu'}. Nada enviado.")
 
         async def gratis(texto):
             pago = [int(n) for n in RX_CREDITS.findall(texto) if int(n)]
@@ -1830,7 +1905,7 @@ class Flow:
         await gratis(texto)
         if dry_run:
             await page.keyboard.press("Escape")
-            return {"dry_run": True, "envios": 0, "pronta": True, "item_id": item_id, "opcoes_na_tela": vistos,
+            return {"dry_run": True, "envios": 0, "pronta": True, "item_id": item_id, "ampliaria_para": resolution, "opcoes_na_tela": vistos,
                     "creditos_na_tela": 0 if RX_CREDITS.search(texto) else "a tela não mostrou"}
         antes, baixados, rede = self.credits, [], endpoints.Rede(page)
         page.on("download", baixados.append)
@@ -1861,6 +1936,8 @@ class Flow:
         lado_novo = _lado(arquivo)
         out = {"files": _remember([str(arquivo)], item_id), "item_id": item_id, "resolucao_do_arquivo": f"{lado_novo}p" if lado_novo else "não conferida",
                "chamadas_do_envio": chamadas}
+        if resolution != pedida:
+            out["aviso"] = f"O Flow só ofereceu {resolution} para este vídeo, não {pedida}."
         if lado_novo and lado_novo < alvo:
             out["aviso"] = f"O Flow entregou {lado_novo}p, e não {resolution}. Este arquivo não está ampliado."
         try:

@@ -134,6 +134,13 @@ class TestQueue(unittest.IsolatedAsyncioTestCase):
             await self.submit()
         self.f.page.locator.return_value.last.click.assert_awaited_once()
 
+    async def test_every_reported_name_is_taken(self):
+        self.ready()
+        for nome in d.VIDEO_RPCS:
+            d.STATE.unlink(missing_ok=True); self.f.approved_once = False; self.ready()  # each one with its own budget
+            self.response.text.return_value = SUBMIT.replace("eb1hJf", nome)
+            self.assertEqual((await self.submit())["credits_left"], 227)
+
     async def test_dry_run_and_limits(self):
         self.assertEqual(d.budget_info(BUDGET, 24)["remaining"], 24)
         self.assertFalse(d.STATE.exists())

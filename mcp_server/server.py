@@ -582,7 +582,7 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
     finished video prefer gemini_tts (API, possible charges) + video_compose "voice"; Flow voices
     only when the voice must be generated inside the clip.
 
-    ECONOMY: resolution="360p" costs 1 credit per second instead of 3, and flow_ampliar_video then takes it to 1080p at no cost
+    ECONOMY: resolution="360p" costs 1 credit per second instead of 3, and flow_ampliar_video then takes it to 1080p or 720p, whichever Flow offers, at no cost
       (up to 10 s). It does not look the same as a native 720p: offer both with their price and let the person choose.
     segundos: 3 to 10, Omni only. Omit for Flow's own (8 s).
     voice: one of Flow's voices: Achernar (F, soft, high), Achird (M, friendly, mid),
@@ -742,7 +742,7 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
       pace, keep, avoid); never describe how the product looks — the frames rule.
     aspect: "9:16" or "16:9" (both images should already be in that aspect).
     model: "omni" (default) or "veo_lite" (economy, only when asked).
-    ECONOMY: resolution="360p" (1 credit per second instead of 3) and then flow_ampliar_video to 1080p. Not the same picture as a
+    ECONOMY: resolution="360p" (1 credit per second instead of 3) and then flow_ampliar_video to 1080p or 720p, whichever Flow offers. Not the same picture as a
       native 720p: offer both with their price. segundos: 3 to 10, Omni only.
     FRAMES THAT SPLIT OR SEPARATE (a slice lifted, layers falling): both frames must show the
       WHOLE object with all its edges and margin around it (flow_zoom_out if the photo is cut),
@@ -791,6 +791,7 @@ async def flow_ampliar_video(item_id: str, resolucao: str = "1080p", executar: b
     """Amplia para 720p ou 1080p um vídeo que o Flow gerou em 360p e salva na pasta do projeto. Serve para gastar menos: em 360p o
     Omni custa 1 crédito por segundo, contra 3 em 720p, e a ampliação é gratuita até 10 s segundo a ajuda do Google.
     item_id: o do vídeo pronto em 360p. Vídeo de mais de 10 s, preço na tela ou oferta de plano param antes do clique.
+    Pedindo 1080p, se o Flow só oferecer 720p ele amplia para 720p e avisa: não prometa 1080p antes.
     executar=false só mostra o plano. conferir_tela=true abre o vídeo, lê as opções e sai sem ampliar.
     Ainda não foi visto numa conta real: na primeira vez use conferir_tela=true e mostre as opções à pessoa."""
     if not executar and not conferir_tela:

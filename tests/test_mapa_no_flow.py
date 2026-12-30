@@ -30,10 +30,10 @@ class Page:
     async def wait_for_url(self, *_, **__):
         self.url = f"{flow_driver.FLOW}/project/{NOVO}"
 
-    def get_by_text(self, *_):
+    async def botao(self):
         async def click():
             self.cliques += 1
-        return MagicMock(first=MagicMock(click=click))
+        return MagicMock(click=click)
 
     def get_by_role(self, *_, **__):
         return MagicMock(wait_for=AsyncMock())
@@ -53,7 +53,7 @@ class NoFlow(unittest.TestCase):
 
     def abrir(self, page, item=None, ler=False):
         f = flow_driver.Flow.__new__(flow_driver.Flow)
-        f.page, f.so_leitura = page, ler
+        f.page, f.so_leitura, f._botao_novo_projeto = page, ler, page.botao  # the button itself is tested in test_ampliar
         return asyncio.run(f.open_project(item))
 
     def test_desligado_usa_o_projeto_de_sempre(self):
