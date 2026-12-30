@@ -53,13 +53,15 @@ def _voice(name: str) -> str:
     return v
 
 
-def _extra_words(wav: Path, text: str, timing: list | None = None, so_local: bool = False) -> list[str] | None:
+def _extra_words(wav: Path, text: str, timing: list | None = None, so_local: bool = False, motivo: list | None = None) -> list[str] | None:
     """Words heard in the audio that are not in the text (a tag or direction read aloud).
     Fills `timing` with [start_s, word] for timing captions and scenes.
     Google's transcription hears it, and the local faster-whisper is the reserve; None when neither can."""
     import legendas
-    ditas = legendas.local(wav) if so_local else legendas.ouvir(wav)[0]  # so_local: the sound was not made by this API, so it stays here
+    ditas, quem = (legendas.local(wav), "sem faster-whisper neste computador") if so_local else legendas.ouvir(wav)  # so_local: the sound was not made by this API, so it stays here
     if ditas is None:
+        if motivo is not None:
+            motivo.append(quem)
         return None
     if timing is not None:
         timing += [[a, w] for a, _, w in ditas]
@@ -117,6 +119,27 @@ def _dados_wav(wav: bytes) -> float | None:
     return None
 
 
+CHUNKS = {b"C2PA", b"c2pa", b"LIST", b"ID3 ", b"id3 ", b"XMP ", b"_PMX", b"bext", b"iXML", b"JUNK", b"junk", b"fact", b"cue "}
+
+
+def _so_som(pcm: bytes) -> bytes:
+    """Raw sound without the content label Google puts after it (C2PA, SynthID). Written as sound, it is a burst of noise at the end.
+    Only cuts what is surely not sound: blocks that close exactly at the end of the data, or the label's own marks."""
+    inicio = max(0, len(pcm) - 262144)
+    for m in re.finditer(b"|".join(re.escape(c) for c in CHUNKS), pcm[inicio:]):
+        pos = inicio + m.start()
+        fim = pos
+        while fim + 8 <= len(pcm) and pcm[fim:fim + 4] in CHUNKS:
+            tamanho = int.from_bytes(pcm[fim + 4:fim + 8], "little")
+            fim += 8 + tamanho + tamanho % 2
+        if fim - len(pcm) in (0, 1) and fim > pos:
+            return pcm[:pos - pos % 2]
+    caixa = pcm.find(b"jumb", inicio)  # the label without a block around it: a box with its own size, big endian
+    if caixa >= 4 and b"c2pa" in pcm[caixa:]:
+        return pcm[:(caixa - 4) - (caixa - 4) % 2]
+    return pcm
+
+
 def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None,
           model: str | None = None, name: str = "voz") -> dict:
     """text: what is said, with audio tags. style: how to say it (free text).
@@ -139,7 +162,10 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
                        "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": speech}}).encode()
     out = _speak_once(body, model, text, name, speakers, voice)
     words=[]
-    extra=_extra_words(Path(out["files"][0]),text,words)
+    motivo=[]
+    extra=_extra_words(Path(out["files"][0]),text,words,motivo=motivo)
+    if motivo:
+        out["check_motivo"]=motivo[0]
     out.update(attempts=1,words=words,check="sem verificação" if extra is None else
                ("ok" if len(extra)<2 else "revisar palavras extras, sem repetir"))
     return out
@@ -174,6 +200,7 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
         wav.write_bytes(pcm)
         som = _dados_wav(pcm)
         return {"files": [str(wav)], "model": m, "seconds": som, "voice": None if speakers else _voice(voice)}
+    pcm = _so_som(pcm)
     p = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
                         "-i", "-", str(wav)], input=pcm, capture_output=True)
     if p.returncode:

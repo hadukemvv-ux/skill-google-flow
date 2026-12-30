@@ -25,6 +25,12 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 
 **[Guia da central](skills/google-flow/references/CENTRAL.md)** · [Cotas e aprovação](skills/google-flow/references/LIMITES.md) · [Editor Vids](skills/google-flow/references/VIDS.md) · [Google Labs e terminal](skills/google-flow/references/LABS-CLI.md) · [Referência das ferramentas](docs/FERRAMENTAS.md)
 
+## Novidades 2.13.0
+
+- **Duas conversas não trocam mais a pasta uma da outra.** Cada ferramenta que gera ou grava aceita `projeto` e `peca`. Se há mais de um projeto em uso no servidor, a skill pergunta antes de enviar.
+- **Tempo do vídeo pela cena.** Uma cena contínua é um clipe só, continuado do último quadro. Cada cenário é um clipe. `google_onde_criar(cenas=[...])` mostra em quantos envios fica e o gasto, antes de gerar.
+- **Voz sem chiado no fim** no `gemini_tts`, e o motivo quando a conferência das palavras não roda.
+
 ## Novidades 2.12.0
 
 - **Flow mais barato, visto numa conta real.** 3 s em 360p custaram 3 créditos, e a ampliação saiu de graça. O Flow só ofereceu 720p, não 1080p. O preço é conferido com a tabela antes do envio.
@@ -41,7 +47,7 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 - **Onde você quer criar?** também para narração e música.
 - **Vídeo demorado no Gemini** volta como "ainda gerando" e é recuperado depois, sem novo envio.
 - **Arquivo direto.** Som, música e vídeo do Gemini são pegos da própria resposta da página. Menu e exportação ficam de reserva.
-- **Flow mais barato.** `flow_ingredients_video` e `flow_frames_video` aceitam `segundos`, de 3 a 10, e `flow_ampliar_video` leva um vídeo de 360p a 1080p.
+- **Flow mais barato.** `flow_ingredients_video` e `flow_frames_video` aceitam `segundos`, de 3 a 15, e `flow_ampliar_video` leva um vídeo de 360p a 1080p.
 - **Vozes do Vids.** `vids_vozes` lista as vozes por idioma e tom, e o texto aceita emoção entre colchetes.
 - **Gemini TTS** usa o modelo reserva quando a cota acaba, e o arquivo não começa mais com um estalo.
 - **Conferência de rede e botões** com `python scripts/teste_real.py ler`, sem gerar.

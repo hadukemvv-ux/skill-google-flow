@@ -1,9 +1,14 @@
 # Roadmap
 
+## 2.13.0 · Duas conversas ao mesmo tempo e tempo por cena
+
+- Escrito e testado só em simulação: `projeto` e `peca` em cada pedido, voz sem o chiado no fim, caderno do Gemini criado quando falta, duração decidida pelas cenas e Flow até 15 s.
+- [ ] No Windows: criar o caderno pela lista lateral, Flow acima de 10 s, continuar duas vezes no Gemini.
+
 ## 2.12.1 · Botão do vídeo no Gemini
 
 - Com a organização ligada, a skill reabria a conversa do pedido que falhou e esperava 30 s por um botão. Agora começa outra conversa. Testado só em simulação.
-- [ ] Um vídeo no Gemini de ponta a ponta com a organização ligada.
+- [x] Um vídeo no Gemini de ponta a ponta com a organização ligada, em 30/12/2026: 77 s, 720×1280, sem crédito.
 
 ## 2.12.0 · Organização, preços e falhas do Gemini
 

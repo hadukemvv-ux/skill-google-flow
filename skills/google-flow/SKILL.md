@@ -13,8 +13,8 @@ Identifique o que a pessoa quer agora. Para comparar opções, consultar saldo, 
 
 Para uma geração pedida, siga estes passos.
 
-1. **Projeto e peça.** Use `pasta_projeto(nome="...", peca="...")` com o projeto confirmado e o trabalho nas palavras da pessoa. Se o trabalho já existe, chame antes `google_mapa` e continue de lá, com a mesma peça. Não invente uma pasta para liberar a criação. Veja [ORGANIZACAO.md](references/ORGANIZACAO.md).
-2. **Onde criar.** Para imagem ou vídeo, chame `google_onde_criar(tipo="video")` ou `tipo="imagem"` com os dados do pedido e mostre o campo `texto` inteiro no chat antes de gerar. Ele traz cada serviço, saldo, gasto e sugestão. Se o serviço ainda estiver aberto, aguarde a escolha. Uma opção já definida continua valendo dentro do pedido.
+1. **Projeto e peça.** Use `pasta_projeto(nome="...", peca="...")` com o projeto confirmado e o trabalho nas palavras da pessoa. Repita `projeto` e `peca` em cada ferramenta que gera ou grava: outra conversa pode usar o mesmo servidor. Se o trabalho já existe, chame antes `google_mapa` e continue de lá, com a mesma peça. Não invente uma pasta para liberar a criação. Veja [ORGANIZACAO.md](references/ORGANIZACAO.md).
+2. **Onde criar.** Para imagem ou vídeo, chame `google_onde_criar(tipo="video", cenas=[segundos de cada cena])` ou `tipo="imagem"` com os dados do pedido e mostre o campo `texto` inteiro no chat antes de gerar. Ele traz cada serviço, saldo, gasto e sugestão. Se o serviço ainda estiver aberto, aguarde a escolha. Uma opção já definida continua valendo dentro do pedido.
 3. **Plano.** Para ferramentas com simulação, use `executar=false` (imagem) ou `dry_run=true` (vídeo). Confira os efeitos dessa operação antes da chamada, em especial em correções, prolongamentos e uploads. Veja [proteção contra envios involuntários](#proteção-contra-envios-involuntários).
 4. **Gasto à vista.** Antes de enviar, mostre serviço, modelo, quantidade e `gasto_previsto`. Diga se o valor é exato, estimado ou desconhecido. Se o plano divergir do escolhido, pare para nova decisão.
 5. **Envio.** Siga [Quem aprova](#quem-aprova). Só após a autorização aplicável, repita a mesma chamada com `executar=true` ou `dry_run=false`. No modo de janela, só a pessoa clica.
@@ -23,6 +23,7 @@ Para uma geração pedida, siga estes passos.
 
 Dúvidas comuns nesses passos:
 
+- **Quantos segundos:** conte as cenas. Uma cena contínua é um clipe só, continuado do último quadro. Cada cenário diferente é um clipe com o tempo dele. Veja [Quantos segundos](references/ESCOLHA.md#quantos-segundos).
 - **Ela respondeu o menu com uma opção que mostrava créditos:** essa resposta é o ok para aquele valor. Faça a chamada, pegue o código e passe as palavras dela em `google_ok`. Se o preço na tela vier diferente, pergunte de novo.
 - **"Não quero ir no computador", "tira essa janela":** chame `google_aprovacao(acao="chat", resposta="as palavras dela")`. Para voltar, `acao="janela"`.
 

@@ -169,7 +169,7 @@ class Pedido(unittest.IsolatedAsyncioTestCase):
         r = json.loads((await server.flow_ampliar_video(ITEM))[0])
         self.assertEqual(r["envios"], 0); self.assertIn("0 créditos", r["gasto_previsto"]); self.assertIn("Flow upscale_video", celular.INCLUSOS)
         self.assertIsNone(d._segundos(None, "omni")); self.assertEqual(d._segundos(3, "omni"), 3)
-        for n, m in ((2, "omni"), (11, "omni"), (3, "veo_lite")):
+        for n, m in ((2, "omni"), (16, "omni"), (3, "veo_lite")):
             with self.assertRaises(d.FlowError): d._segundos(n, m)
 
 

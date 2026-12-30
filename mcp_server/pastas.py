@@ -7,6 +7,7 @@ import hashlib
 import os
 import re
 import shutil
+import time
 import unicodedata
 from pathlib import Path
 
@@ -23,6 +24,8 @@ _AUDIO_WORDS = {"narracao": {"tts", "voz", "voice", "narracao", "narration", "lo
                 "efeito": {"efeito", "sfx", "whoosh", "foley", "effect"}}
 
 _current: dict[str, str | None] = {"name": None}
+_escolhas: dict[str, float] = {}  # project -> when a conversation last chose it on this server
+JANELA_S = 6 * 3600
 
 
 def slug(name: str) -> str:
@@ -36,7 +39,14 @@ def set_project(name: str) -> str:
     if not s:
         raise ValueError("Nome de projeto vazio.")
     _current["name"] = s
+    _escolhas[s] = time.monotonic()
     return s
+
+
+def escolhidos() -> list[str]:
+    """Projects chosen here in the last hours. More than one may mean two conversations on the same server."""
+    agora = time.monotonic()
+    return sorted(n for n, quando in _escolhas.items() if agora - quando < JANELA_S)
 
 
 def project() -> str:

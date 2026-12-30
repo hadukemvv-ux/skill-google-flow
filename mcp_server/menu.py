@@ -10,6 +10,7 @@ import json
 import re
 import time
 
+import cenas as roteiro
 import cotas_imagem
 
 FLOW_VIDEO = {"Flow Omni": 24, "Flow Veo Lite": 10}  # 720p, 8 s, medidos em FINDINGS.md. A tela confirma antes do envio.
@@ -171,40 +172,58 @@ def _prazo(janela) -> str:
 
 def montar(tipo: str, leituras: dict, state: dict, *, quantidade: int = 1, segundos: int = 8, resolucao: str = "2K",
            referencias: int = 0, quadro_final: bool = False, transparente: bool = False, teto_gemini: int = 85,
-           por_video: int = 16, agora: float | None = None) -> dict:
-    """Pure comparison: readings in, menu out."""
-    uso, flow = leituras.get("gemini") or {}, leituras.get("flow") or {}
-    itens = [_gemini(uso, tipo, quantidade, teto_gemini, por_video)]
+           por_video: int = 16, agora: float | None = None, cenas: list[int] | None = None) -> dict:
+    """Pure comparison: readings in, menu out. cenas: seconds of each scene. Without it, `quantidade` scenes of `segundos`."""
+    lista = list(cenas or [segundos] * quantidade)
+    planos = roteiro.planos(lista) if tipo == "video" else {}
     if tipo == "video":
-        itens[0].update(duracao="uns 10 s")
+        quantidade = len(lista)
+    uso, flow = leituras.get("gemini") or {}, leituras.get("flow") or {}
+    itens = [_gemini(uso, tipo, planos["Gemini"]["envios"] if planos else quantidade, teto_gemini, por_video)]
+    if tipo == "video":
+        total_s = sum(lista)
+        itens[0].update(duracao="uns 10 s" if lista == [8] else f"uns {total_s} s")
+        if max(lista) > 2 * roteiro.PASSO:
+            itens[0]["aviso"] = " ".join(filter(None, [itens[0].get("aviso"), "Continuar mais de uma vez no Gemini ainda não foi testado."]))
         import gemini_driver
         falhou = gemini_driver.falha_recente(state, agora)
         if falhou is not None:
             itens[0].update(instavel=True, aviso=" ".join(filter(None, [itens[0].get("aviso"), f"Falhou no Google há {falhou} min, então pode falhar de novo."])))
         v = vids(state, agora)
-        custo = segundos * quantidade
+        custo = sum(p[0] for p in planos["Google Vids"]["partes"])
         x = {"servico": "Google Vids", "ferramenta": "vids_gerar_video", "certeza": "estimado", "gasta": f"{custo} s",
              "resta": f"{v['restam']} de {v['limite']} s no mês" if v["lido"] else "não consegui ler", "renova": v["renova"], "lido": v["lido"],
-             "livre": round(100 * v["restam"] / v["limite"]) if v["lido"] else None, "cabe": v["restam"] >= custo, "duracao": f"{segundos} s"}
+             "livre": round(100 * v["restam"] / v["limite"]) if v["lido"] else None, "cabe": v["restam"] >= custo, "duracao": f"{custo} s"}
         if not v["lido"]:  # the plan's allowance is not the balance: videos made on the site also count
             x["aviso"] = f"O plano dá {v['limite']} s por mês. Não sei quanto resta até abrir a tela do Vids, e ela confere antes do envio."
-        if not VIDS_MIN <= segundos <= VIDS_MAX:
-            x.update(cabe=False, aviso=f"Aceita de {VIDS_MIN} a {VIDS_MAX} segundos.")
+        if nao := planos["Google Vids"].get("nao"):
+            x.update(cabe=False, aviso=nao, nao_serve=True)
         elif referencias > VIDS_REFERENCIAS:
             x.update(cabe=False, aviso=f"Aceita até {VIDS_REFERENCIAS} fotos.")
         itens.append(x)
         saldo = flow.get("credits")
         for nome, preco in FLOW_VIDEO.items():
-            seg = segundos if nome == "Flow Omni" and 3 <= segundos <= 10 else 8
-            total = (3 * seg if nome == "Flow Omni" else preco) * quantidade
+            plano = planos[nome]
+            total = plano.get("creditos", preco * quantidade)
             ok = type(saldo) is int
             itens.append({"servico": nome, "ferramenta": "flow_frames_video", "certeza": "exato", "gasta": f"{total} créditos",
                           "creditos": total, "resta": f"{saldo} créditos" if ok else "não consegui ler",
                           "sobra": f"{saldo - total} créditos" if ok and saldo >= total else None, "renova": _data(flow.get("resets_at")),
-                          "livre": round(100 * saldo / FLOW_MES) if ok else None, "cabe": saldo >= total if ok else None, "duracao": f"{seg} s"})
+                          "livre": round(100 * saldo / FLOW_MES) if ok else None, "cabe": saldo >= total if ok else None, "duracao": f"{sum(map(sum, plano['partes']))} s"})
+            if plano.get("nao"):
+                itens[-1].update(cabe=False, aviso=plano["nao"], nao_serve=True)
         if not referencias:
             itens[2]["aviso"] = "Parte de uma imagem, que eu crio antes sem gastar crédito."
-        itens[2]["aviso"] = " ".join(filter(None, [itens[2].get("aviso"), f"Para economizar: em 360p gasta {(segundos if 3 <= segundos <= 10 else 8) * quantidade} créditos, e depois amplio sem custo até onde o Flow oferecer, 720p ou 1080p. Não fica igual ao 720p."]))
+        barato = f"Para economizar: em 360p gasta {planos['Flow Omni']['creditos_360p']} créditos"
+        itens[2]["aviso"] = " ".join(filter(None, [itens[2].get("aviso"), barato + (", e depois amplio sem custo até onde o Flow oferecer, 720p ou 1080p. Não fica igual ao 720p."
+                                                                                      if max(lista) <= roteiro.PASSO else ". Acima de 10 s, ampliar cobra.")]))
+        if any(roteiro.PASSO < s <= roteiro.FLOW_MAX for s in lista):
+            itens[2]["aviso"] += " De uma vez só, cada segundo acima de 10 custa o dobro. Fazer 10 s e continuar sai mais barato, em mais envios."
+        for x in itens:
+            plano = planos[x["servico"]]
+            x.update(envios_previstos=plano["envios"], partes_s=plano["partes"])
+            if plano["envios"] > 1 and not plano.get("nao"):
+                x["divisao"] = roteiro.frase(plano)
         if quadro_final:
             for x in itens[:2]:
                 x.update(cabe=False, aviso="Não termina numa foto exata. Só o Flow faz isso.")
@@ -255,9 +274,12 @@ def texto(menu: dict, lido: str = "") -> str:
     if n == 1:
         peca = {"video": "este vídeo", "narracao": "esta narração", "musica": "esta música"}.get(menu["tipo"], "esta imagem")
     else:
-        peca = f"estes {n} vídeos" if video else f"estas {n} imagens"
+        peca = f"estas {n} cenas" if video else f"estas {n} imagens"
     linhas = [f"Onde você quer criar {peca}?", ""]
     for x in menu["opcoes"]:
+        if x.get("nao_serve"):
+            linhas.append(f"{x['numero']}. **{x['servico']}:** não serve aqui. {x['aviso']}")
+            continue
         gasto = x["gasta"] if x["certeza"] == "desconhecido" else f"gasta {x['gasta']}"
         if x["certeza"] == "estimado":
             gasto += " (estimado)"
@@ -265,6 +287,8 @@ def texto(menu: dict, lido: str = "") -> str:
         frases = [f"gasta {x['creditos']} de {x['resta']}" if x.get("sobra") else f"{gasto}, {resta}"]
         if x.get("duracao"):
             frases.append(f"Sai com {x['duracao']}")
+        if x.get("divisao"):
+            frases.append(x["divisao"])
         if x.get("renova"):
             frases.append(f"Renova {x['renova']}")
         marca = " (sugestão)" if x["servico"] == menu["sugestao"] else ""

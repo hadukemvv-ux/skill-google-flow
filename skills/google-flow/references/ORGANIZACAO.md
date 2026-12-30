@@ -22,6 +22,11 @@ Serve para qualquer IA ou pessoa pegar um trabalho e continuar do lugar certo.
 - `MAPA.md`, na pasta de vídeos do projeto, é a mesma informação para quem não tem esta skill. É cópia: editar não muda o mapa.
 - O mapa fica só no computador da pessoa. Nunca envie para repositório ou página pública. Pedido antigo é histórico, não autorização.
 
+## Duas conversas ao mesmo tempo
+
+O mesmo servidor pode atender várias conversas. Repita `projeto` e `peca` em cada ferramenta que gera ou grava. Sem eles, se há mais de um projeto em
+uso, a skill recusa antes de enviar e diz quais são.
+
 ## Os dois modos
 
 `google_organizacao()` mostra o modo. **simular** é o padrão: anota no mapa e não muda nada nos sites. **ligado** faz a skill continuar no lugar

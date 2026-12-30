@@ -135,6 +135,7 @@ def image_request(prompt: str, aspect: str, quantidade: int = 1, transparente: b
     return f"{what} ({aspect} aspect ratio){bg}: {prompt}"
 
 
+MAX_SEGUNDOS = 10  # the most Gemini gives in one video, for the same use of the quota
 VIDEO_FILES = {".mp4", ".mov", ".webm", ".m4v"}
 
 
@@ -143,7 +144,8 @@ def video_request(prompt: str, aspect: str, segundos: int | None = None) -> str:
     and Google's guide asks for short exclusions (https://aistudio.google.com/docs/omni)."""
     prompt = prompt.replace("rigid stiff objects sliding like flat cut-outs or stickers, layers moving as solid blocks, "
                             "morphing, warping, flicker, unreadable or changing logos", "morphing, flicker, changing logos")
-    return f"Create a {f'{segundos}-second ' if segundos else ''}{'vertical 9:16' if aspect == '9:16' else 'horizontal 16:9'} video. {prompt}"
+    fim = f" The whole video lasts {segundos} seconds." if segundos and segundos < MAX_SEGUNDOS else ""  # 10 s is what it does by itself
+    return f"Create a {f'{segundos}-second ' if segundos else ''}{'vertical 9:16' if aspect == '9:16' else 'horizontal 16:9'} video. {prompt}{fim}"
 
 
 def conferir_referencias(files: list[str] | None) -> None:
@@ -791,6 +793,9 @@ class Gemini(Flow):
         if segundos is not None and (type(segundos) is not int or not 3 <= segundos <= 10):
             raise FlowError("segundos vai de 3 a 10 no Gemini. Nada enviado.")
         conferir_referencias(references)
+        pedida = segundos
+        if segundos is None and not chat_url and not any(Path(f).suffix.lower() in VIDEO_FILES for f in references or []):
+            segundos = MAX_SEGUNDOS  # changing a video keeps the length of that video
         falhou = falha_recente()
         if not dry_run and falhou is not None and falhou < PAUSA_MIN:
             raise FlowError(f"O vídeo do Gemini falhou no Google há {falhou} min. Nada enviado. "
@@ -867,6 +872,9 @@ class Gemini(Flow):
         saved = await self._save_media({"kind": "video", "src": src}, prompt)
         tempos["baixar"] = round(time.monotonic() - t0, 1)
         from vids_som import duracao
-        return {**saved, "service": "gemini", "duracao_s": duracao(saved["files"][0]), "tempos_s": tempos, "insistiu": self.insistiu,
+        real = duracao(saved["files"][0])
+        if pedida and real and abs(real - pedida) > 0.6:
+            saved["aviso_duracao"] = f"Pedidos {pedida} s, vieram {real:g} s. O Gemini não tem controle de duração. Diga à pessoa e ofereça cortar no video_compose, sem custo."
+        return {**saved, "service": "gemini", "duracao_s": real, "tempos_s": tempos, "insistiu": self.insistiu,
                 "note": "Para o gasto, veja google_quota daqui a alguns minutos: a página de uso do Gemini demora a mostrar.",
                 "quota_before": before["gemini"]}

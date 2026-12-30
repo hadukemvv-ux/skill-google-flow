@@ -73,32 +73,62 @@ async def menu_da_conversa(page, chat_url: str):
     return link
 
 
-async def caderno(page, chat_url: str, grupo: str) -> bool:
-    """Put one conversation in the project's notebook, making the notebook only when no option has that exact name."""
+async def _escolher_caderno(page, chat_url: str, grupo: str) -> str:
+    """Try to pick the notebook in the conversation's own menu. Answers "" when done, "não existe" or "não achei"."""
     if await menu_da_conversa(page, chat_url) is None:
-        return False
+        return "não achei"
     item = await _um(page.get_by_role("menuitem", name=RX_CADERNO))
     if item is None:
         await page.keyboard.press("Escape")
-        return False
+        return "não achei"
     await item.click()
-    await page.wait_for_timeout(1500)
-    igual = page.get_by_text(grupo, exact=True)
+    igual, novo = page.get_by_role("dialog").get_by_text(grupo, exact=True), page.get_by_role("dialog").get_by_text(RX_NOVO_CADERNO)
+    for _ in range(16):  # the list of notebooks comes from the network
+        if await igual.count() or await novo.count():
+            break
+        await page.wait_for_timeout(250)
     n = await igual.count()
     if n == 1:
         await igual.click()
-    elif n == 0 and (novo := await _um(page.get_by_text(RX_NOVO_CADERNO))) is not None:
-        await novo.click()
+    elif n == 0 and (criar := await _um(novo, 500)) is not None:
+        await criar.click()
         if not await _escrever(page, grupo, RX_CRIAR):
             await page.keyboard.press("Escape")
-            return False
+            return "não achei"
     else:
         await page.keyboard.press("Escape")
-        return False
+        return "não achei" if n else "não existe"
     if (botao := await _um(page.get_by_role("dialog").get_by_role("button", name=RX_CRIAR), 1500)) is not None:
         await botao.click()
     await page.wait_for_timeout(1200)
-    return await page.get_by_role("dialog").count() == 0
+    return "" if await page.get_by_role("dialog").count() == 0 else "não achei"
+
+
+async def _criar_caderno(page, grupo: str) -> bool:
+    """Seen on 30/12/2026: the conversation's window only lists notebooks. A new one is made from the side list, if its button is there, once."""
+    novo = await _um(page.locator("button:visible, a:visible, [role=button]:visible").filter(has_text=RX_NOVO_CADERNO), 3000) \
+        or await _um(page.get_by_role("button", name=RX_NOVO_CADERNO), 500)
+    if novo is None:
+        return False
+    await novo.click()
+    if not await _escrever(page, grupo, RX_CRIAR):
+        await page.keyboard.press("Escape")
+        return False
+    return True
+
+
+async def caderno(page, chat_url: str, grupo: str) -> str:
+    """Put one conversation in the project's notebook, making the notebook only when none has that exact name. Answers "" or what the person can do."""
+    como = await _escolher_caderno(page, chat_url, grupo)
+    if como == "não existe":
+        feito = await _criar_caderno(page, grupo)
+        await page.goto(chat_url, wait_until="domcontentloaded")  # whatever is open is left behind
+        if feito:
+            como = await _escolher_caderno(page, chat_url, grupo)
+        else:
+            return (f"O Gemini ainda não tem um caderno chamado \"{grupo}\", e a skill não achou o botão de criar. Crie um com esse nome uma vez: "
+                    "as próximas conversas do projeto entram nele sozinhas.")
+    return f"A conversa não entrou no caderno \"{grupo}\" sozinha." if como else ""
 
 
 async def gemini(page, chat_url: str, nome: str) -> bool:

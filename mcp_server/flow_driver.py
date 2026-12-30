@@ -23,6 +23,7 @@ from playwright.async_api import BrowserContext, Page, Response, async_playwrigh
 HOME = Path(os.environ.get("GOOGLE_FLOW_MCP_HOME", Path.home() / ".google-flow-mcp"))
 PROFILE = HOME / "edge-profile"
 STATE = HOME / "state.json"
+import cenas
 import cotas_imagem
 import endpoints
 import pastas
@@ -75,7 +76,6 @@ UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 # A video answers with a different call for each kind of request. Only eb1hJf was seen on this machine; the others are reported by
 # another open project (gflow-cli, docs/FLOW_WIRE_RPCS.md, read on 30/12/2026).
 VIDEO_RPCS = ("eb1hJf", "YhhmEf", "nprQif", "MZZa6b", "jIps6", "fZytfe")
-OMNI_CREDITOS = {"360p": 1, "720p": 3}  # per second, up to 10 s: https://support.google.com/flow/answer/16526234
 RX_BLOQUEIO = re.compile(r"unusual activity|atividade (?:incomum|invulgar|suspeita)|(?:too quickly|demasiado r[aá]pid|r[aá]pido demais|muito r[aá]pid)", re.I)
 RX_COST = re.compile(r"usar\s+(\d+)\s*cr[ée]ditos?|use\s+(\d+)\s*credits?", re.I)
 
@@ -247,8 +247,8 @@ def _jobs_in(body: str) -> list[tuple[str, str]]:
 def _segundos(n, model: str) -> int | None:
     if n is None:
         return None
-    if type(n) is not int or not 3 <= n <= 10 or model != "omni":
-        raise FlowError("segundos vai de 3 a 10 e só vale no Omni. Nada enviado.")
+    if type(n) is not int or not 3 <= n <= cenas.FLOW_MAX or model != "omni":
+        raise FlowError("segundos vai de 3 a 15 e só vale no Omni. Nada enviado.")
     return n
 
 
@@ -1401,7 +1401,7 @@ class Flow:
         if voice and not dry_run:
             await self._add_voice(voice)
         box = page.get_by_role("textbox", name=RX_PROMPT)
-        cost = await self._check_cost_x1(max_credits, seconds and OMNI_CREDITOS[resolution] * seconds)
+        cost = await self._check_cost_x1(max_credits, seconds and cenas.creditos_flow(resolution, seconds))
         if dry_run:
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution, "videos": 1,
                     "references": [Path(f).name for f in references or []], "voice": voice}
@@ -1441,7 +1441,7 @@ class Flow:
             await self._add_references([f], opener=btn)
 
         box = page.get_by_role("textbox", name=RX_PROMPT)
-        cost = await self._check_cost_x1(max_credits, seconds and OMNI_CREDITOS[resolution] * seconds)
+        cost = await self._check_cost_x1(max_credits, seconds and cenas.creditos_flow(resolution, seconds))
         if dry_run:
             return {"dry_run": True, "credits_cost": cost, "model": model, "resolution": resolution,
                     "videos": 1, "frames": [Path(f).name for _, f in slots]}

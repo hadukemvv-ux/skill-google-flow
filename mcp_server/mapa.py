@@ -14,7 +14,8 @@ import os
 import re
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import pastas
@@ -24,7 +25,9 @@ DB = HOME / "mapa.sqlite3"
 SERVICOS = ("Gemini", "Flow", "Google Vids", "Antigravity")
 AVULSOS = "avulsos"
 MODOS = ("simular", "ligado")
-_peca: dict[str, str | None] = {"projeto": None, "nome": None}
+_peca: dict[str, str | None] = {}  # project -> piece in hand
+_pecas: dict[tuple[str, str], tuple[str, float]] = {}  # (project, piece) -> its name and when a conversation chose it
+_desta_chamada: ContextVar[str] = ContextVar("peca_da_chamada", default="")
 
 
 def _db():
@@ -101,14 +104,34 @@ def definir_peca(nome: str) -> str:
     limpo = _linha(nome, 50)
     if not pastas.slug(limpo):
         raise ValueError("Nome de peça vazio.")
-    _peca.update(projeto=pastas.project(), nome=limpo)
+    _peca[pastas.project()] = limpo
+    _pecas[pastas.project(), pastas.slug(limpo)] = limpo, time.monotonic()
     return limpo
+
+
+def pecas_escolhidas() -> list[str]:
+    """Pieces of the current project chosen on this server in the last hours."""
+    agora = time.monotonic()
+    return sorted(n for (projeto, _), (n, quando) in _pecas.items() if projeto == pastas.project() and agora - quando < pastas.JANELA_S)
+
+
+@contextmanager
+def nesta_peca(nome: str):
+    """The piece of one call only, without changing the one another conversation has in hand."""
+    if not nome:
+        yield
+        return
+    ficha = _desta_chamada.set(_linha(nome, 50))
+    try:
+        yield
+    finally:
+        _desta_chamada.reset(ficha)
 
 
 def peca() -> str:
     """The piece in hand. Without one, everything of the day goes to a single place instead of one place per request."""
-    if _peca["nome"] and _peca["projeto"] == pastas.project():  # changing client drops the old piece
-        return _peca["nome"]
+    if em_uso := _desta_chamada.get() or _peca.get(pastas.project()):  # each client keeps its own piece
+        return em_uso
     return f"{AVULSOS} {time.strftime('%Y-%m-%d')}"
 
 

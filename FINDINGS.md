@@ -342,3 +342,11 @@ assim em 11/12. Para achar o que mudou sem gastar à toa:
 - Visto: `gem-video-final` com a organização ligada parou em `Locator.click: Timeout 30000ms`, `enviado: não`, cota igual antes e depois.
 - Causa provável, não provada: a skill voltou à conversa já usada pelo projeto, a de um pedido que tinha falhado, e o botão esperado não estava lá. O erro antigo não dizia qual botão.
 - Mudança (2.12.1): conversa cujo último pedido terminou sem arquivo não recebe pedido novo; se o menu de vídeo não abre numa conversa antiga, a skill usa uma nova; cada clique espera 8 s e o erro diz o nome do botão.
+- Resultado no mesmo dia, já com a 2.12.1: o vídeo saiu e baixou de primeira, em 77 s, sem precisar do "tente novamente". Pediu 5 s em palavras e veio com 10 s.
+
+## Consertos da 2.13.0 (30/12/2026)
+
+- **Pasta trocada.** O programa pode abrir um servidor só para várias conversas, e o projeto ficava guardado nele. Arquivos de uma conversa caíram na pasta da outra. Agora o projeto fica preso do começo ao fim de cada chamada, e com mais de um projeto em uso a skill recusa antes do envio e pede `projeto`.
+- **Chiado na voz.** Em três narrações, os últimos 0,17 s eram a etiqueta de conteúdo do Google (C2PA, SynthID) gravada como som. A resposta crua da API não foi vista: o corte só acontece quando a etiqueta é reconhecida.
+- **Caderno do Gemini.** A janela da conversa só lista os que existem. A skill agora tenta criar pela lista lateral. O nome do botão é suposição, sem leitura da tela. Se não achar, diz qual caderno criar.
+- **Flow de 11 a 15 s.** Pela tabela do Google, cada segundo acima de 10 custa o dobro. A skill compara com o preço da tela e para se for diferente. Sem teste real.

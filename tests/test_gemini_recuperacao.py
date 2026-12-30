@@ -278,8 +278,35 @@ class Browser(unittest.IsolatedAsyncioTestCase):
             self.html = base % opcoes
             await self.o.page.goto("https://gemini.google.com/app")
             with self.subTest(opcoes):
-                self.assertEqual(await t.caderno(self.o.page, CHAT, "Loja"), esperado is not None)
+                self.assertEqual(not await t.caderno(self.o.page, CHAT, "Loja"), esperado is not None)
                 self.assertEqual(await self.o.page.evaluate("[window.fez??null, window.ruim??null]"), [esperado, None])
+
+    async def test_notebook_is_made_from_the_side_list_when_the_window_only_lists(self):
+        """Seen on 30/12/2026: the window "Mova o chat" has no button to create."""
+        import organizar_tela as t
+        tela = """<div><a href="/app/abc123def456">x</a><button aria-label="Mais opções" onclick="m.hidden=0">.</button></div>%s
+          <div id=m hidden><button role=menuitem onclick="m.hidden=1;c.hidden=0;c.innerHTML=(localStorage.n?'<b onclick=\\'localStorage.pos=1;c.remove()\\'>'+localStorage.n+'</b>':'nada')">Adicionar ao notebook</button></div>
+          <div id=c hidden role=dialog></div><div id=d hidden role=dialog><input><button onclick="localStorage.n=d.querySelector('input').value;d.remove()">Criar</button></div>"""
+        for botao, fez in (("<button onclick='d.hidden=0'>Novo notebook</button>", ["Loja", "1"]), ("", [None, None])):
+            self.html = tela % botao
+            await self.o.page.goto(CHAT); await self.o.page.evaluate("localStorage.clear()")
+            with self.subTest(botao):
+                r = await t.caderno(self.o.page, CHAT, "Loja")
+                self.assertEqual(await self.o.page.evaluate("[localStorage.n??null, localStorage.pos??null]"), fez)
+                self.assertEqual(r, "") if fez[0] else self.assertIn("Crie um com esse nome", r)
+
+    async def test_ten_seconds_unless_the_person_chose(self):
+        """Asked by the person: the most the plan gives costs the same. A chosen length is asked for, and a different one is told."""
+        self.html = """<rich-textarea><div contenteditable=true style="min-height:30px"></div></rich-textarea><button>Vertical</button><div id=o></div><script>
+          document.querySelector('[contenteditable]').addEventListener('keydown',e=>{if(e.key!='Enter')return;e.preventDefault();window.texto=e.target.innerText;history.pushState(0,'','/app/abc123def456');
+          setTimeout(()=>o.innerHTML='<model-response>ok<video src="data:video/mp4;base64,AAAA"></video></model-response>',200)})</script>"""
+        async def modo(_): await self.o._open_chat()
+        self.o._save_media = AsyncMock(side_effect=lambda *_: {"files": ["v.mp4"]})
+        for pedida, no_texto, avisa in ((None, "10-second", False), (5, "5-second", True), (10, "10-second", False)):
+            g._set_pending(CHAT, None); self.o._tracked = None
+            with self.subTest(pedida), patch.object(self.o, "_video_mode", modo), patch("vids_som.duracao", return_value=10.0):
+                r = await self.o.generate_video("smoke", timeout_s=5, segundos=pedida)
+                self.assertIn(no_texto, await self.o.page.evaluate("texto")); self.assertEqual("aviso_duracao" in r, avisa)
 
     async def test_upload_waits_for_every_call(self):
         """A file goes up in a start call and a data call: the first one ending is not the end."""

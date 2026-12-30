@@ -38,6 +38,21 @@ class Menu(unittest.TestCase):
         self.assertEqual(menu.montar("video", LIDO, {"gemini_video_falhou": T - 7200}, agora=T)["sugestao"], "Gemini")
         self.assertEqual(menu.montar("video", LIDO, s, segundos=20, agora=T)["sugestao"], "Gemini")
 
+    def test_the_scenes_decide_the_length(self):
+        """Asked by the person: one scene of 30 s is one shot that goes on, three places are three clips. The menu says how many sends before any."""
+        import cenas
+        for s in range(3, 61):
+            for unico in (10, 15):
+                p = cenas.partes(s, unico); self.assertEqual(sum(p), s); self.assertTrue(all(3 <= x <= unico for x in p)); self.assertTrue(all(x <= 10 for x in p[1:]))
+        uma, tres = (menu.montar("video", LIDO, {}, cenas=c, agora=T) for c in ([30], [10, 10, 10]))
+        for m, partes in ((uma, [[10, 10, 10]]), (tres, [[10], [10], [10]])):
+            for n in ("Gemini", "Flow Omni"):
+                self.assertEqual((item(m, n)["partes_s"], item(m, n)["envios_previstos"]), (partes, 3))
+            self.assertEqual(item(m, "Flow Omni")["creditos"], 90); self.assertIn("48%", item(m, "Gemini")["gasta"])
+        self.assertFalse(item(uma, "Google Vids")["cabe"]); self.assertEqual(item(tres, "Google Vids")["gasta"], "30 s")
+        self.assertIn("na mesma cena", menu.texto(uma)); self.assertIn("um clipe por cena", menu.texto(tres)); self.assertIn("não serve aqui", menu.texto(uma))
+        self.assertEqual([cenas.creditos_flow(r, s) for r, s in (("720p", 8), ("720p", 15), ("360p", 3), ("360p", 15))], [24, 60, 3, 20])
+
     def test_credits_are_the_last_resort(self):
         cheio = {**LIDO, "gemini": {**GEM, "current_5h": {"used_pct": 80}}}
         m = menu.montar("video", cheio, {}, agora=T)

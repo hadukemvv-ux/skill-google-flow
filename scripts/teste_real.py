@@ -114,11 +114,11 @@ async def gemini_uma_vez(passo: str) -> dict:
         raise SystemExit(f"Falta o resultado de {de}. Nada enviado.")
     chat = d["chats"].get(de)
     foto = FOTO.format(fundo=CENARIO)
-    envio = {"gem-video": lambda: s.gemini_generate_video(spec=PRAIA, aspect="9:16", dry_run=False, segundos=5),
-             "gem-video-curto": lambda: s._run(s.Gemini, "generate_video", CURTO, aspect="9:16", segundos=5),
-             "gem-video-final": lambda: s._run(s.Gemini, "generate_video", CURTO, aspect="9:16", segundos=5),
+    envio = {"gem-video": lambda: s.gemini_generate_video(spec=PRAIA, aspect="9:16", dry_run=False),
+             "gem-video-curto": lambda: s._run(s.Gemini, "generate_video", CURTO, aspect="9:16"),
+             "gem-video-final": lambda: s._run(s.Gemini, "generate_video", CURTO, aspect="9:16"),
              "gem-editar": lambda: s.gemini_continuar(chat, "add a red bandana around the dog's neck", "editar_video", executar=True),
-             "gem-prolongar": lambda: s.gemini_continuar(chat, "the dog walks away along the shore", "prolongar_video", segundos=5, executar=True),
+             "gem-prolongar": lambda: s.gemini_continuar(chat, "the dog walks away along the shore", "prolongar_video", executar=True),
              "gem-imagem": lambda: s.gemini_generate_image(foto, aspect="1:1", executar=True),
              "gem-corrigir": lambda: s.gemini_continuar(chat, "replace the wooden table with a dark stone table", "editar_imagem", executar=True),
              "gem-lote": lambda: s.gemini_generate_image(foto, aspect="1:1", quantidade=3, executar=True)}.get(passo)
@@ -162,6 +162,8 @@ async def tela_organizar() -> dict:
                 out["gemini_caderno"] = {k: curto(await caixa.get_by_role(k).all_inner_texts()) for k in ("button", "option", "menuitem", "radio", "textbox")}
                 out["gemini_caderno"]["texto"] = " ".join((await caixa.all_inner_texts() or [""])[0].split())[:400]
             await p.keyboard.press("Escape")
+            out["gemini_criar_caderno"] = curto(await p.locator("button:visible, a:visible").filter(has_text=re.compile("notebook|caderno", re.I)).all_inner_texts()) + curto(
+                [await b.get_attribute("aria-label") or "" for b in await p.get_by_role("button", name=re.compile("notebook|caderno", re.I)).all()])
             out["gemini_botoes_do_topo"] = curto([await b.get_attribute("aria-label") or "" for b in await p.get_by_role("banner").get_by_role("button").all()])
     async with server.Flow(True) as f:
         p = f.page

@@ -54,6 +54,24 @@ class Pedido(unittest.TestCase):
             r = tts._speak_once(b"{}", None, "oi", "voz", None, "Kore")
         self.assertEqual(Path(r["files"][0]).read_bytes(), _wav()); self.assertEqual((r["seconds"], r["model"]), (1.0, tts.MODELS[0]))
 
+    def test_the_content_label_after_raw_sound_is_not_sound(self):
+        """30/12/2026: the last 0,17 s of three voices were Google's C2PA/SynthID label, heard as noise."""
+        som, dados = b"\1\0" * 24000, b"\0" * 20 + b"jumbc2pa.SynthID" + b"\x7f" * 8000
+        caixa = (len(dados) + 4).to_bytes(4, "big") + b"jumb" + dados
+        for nome, fim in (("bloco", b"C2PA" + len(dados).to_bytes(4, "little") + dados), ("dois blocos", b"LIST\4\0\0\0INFOC2PA" + len(dados).to_bytes(4, "little") + dados), ("caixa solta", caixa)):
+            self.assertEqual(tts._so_som(som + fim), som, nome)
+        for puro in (som, som + b"LIST" + b"\5\0" * 900, som + b"C2PA" + b"\xff\xff\xff\x7f" + b"\1\0" * 99):  # by chance the letters show up in the sound: kept
+            self.assertEqual(tts._so_som(puro), puro)
+        with patch("urllib.request.urlopen", return_value=self.resposta(som + caixa)):
+            r = tts._speak_once(b"{}", None, "oi", "voz", None, "Kore")
+        with wave.open(r["files"][0]) as w: self.assertEqual((w.getnframes(), r["seconds"]), (24000, 1.0))
+
+    def test_says_why_the_words_were_not_checked(self):
+        import legendas
+        with patch("urllib.request.urlopen", return_value=self.resposta(_wav())), patch.object(legendas, "ouvir", return_value=(None, "O Google recusou a transcrição: HTTP 403")):
+            r = tts.speak("oi")
+        self.assertEqual((r["check"], r["check_motivo"]), ("sem verificação", "O Google recusou a transcrição: HTTP 403"))
+
     def test_the_reserve_enters_when_the_quota_is_over_and_only_then(self):
         with patch("urllib.request.urlopen", side_effect=[self.recusa(429), self.resposta(_wav())]) as pede:
             self.assertEqual(tts._speak_once(b"{}", None, "oi", "voz", None, "Kore")["model"], "gemini-3.8-flash-lite-tts"); self.assertEqual(pede.call_count, 2)
