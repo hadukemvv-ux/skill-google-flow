@@ -12,7 +12,7 @@ RX_RENOMEAR = re.compile(r"^\s*(renomear|mudar o nome|rename)\b", re.I)
 RX_CADERNO = re.compile(r"^\s*(adicionar a(o)? (notebook|caderno)|add to notebook)\b", re.I)
 RX_NOVO_CADERNO = re.compile(r"^\s*(novo (notebook|caderno)|criar (notebook|caderno)|new notebook)\b", re.I)
 RX_CRIAR = re.compile(r"^\s*(criar|create|adicionar|add|conclu[ií]do|conclu[ií]r|done|guardar|salvar|save)\s*$", re.I)
-RX_EDITAR = re.compile(r"^\s*(editar (o )?(projeto|nome)|edit project)\b", re.I)
+RX_EDITAR = re.compile(r"^\s*(editar (o )?(projeto|nome|t[ií]tulo)|edit (project|title))\b", re.I)
 RX_ABA_PROJETOS = re.compile(r"\b(projetos|projects)\s*$", re.I)
 RX_PULAR = re.compile(r"^\s*(skip|pular|saltar|ignorar)\s*$", re.I)
 RX_CONFIRMAR = re.compile(r"^\s*(renomear|mudar o nome|rename|guardar|salvar|save|conclu[ií]do|conclu[ií]r|done|check|ok)\s*$", re.I)
@@ -140,19 +140,25 @@ async def flow(page, inicio: str, projeto_id: str, nome: str) -> bool:
     if link is None:
         return False
     await link.hover()
-    editar = await _um(link.locator("xpath=..").get_by_role("button", name=RX_EDITAR))
-    if editar is None:
+    cartao = link.locator("xpath=..")
+    for _ in range(5):  # the nearest level that has exactly one edit button is this project's card
+        n = await cartao.get_by_role("button", name=RX_EDITAR).count()
+        if n:
+            break
+        cartao = cartao.locator("xpath=..")
+    if n != 1 or await cartao.locator('a[href*="/project/"]').evaluate_all("l => new Set(l.map(a => a.href.split('?')[0])).size") != 1:
         return False
-    await editar.click()
-    campo = await _um(link.locator("xpath=..").get_by_role("textbox"))
-    if campo is None:
+    await cartao.get_by_role("button", name=RX_EDITAR).click()
+    campo = await _um(cartao.get_by_role("textbox"))
+    # The current title is never empty. An empty box is the one that generates, and must not receive the name.
+    if campo is None or not (await campo.input_value()).strip():
         await page.keyboard.press("Escape")
         return False
     await campo.fill(nome)
-    ok = await _um(link.locator("xpath=..").get_by_role("button", name=RX_CONFIRMAR))
-    if ok is None:
-        await page.keyboard.press("Escape")
-        return False
-    await ok.click()
+    ok = cartao.get_by_role("button", name=RX_CONFIRMAR)
+    if await ok.count() == 1:
+        await ok.click()
+    else:
+        await campo.press("Enter")
     await page.wait_for_timeout(1200)
-    return nome.casefold() in (await link.locator("xpath=..").inner_text()).casefold()
+    return await campo.count() == 0 and nome.casefold() in (await cartao.inner_text()).casefold()

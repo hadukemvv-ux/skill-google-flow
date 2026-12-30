@@ -35,6 +35,7 @@ No modo celular os envios seguem pelo chat. Sem ele, a janela de aprovação abr
 """
 import asyncio
 import json
+import re
 import sys
 import tempfile
 import time
@@ -235,6 +236,19 @@ async def main(passo: str):
             raise SystemExit("Rode flow-360 antes.")
         return json.loads((await server.flow_ampliar_video(json.loads(ITEM_360.read_text())["item_id"], executar=passo == "ampliar",
                                                            conferir_tela=passo == "ampliar-tela"))[0])
+    if passo == "gem-diagnostico":  # reads the video conversations already made and the video screen. Sends nothing
+        achados = {}
+        for f in (GEM, Path.home() / ".google-flow-mcp" / "state.json"):
+            if f.exists():
+                for u in re.findall(r"https://gemini\\.google\\.com/app/[\\w-]{6,}", f.read_text(encoding="utf-8")):
+                    achados.setdefault(u, f.name)
+        for u in sys.argv[2:]:
+            achados[u] = "pedido"
+        out = {"tela": await server.google_conferir_tela("gemini_video"), "conversas": []}
+        for u, de in list(achados.items())[:8]:
+            r = await server._run(server.Gemini, "ler_conversa", u)
+            out["conversas"].append({"de": de, **r})
+        return out
     if passo == "tela-organizar":
         return await tela_organizar()
     if passo.startswith("gem-"):

@@ -92,6 +92,21 @@ class Ampliar(unittest.IsolatedAsyncioTestCase):
             await (await self.f._botao_novo_projeto()).click()
         self.assertEqual(await self.page.evaluate("[window.fez, !!document.getElementById('volta')]"), [1, False])
 
+    async def test_names_only_this_project_and_never_the_box_that_generates(self):
+        """The button read on 30/12/2026 is "Editar título do projeto". The empty box on the same page would generate."""
+        import organizar_tela as t
+        P = "11111111-1111-4111-8111-111111111111"
+        cartao = """<main><div role=textbox contenteditable onkeydown="window.gerou=1"></div><textarea id=q onkeydown="if(event.key=='Enter')window.gerou=1"></textarea>
+          <section><div><span><a href="/project/%s">30 de dez</a></span></div>%s</section><section><a href="/project/22222222-2222-4222-8222-222222222222">do cliente</a></section></main>"""
+        editar = """<button aria-label="Editar título do projeto" onclick="this.insertAdjacentHTML('afterend','<input id=n value=&quot;30 de dez&quot; onkeydown=&quot;if(event.key==\\'Enter\\'){const v=this.value;this.remove();document.querySelector(\\'a\\').textContent=v}&quot;>')">e</button>"""
+        vazio = """<button aria-label="Editar título do projeto" onclick="this.insertAdjacentHTML('afterend','<input id=n onkeydown=window.gerou=1>')">e</button>"""
+        for html, esperado in ((cartao % (P, editar), True), (cartao % (P, vazio), False), (cartao % (P, ""), False)):
+            async def rota(r): await r.fulfill(body=html, content_type="text/html; charset=utf-8")
+            await self.page.unroute_all(); await self.page.route("**/*", rota)
+            with self.subTest(esperado): self.assertEqual(await t.flow(self.page, "https://flow.google.com/", P, "Loja - avulsos"), esperado)
+            self.assertIsNone(await self.page.evaluate("window.gerou ?? null"))
+            self.assertIn("do cliente", await self.page.inner_text("main"))
+
     async def test_waits_for_the_player_that_comes_late(self):
         """A video that is ready may show no player at first: the page is opened again before giving up, and the error carries the id."""
         self.f.open_project = AsyncMock(return_value="https://flow.google.com/project/p")
