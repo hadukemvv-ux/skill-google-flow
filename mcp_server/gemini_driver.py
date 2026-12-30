@@ -399,7 +399,7 @@ class Gemini(Flow):
                 if note.get("tipo") == "video":
                     minutes = max(0, int((time.time() - note["at"]) / 60))
                     if minutes < VIDEO_SLOW_MIN:
-                        return {**self._working(minutes), "envios": 0}
+                        return {**self._working(minutes), "tela_diz": (await self._last_response_text())[:200], "envios": 0}
                     raise FlowError(f"O pedido de vídeo saiu há {minutes} min e o chat ainda não mostra vídeo. Ele pode ter se perdido no Gemini. "
                                     f"Abra o chat com a pessoa: {url}. Gerar de novo gasta cota outra vez, então só com o ok dela.")
                 raise FlowError("Este chat ainda não mostra imagem nem vídeo na última resposta. Nada foi enviado."
@@ -717,7 +717,7 @@ class Gemini(Flow):
                 raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
         if not src:
             if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
-                return {**self._working(), "quota_before": before["gemini"]}
+                return {**self._working(), "tela_diz": (await self._last_response_text())[:200], "quota_before": before["gemini"]}
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
         tempos["google"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         saved = await self._save_media({"kind": "video", "src": src}, prompt)
