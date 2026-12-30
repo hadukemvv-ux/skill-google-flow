@@ -90,7 +90,7 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         """The next failure has to tell more than Gemini's sentence: the buttons before the send, the call's status, the error number and a picture."""
         corpo = ")]}'\\n\\n" + json.dumps(json.dumps([["wrb.fr", None, None, None, None, [13, None, [["type.googleapis.com/assistant.boq.bard.application.BardErrorInfo", [1099]]]]]]))[1:-1]
         self.html = ("<input-area-v2>" + page_html("", answer=False).replace("A sua imagem está pronta. Editar", "I encountered an error doing what you asked. Could you try again?")
-                     .replace("window.sent=++sent;", "window.sent=++sent;fetch('/_/StreamGenerate?x=1',{method:'POST',body:'segredo'});")
+                     .replace("o.innerHTML='", "o.innerHTML+='").replace("window.sent=++sent;", "window.sent=++sent;fetch('/_/StreamGenerate?x=1',{method:'POST',body:'segredo'});")
                      + "<button aria-label='Vídeo' aria-pressed=true>v</button><button>Vertical</button><button>Rápido</button></input-area-v2>")
         async def rota(r): await r.fulfill(body=json.loads('"' + corpo + '"'), content_type="application/json")
         await self.ctx.route("**/StreamGenerate*", rota)
@@ -100,12 +100,38 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((g.falha_recente(), self.o.diagnostico["gerador_chamado"]), (0, False))
         self.o.enviado = False
         with self.assertRaisesRegex(d.FlowError, "falhou no Google há 0 min. Nada enviado"): await self.o.generate_video("smoke", timeout_s=3)
-        self.assertFalse(self.o.enviado); self.assertEqual(await self.o.page.evaluate("window.sent"), 1)
+        self.assertFalse(self.o.enviado); self.assertEqual(await self.o.page.evaluate("window.sent"), 2)  # the request and one "try again"
         v = self.o.diagnostico
-        self.assertEqual((v["envio"], v["codigos_de_erro"], v["segundos_no_texto"]), (["StreamGenerate 200"], [1099], 5))
+        self.assertEqual((v["envio"], v["codigos_de_erro"], v["segundos_no_texto"]), (["StreamGenerate 200"] * 2, [1099], 5))
         self.assertIn("pressed=true", v["na_caixa_antes_do_envio"][0]); self.assertIn("Rápido", " ".join(v["na_caixa_antes_do_envio"]))
         self.assertTrue(Path(v["foto_no_pc"]).is_relative_to(d.HOME) and Path(v["foto_no_pc"]).stat().st_size)
         self.assertNotIn("segredo", json.dumps(v)); self.assertEqual(server._item(self.o)["diagnostico"], v)
+
+    async def test_asks_again_once_only_for_a_failure_without_a_reason(self):
+        """What the person found on 30/12/2026: "tente novamente" in the same chat makes Gemini start the video."""
+        ERRO, NAO = "I encountered an error doing what you asked. Could you try again?", "Can't generate your video. Try another prompt."
+        PRONTO, ANDANDO = '<video src="data:video/mp4;base64,AAAA"></video>', "Estou a gerar o seu vídeo. Isto pode demorar alguns minutos"
+        REGRA = ("You've reached your video limit. Try again tomorrow, can't generate your video.", "Can't generate your video because it violates our policies. Try another prompt.")
+        casos = [([PRONTO], ["pronto", 1]), ([ERRO, PRONTO], ["pronto", 2]), ([NAO, PRONTO], ["pronto", 2]), ([ERRO, ERRO, PRONTO], ["Falha passageira.*Já pedi uma vez", 2]),
+                 ([NAO, NAO, PRONTO], ["não gerou.*Já pedi uma vez", 2]), ([ERRO, ANDANDO], ["pending", 2]), ([ANDANDO], ["pending", 1])] + [([r, PRONTO], ["não gerou", 1]) for r in REGRA]
+        async def modo(_): await self.o._open_chat()
+        self.o._save_media = AsyncMock(return_value={"files": ["v.mp4"]})
+        for respostas, (espera, envios) in casos:
+            self.html = """<rich-textarea><div contenteditable=true style="min-height:30px"></div></rich-textarea><button>Vertical</button><div id=o></div><script>
+              const r=%s; window.textos=[]; document.querySelector('[contenteditable]').addEventListener('keydown',e=>{if(e.key!='Enter')return;e.preventDefault();
+              const i=textos.push(e.target.innerText)-1;e.target.textContent='';history.pushState(0,'','/app/abc123def456');
+              setTimeout(()=>o.insertAdjacentHTML('beforeend','<model-response>'+r[i]+'</model-response>'),200)})</script>""" % json.dumps(respostas)
+            g._marcar_falha(0); g._set_pending(CHAT, None); self.o._tracked = None
+            with self.subTest(respostas), patch.object(self.o, "_video_mode", modo), patch("vids_som.duracao", return_value=5.0):
+                try:
+                    r = await self.o.generate_video("smoke", timeout_s=5)
+                    fim = r.get("status") or "pronto"; self.assertEqual(r["insistiu"], envios - 1)
+                except d.FlowError as e:
+                    fim = str(e)
+                self.assertRegex(fim, espera)
+                textos = await self.o.page.evaluate("textos")
+                self.assertEqual((len(textos), textos[1:]), (envios, ["tente novamente"] * (envios - 1)))
+                if fim == "pending": self.assertEqual(g.pending()[0]["antes"], envios - 1)  # the old error is not taken for the new answer
 
     async def test_video_mode_that_switched_off_sends_nothing(self):
         self.html = page_html("", answer=False)

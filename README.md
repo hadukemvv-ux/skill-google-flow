@@ -29,7 +29,7 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 
 - **Flow mais barato, visto numa conta real.** 3 s em 360p custaram 3 créditos, e a ampliação saiu de graça. O Flow só ofereceu 720p, não 1080p. O preço é conferido com a tabela antes do envio.
 - **Trabalho organizado nos sites.** Com `google_organizacao` ligado, cada trabalho tem o próprio projeto no Flow, conversa no Gemini e documento no Vids, com nome. `google_mapa` diz onde continuar.
-- **Vídeo do Gemini com causa.** A skill separa a falha passageira do Google da recusa do pedido, avisa no menu e sugere o Vids. Não repete sozinha.
+- **Vídeo do Gemini com causa.** A skill separa a falha passageira do Google da recusa do pedido, pede "tente novamente" uma vez na mesma conversa e, se falhar de novo, avisa no menu e sugere o Vids.
 - **Gemini** edita e prolonga na mesma conversa, e várias imagens baixam juntas.
 - **Legendas da fala e YouTube.** Escritos e testados só em simulação. Cada publicação pede o ok da pessoa para aquele vídeo. Veja [YOUTUBE.md](skills/google-flow/references/YOUTUBE.md).
 - **Instalador** não abre a janela do atalho quando quem instala é um agente.

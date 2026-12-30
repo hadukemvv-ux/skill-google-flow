@@ -315,7 +315,9 @@ faixa se chama "More options for <título>".
   Lidas depois, sem enviar, seis conversas: das cinco que falharam, quatro não têm registro de que o gerador de vídeo foi chamado. O modelo de
   texto respondeu com o erro sozinho. Uma foi recusa do próprio gerador. A que saiu, em 27/12, tinha foto e o pedido mais longo, mas é um caso só.
   No mesmo dia, o mesmo pedido feito à mão no celular falhou e, minutos depois, ao que parece deu certo. Tudo indica que a falha vai e volta no Google.
-  A skill agora separa as duas falhas, segura outro vídeo no Gemini por 10 min, avisa no menu por 1 h e sugere o Vids. Não repete sozinha.
+  A skill agora separa as duas falhas, segura outro vídeo no Gemini por 10 min, avisa no menu por 1 h e sugere o Vids. 
+  **"Tente novamente" funciona.** A pessoa abriu uma conversa que tinha falhado, escreveu isso e o Gemini começou o vídeo. A skill faz o mesmo,
+  uma vez só, na mesma conversa e sem mudar o pedido. Não insiste quando a resposta cita limite, idade, pessoa real, direitos ou outra regra.
   Agora a skill confere que "Criar vídeo" segue ligado logo antes do envio. Numa falha, `diagnostico` traz os botões da caixa, o estado da
   chamada, os números de erro e uma foto só da resposta, guardada no PC. `teste_real.py gem-diagnostico` lê as conversas já feitas sem enviar.
 - **Caderno do Gemini.** A janela "Mova o chat" só lista os que existem, sem botão de criar. A conversa entra num caderno que já tenha o nome

@@ -72,6 +72,12 @@ RX_VIDEO_NO = re.compile(r"encounter(?:ing|ed) an error|something went wrong|(?:
                          r"try (?:another prompt|again)|tent[ea] (?:novamente|outr[oa])|experimente outr[oa]", re.I)
 # Gemini's own hiccup, not an answer to the request. "Can't generate your video. Try another prompt" is not one of these.
 RX_PASSAGEIRO = re.compile(r"encounter(?:ing|ed) an error|something went wrong|having a hard time|(?:ocorreu|encontr\w+|tive) um erro|algo (?:deu errado|correu mal)", re.I)
+# "Can't generate your video. Try another prompt" gives no reason either: asked again in the same chat on 30/12/2026, Gemini started the video.
+RX_SEM_MOTIVO = re.compile(r"(?:can(?:[’']|no)t|couldn[’']t) generate (?:your|the|this) video|n[aã]o (?:consigo|consegui|foi poss[ií]vel) (?:gerar|criar) (?:o seu |o |seu |este )?v[ií]deo", re.I)
+# A rule or a limit is an answer. Asking again would be pushing against it.
+RX_REGRA = re.compile(r"limit|quota|cota|polic|pol[ií]tica|guideline|diretri|safety|seguran|\bage\b|idade|minor|menor|child|crian[cç]a|real (?:person|people)|pessoa[s]? rea|public figure|"
+                      r"celebr|copyright|direitos|trademark|marca registrada|violat|viola|not allowed|permitid|upgrade|subscri|assinatura|tomorrow|amanh", re.I)
+INSISTIR = "tente novamente"
 PAUSA_MIN = 10  # after a hiccup the skill waits this long before another video in Gemini
 AVISA_MIN = 60  # and the menu tells about it for this long
 RX_VIDEO_BUSY = re.compile(r"a (?:criar|gerar)\b|creating|generating|gerando|criando", re.I)
@@ -180,7 +186,12 @@ def _frase_da_falha(said: str, chamado: bool | None) -> str:
         return "O Gemini não gerou o vídeo: " + said[:300]
     onde = " antes de chamar o gerador de vídeo" if chamado is False else ""
     return (f"Falha passageira no Gemini{onde}, sem relação provada com o pedido: {said[:200]}. Nenhum vídeo saiu. "
-            f"A skill não repete sozinha e segura outro vídeo no Gemini por {PAUSA_MIN} min.")
+            f"A skill segura outro vídeo no Gemini por {PAUSA_MIN} min.")
+
+
+def _pode_insistir(said: str) -> bool:
+    """Only a failure without a reason. A rule, a limit or anything unclear is never pushed."""
+    return _video_refused(said) and len(said) <= 200 and bool(RX_PASSAGEIRO.search(said) or RX_SEM_MOTIVO.search(said)) and not RX_REGRA.search(said)
 
 
 def pending() -> list[dict]:
@@ -200,6 +211,8 @@ class Gemini(Flow):
     """Same browser/profile as Flow; adds Gemini actions."""
 
     diagnostico: dict | None = None  # what a failed video request leaves behind
+    insistiu: int = 0  # times it asked again in the same conversation
+    insistiu_pedido: str = ""
     _tracked: str | None = None
     _wanted: tuple[int, bool] = (1, False)  # pictures asked for, transparent background
     _antes: int = 0  # answers the conversation already had when the request was sent
@@ -709,6 +722,30 @@ class Gemini(Flow):
         botao = self.page.get_by_role("button", name=re.compile(r"horizontal|vertical", re.I))
         return bool(await botao.count()) and bool(ORIENT[aspect].search(await botao.last.inner_text()))
 
+    async def _insistir(self, field, answers) -> bool | None:
+        """Ask once more in the same conversation, without changing the request. None when the screen is no longer a plain failure."""
+        page, quantas = self.page, await self._respostas_paradas(answers)
+        if quantas is None:
+            return None
+        await field.click()
+        await field.fill(INSISTIR)
+        if (await field.evaluate("e=>e.value ?? e.innerText")).strip() != INSISTIR:
+            return False
+        self.insistiu, self._antes = 1, quantas  # counted before the key: a crash must not lead to a second one
+        await field.press("Enter")
+        tracked, self._tracked = self._tracked, None  # note it again: the file to wait for now is the one of the next answer
+        self._track(self.insistiu_pedido, "video")
+        self._tracked = self._tracked or tracked
+        return True
+
+    async def _respostas_paradas(self, answers) -> int | None:
+        """How many answers there are, only if the last one is still a plain failure two seconds later and no video is there or on its way."""
+        n = await answers.count()
+        await self.page.wait_for_timeout(2000)
+        if await answers.count() != n or await answers.last.locator("video").count() or not _pode_insistir(await self._last_response_text()):
+            return None
+        return n
+
     async def _guardar_falha(self, escuta) -> None:
         """Beside the error: what was chosen, what came back, and a picture of the failed answer alone (not the list of conversations)."""
         self.diagnostico = {**(self.diagnostico or {}), **escuta.resumo()}
@@ -763,6 +800,7 @@ class Gemini(Flow):
         answers = page.locator("model-response")
         antes = self._antes = await answers.count()
         escuta = gemini_diagnostico.Escuta(page)
+        self.insistiu, self.insistiu_pedido = 0, prompt
         self.enviado = True
         await field.press("Enter")
         tempos["preparar"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
@@ -783,22 +821,29 @@ class Gemini(Flow):
                 break
             said = await self._last_response_text()
             if _video_refused(said):
+                if not self.insistiu and _pode_insistir(said):
+                    pediu = await self._insistir(field, answers)
+                    if pediu:
+                        antes, deadline = self._antes, time.monotonic() + timeout_s
+                        self.diagnostico["primeira_resposta"] = said
+                    if pediu is not False:  # None: the answer changed meanwhile, so look at it again
+                        continue
                 self._forget()
                 await self._guardar_falha(escuta)
                 chamado = self.diagnostico.get("gerador_chamado")
-                if RX_PASSAGEIRO.search(said) and not chamado:
+                if _pode_insistir(said):
                     _marcar_falha(time.time())
-                raise FlowError(_frase_da_falha(said, chamado))
+                raise FlowError(_frase_da_falha(said, chamado) + (" Já pedi uma vez na mesma conversa para tentar de novo." if self.insistiu else ""))
         if not src:
             await self._guardar_falha(escuta)
             if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
-                return {**self._working(), "tela_diz": (await self._last_response_text())[:200], "quota_before": before["gemini"]}
+                return {**self._working(), "tela_diz": (await self._last_response_text())[:200], "insistiu": self.insistiu, "quota_before": before["gemini"]}
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
         _marcar_falha(0)
         tempos["google"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         saved = await self._save_media({"kind": "video", "src": src}, prompt)
         tempos["baixar"] = round(time.monotonic() - t0, 1)
         from vids_som import duracao
-        return {**saved, "service": "gemini", "duracao_s": duracao(saved["files"][0]), "tempos_s": tempos,
+        return {**saved, "service": "gemini", "duracao_s": duracao(saved["files"][0]), "tempos_s": tempos, "insistiu": self.insistiu,
                 "note": "Para o gasto, veja google_quota daqui a alguns minutos: a página de uso do Gemini demora a mostrar.",
                 "quota_before": before["gemini"]}
