@@ -118,7 +118,8 @@ class Browser(unittest.IsolatedAsyncioTestCase):
               document.body.append(m);dl.href='data:image/png;base64,'+pics[i];m.lastChild.onclick=()=>{dl.click();m.remove()}};
             box.addEventListener('keydown',e=>{if(e.key=='Enter')setTimeout(draw,400)});</script>""" % json.dumps(
                 [__import__("base64").b64encode(png(900 + i, 600)).decode() for i in range(2)])).replace("const show=", "let show=")
-        r = await self.o.generate_image("pizza", timeout_s=30, quantidade=2)
+        with patch.object(self.o, "_picture", side_effect=AssertionError("the two came together")):
+            r = await self.o.generate_image("pizza", timeout_s=30, quantidade=2)
         self.assertEqual(r["baixado_por"], "menu Mais opções")
         self.assertEqual(sorted(Image.open(f).width for f in r["files"]), [900, 901])
         self.assertEqual(await self.o.page.evaluate("window.sent"), 1)

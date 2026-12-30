@@ -5,6 +5,7 @@ like a person would (type, send, wait, click "download original size"); no cooki
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import re
 import time
@@ -243,6 +244,36 @@ class Gemini(Flow):
                 pass
             return None
 
+    async def _todas_juntas(self, srcs: list[str]) -> list[bytes]:
+        """Ask for every picture and only then wait. Gemini takes 10 to 20 s to prepare each one, and one after the other that adds up.
+        Fewer than asked is fine: the caller goes back for the rest, one at a time."""
+        page, chegando = self.page, []
+
+        def chegou(d):
+            chegando.append(asyncio.ensure_future(d.path()))
+        page.on("download", chegou)
+        try:
+            for src in srcs:
+                box = page.locator("model-response").last.locator("single-image")
+                box = box.filter(has=page.locator(f'img[src="{src}"]')).first
+                await box.locator("img").first.hover(timeout=5000)
+                await box.get_by_role("button", name=RX_MORE).first.click(timeout=5000)
+                await page.get_by_role("menuitem", name=RX_ANY_DL).first.click(timeout=5000)
+            for _ in range(120):
+                if len(chegando) >= len(srcs):
+                    break
+                await page.wait_for_timeout(500)
+        except Exception:
+            try:
+                await page.keyboard.press("Escape")
+            except Exception:
+                pass
+        finally:
+            page.remove_listener("download", chegou)
+        prontos = await asyncio.gather(*chegando, return_exceptions=True)
+        dados = [Path(p).read_bytes() for p in prontos if p and not isinstance(p, BaseException)]
+        return [d for d in dict.fromkeys(dados) if _media_ext(d) in ("png", "jpg", "webp")]
+
     async def _picture(self, src: str) -> tuple[bytes | None, str]:
         """Best way first: the menu for blob: pictures, the address for the older layout, then the other one."""
         async def menu():
@@ -267,8 +298,14 @@ class Gemini(Flow):
     async def _save_images(self, srcs: list[str], name: str) -> dict:
         """Save every picture of the newest answer. The chat stays pending while one is missing."""
         files, ways, lost = [], set(), 0
-        for src in srcs:
+        vistas = await self._todas_juntas(srcs) if len(srcs) > 1 and all(s.startswith("blob:") for s in srcs) else []
+        for data in vistas:
+            files.append(str(self._write(data, name)))
+            ways.add("menu Mais opções")
+        for src in srcs if len(vistas) < len(srcs) else []:
             data, how = await self._picture(src)
+            if data is not None and data in vistas:
+                continue
             if data is None:
                 lost += 1
             else:
