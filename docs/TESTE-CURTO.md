@@ -35,3 +35,20 @@ Regras:
 5. Só rode `ampliar` se `ampliar-tela` não mostrar crédito nem oferta de plano.
 6. Se um passo falhar, copie a resposta inteira e siga só com os que não gastam. Não conserte o código.
 7. No fim diga: preço lido, créditos antes e depois, se gerou, se ampliou, resolução do arquivo, tempos e `chamadas_do_envio`. Não avalie a qualidade.
+
+## Gemini
+
+A partir da branch `claude/gemini-completo`, na mesma pasta de teste. Teto combinado: 3 vídeos e 5 imagens enviados no total, sem crédito pago. Uma recusa conta como envio. Cada passo só roda uma vez.
+
+| Ordem | Passo | O que envia |
+|---|---|---|
+| 1 | `cota` e `tela-video` | nada, lê a janela de uso e os botões |
+| 2 | `gem-imagem` | 1 imagem |
+| 3 | `gem-corrigir` | 1 imagem, na mesma conversa |
+| 4 | `gem-lote` | 3 imagens num pedido |
+| 5 | `gem-video` | 1 vídeo de 5 s |
+| 6 | `gem-editar` | 1 vídeo, mudança no primeiro |
+| 7 | `gem-prolongar` | 1 vídeo, mais 5 s |
+| 8 | `cota` | nada |
+
+Se um passo responder `status: "pending"`, espere 5 minutos e rode `recuperar LINK_DO_CHAT`. Se `gem-video` for recusado, pare os vídeos e guarde o texto da recusa: os passos 6 e 7 dependem dele. Se pedir o ok no chat, use `ok CODIGO "PALAVRAS DA PESSOA"` e repita o passo. No fim diga, por passo: enviou, gerou, baixou, `baixado_por`, `duracao_s`, dimensões, `tempos_s`, e a janela de uso antes e depois. Não avalie a qualidade.

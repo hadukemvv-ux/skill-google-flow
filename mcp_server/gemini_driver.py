@@ -121,6 +121,24 @@ def image_request(prompt: str, aspect: str, quantidade: int = 1, transparente: b
     return f"{what} ({aspect} aspect ratio){bg}: {prompt}"
 
 
+VIDEO_FILES = {".mp4", ".mov", ".webm", ".m4v"}
+
+
+def video_request(prompt: str, aspect: str, segundos: int | None = None) -> str:
+    """Say first that a video is wanted. Gemini Omni has no field for the length or for what to avoid: both go in plain words,
+    and Google's guide asks for short exclusions (https://aistudio.google.com/docs/omni)."""
+    prompt = prompt.replace("rigid stiff objects sliding like flat cut-outs or stickers, layers moving as solid blocks, "
+                            "morphing, warping, flicker, unreadable or changing logos", "morphing, flicker, changing logos")
+    return f"Create a {f'{segundos}-second ' if segundos else ''}{'vertical 9:16' if aspect == '9:16' else 'horizontal 16:9'} video. {prompt}"
+
+
+def conferir_referencias(files: list[str] | None) -> None:
+    """The Gemini app takes one video and up to five pictures for each video."""
+    videos = [f for f in files or [] if Path(f).suffix.lower() in VIDEO_FILES]
+    if len(videos) > 1 or len(files or []) - len(videos) > 5:
+        raise FlowError("O Gemini aceita de 0 a 1 vídeo e até 5 imagens por pedido. Nada enviado.")
+
+
 def _original_size(url: str) -> str:
     """lh3 serves a reduced preview unless the size suffix is =s0."""
     if "googleusercontent.com/" not in url or "?" in url:
@@ -152,6 +170,7 @@ class Gemini(Flow):
 
     _tracked: str | None = None
     _wanted: tuple[int, bool] = (1, False)  # pictures asked for, transparent background
+    _antes: int = 0  # answers the conversation already had when the request was sent
 
     def _track(self, prompt: str, kind: str) -> None:
         """Once the sent request has its own address, note it. If anything fails later the file
@@ -163,7 +182,8 @@ class Gemini(Flow):
         try:
             _set_pending(url, {"chat_url": url, "tipo": kind, "pedido": prompt[:60],
                                "projeto": pastas.project(), "at": int(time.time()),
-                               "quantidade": self._wanted[0], "transparente": self._wanted[1]})
+                               "quantidade": self._wanted[0], "transparente": self._wanted[1],
+                               "antes": self._antes})
         except Exception:
             pass  # a busy state file must not interrupt a request already sent
 
@@ -332,7 +352,8 @@ class Gemini(Flow):
         note = next((p for p in pending() if p["chat_url"] == url), {})
         self._tracked = url
         deadline = time.monotonic() + wait_s
-        while not (media := await page.evaluate(JS_MEDIA)):
+        old = note.get("antes", 0)  # in a continued chat the earlier answers hold files of their own
+        while not (media := await page.evaluate(JS_MEDIA) if not old or await page.locator("model-response").count() > old else None):
             if time.monotonic() > deadline:
                 said = (await self._last_response_text())[:300]
                 if note.get("tipo") == "video" and _video_refused(said):
@@ -371,15 +392,28 @@ class Gemini(Flow):
                 result["conferir"] = missing + (" " + result["conferir"] if not result["transparencia_real"] else "")
         return {**result, "recuperado": True, "envios": 0}
 
-    async def _open_chat(self) -> None:
+    async def _open_chat(self, chat_url: str = "") -> None:
+        """A new conversation, or the one given. The only place that decides where a request is written."""
         page = self.page
-        await page.goto(GEMINI, wait_until="domcontentloaded")
+        url = (chat_url or "").split("?")[0].rstrip("/")
+        if url and not RX_CHAT.match(url):
+            raise FlowError("Informe o link de um chat do Gemini (https://gemini.google.com/app/...). Nada enviado.")
+        await page.goto(url or GEMINI, wait_until="domcontentloaded")
         if "accounts.google.com" in page.url:
             raise FlowError("Não está logado no Google neste perfil: rode a ferramenta de login.")
         try:
             await page.locator(BOX).first.wait_for(timeout=30000)
         except Exception:
             raise FlowError("A caixa de mensagem do Gemini não apareceu.")
+        if url:  # the old answers have to be there, or one of them would pass for the new one
+            answers, last = page.locator("model-response"), -1
+            for _ in range(40):
+                n = await answers.count()
+                if n and n == last:
+                    return
+                last = n
+                await page.wait_for_timeout(500)
+            raise FlowError("A conversa do Gemini não abriu com as respostas anteriores. Nada enviado.")
 
     async def _last_response_text(self) -> str:
         txt = await self.page.evaluate(
@@ -389,8 +423,9 @@ class Gemini(Flow):
 
     async def generate_image(self, prompt: str, aspect: str = "16:9", timeout_s: int = 240,
                              references: list[str] | None = None, quantidade: int = 1,
-                             transparente: bool = False) -> dict:
-        """One request to Gemini (Nano Banana 3): 1 to 10 images, optionally with a transparent background."""
+                             transparente: bool = False, chat_url: str = "") -> dict:
+        """One request to Gemini (Nano Banana 3): 1 to 10 images, optionally with a transparent background.
+        chat_url: go on in that conversation, so the prompt is a change to its last picture."""
         if type(quantidade) is not int or not 1 <= quantidade <= MAX_IMAGES:
             raise FlowError(f"quantidade deve ser de 1 a {MAX_IMAGES}. Nada enviado.")
         self._wanted = quantidade, bool(transparente)
@@ -400,14 +435,14 @@ class Gemini(Flow):
             raise FlowError("Cota indisponível ou sem margem para imagem.")
         if q.get("paid_overage","").lower() not in ("desativado","desativada","off","disabled"):
             raise FlowError("Não foi possível confirmar que o excedente pago está desativado.")
-        await self._open_chat()
+        await self._open_chat(chat_url)
         if references:
             await self._upload(references)
         answers = page.locator("model-response")
-        before = await answers.count()
+        before = self._antes = await answers.count()
         await page.locator(BOX).first.click()
         field=page.locator(BOX).first
-        line=self._prompt_line(image_request(prompt, aspect, quantidade, transparente))
+        line=self._prompt_line(prompt if chat_url else image_request(prompt, aspect, quantidade, transparente))
         await field.fill(line)
         if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
             raise FlowError("Comando divergente. Nada enviado.")
@@ -424,7 +459,7 @@ class Gemini(Flow):
             return self._check_alpha(result) if transparente else result
         media = None
         while True:
-            await page.wait_for_timeout(2000)
+            await page.wait_for_timeout(800)
             self._track(prompt, "imagem")
             seen = await page.evaluate(JS_MEDIA) if await answers.count() > before else None
             if seen and seen["kind"] == "imagem":
@@ -499,28 +534,57 @@ class Gemini(Flow):
             if not Path(f).exists():
                 raise FlowError(f"Referência não encontrada: {f}")
             await page.get_by_role("button", name=RX_TOOLS).first.click()
-            await page.wait_for_timeout(900)
             async with page.expect_file_chooser(timeout=15000) as fc:
-                item = page.get_by_role("menuitem", name=RX_UPLOAD_FILES)
-                if not await item.count():
-                    item = page.locator("[role=menuitem], button").filter(has_text=RX_UPLOAD_FILES)
-                await item.first.click()
-            await (await fc.value).set_files(f)
-            await page.wait_for_timeout(4000)
+                await page.locator("[role=menuitem], button").filter(has_text=RX_UPLOAD_FILES).first.click()
+            abertos, fim, falhou = set(), [], []
+
+            def saiu(r):
+                if r.method in ("POST", "PUT") and "upload" in r.url:
+                    abertos.add(r)
+
+            def chegou(r):
+                if r in abertos:
+                    abertos.discard(r)
+                    fim.append(time.monotonic())
+
+            def caiu(r):
+                if r in abertos:
+                    falhou.append(r)
+                chegou(r)
+            page.on("request", saiu); page.on("requestfinished", chegou); page.on("requestfailed", caiu)
+            try:  # the page itself says when the file has gone up: a photo takes a moment, a video much longer
+                await (await fc.value).set_files(f)
+                inicio = time.monotonic()
+                while time.monotonic() - inicio < 120:
+                    await page.wait_for_timeout(400)
+                    # one file goes up in two or three calls in a row: over only after a quiet moment
+                    if not abertos and (time.monotonic() - fim[-1] > 1.2 if fim else time.monotonic() - inicio > 4):
+                        break
+                else:
+                    raise FlowError(f"O arquivo {Path(f).name} não terminou de subir ao Gemini. Nada enviado.")
+                if falhou:
+                    raise FlowError(f"O arquivo {Path(f).name} não subiu ao Gemini. Nada enviado.")
+            finally:
+                for nome, f_ in (("request", saiu), ("requestfinished", chegou), ("requestfailed", caiu)):
+                    page.remove_listener(nome, f_)
 
     async def _video_mode(self, aspect: str) -> None:
         """Open a chat, turn on "Criar vídeo" and pick the shape. Types and sends nothing."""
         page = self.page
         await self._open_chat()
         await page.get_by_role("button", name=RX_TOOLS).first.click()
-        await page.wait_for_timeout(1000)
         await page.get_by_text(RX_CREATE_VIDEO).first.click()
-        await page.wait_for_timeout(1800)
         try_btn = page.get_by_role("button", name=RX_TRY)
-        if await try_btn.count():
-            await try_btn.first.click()
-            await page.wait_for_timeout(1200)
         orient = page.get_by_role("button", name=re.compile(r"horizontal|vertical", re.I)).last
+        for _ in range(40):  # one of the two shows up: the welcome screen or the shape of the video
+            if await try_btn.count():
+                await try_btn.first.click()
+                await page.wait_for_timeout(500)
+            elif await orient.count():
+                break
+            await page.wait_for_timeout(250)
+        else:
+            raise FlowError("O Gemini não mostrou a escolha de formato do vídeo. Nada enviado.")
         if not ORIENT[aspect].search(await orient.inner_text()):
             await orient.click()
             await page.wait_for_timeout(800)
@@ -536,24 +600,35 @@ class Gemini(Flow):
 
     async def check_video(self, aspect: str = "9:16") -> dict:
         """The real screen up to the point of typing, to know whether the video path still works. Nothing is sent."""
+        await self._open_chat()
+        await self.page.get_by_role("button", name=RX_TOOLS).first.click()
+        await self.page.get_by_text(RX_CREATE_VIDEO).first.wait_for(timeout=8000)
+        itens = [" ".join(t.split())[:40] for t in await self.page.get_by_role("menuitem").all_inner_texts()]
         await self._video_mode(aspect)
-        return {"tela": "gemini_video", "envios": 0, "pronta": True, "faltando": [], "formato": aspect,
+        return {"tela": "gemini_video", "ferramentas_no_menu": [t for t in itens if t], "envios": 0, "pronta": True, "faltando": [], "formato": aspect,
                 "aviso": "Abri Criar vídeo e escolhi o formato. Nada foi escrito nem enviado."}
 
     async def generate_video(self, prompt: str, aspect: str = "9:16", references: list[str] | None = None,
-                             timeout_s: int = 480, dry_run: bool = False) -> dict:
+                             timeout_s: int = 480, dry_run: bool = False, segundos: int | None = None, chat_url: str = "") -> dict:
         """One video with the Gemini app's "Criar vídeo" (Gemini Omni). Uses the GEMINI usage
-        windows, not Flow credits. references: images the video starts from / must follow."""
+        windows, not Flow credits. references: up to five pictures and one video to follow or change.
+        chat_url: go on in that conversation, so the prompt changes or extends its last video."""
         if aspect not in ORIENT:
             raise FlowError("Vídeo no Gemini só aceita 16:9 ou 9:16.")
-        page = self.page
+        if segundos is not None and (type(segundos) is not int or not 3 <= segundos <= 10):
+            raise FlowError("segundos vai de 3 a 10 no Gemini. Nada enviado.")
+        conferir_referencias(references)
+        page, t0, tempos = self.page, time.monotonic(), {}
         before = await self.quota()
         if not videos_left(before.get("gemini", {})):
             raise FlowError(f"Sem margem para um vídeo no Gemini até {GEMINI_LIMIT_PCT}% "
                             "ou cota incompleta. Nada enviado.")
         if before["gemini"].get("paid_overage","").lower() not in ("desativado","desativada","off","disabled"):
             raise FlowError("Excedente pago ativo ou desconhecido.")
-        await self._video_mode(aspect)
+        if chat_url:
+            await self._open_chat(chat_url)
+        else:
+            await self._video_mode(aspect)
         if references:
             await self._upload(references)
         if dry_run:
@@ -561,21 +636,26 @@ class Gemini(Flow):
                     "references": [Path(f).name for f in references or []], "quota_before": before["gemini"]}
         await page.locator(BOX).first.click()
         field=page.locator(BOX).first
-        line=self._prompt_line(prompt)
+        line=self._prompt_line(prompt if chat_url else video_request(prompt, aspect, segundos))
         await field.fill(line)
         if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
             raise FlowError("Comando divergente. Nada enviado.")
+        answers = page.locator("model-response")
+        antes = self._antes = await answers.count()
         self.enviado = True
         await field.press("Enter")
+        tempos["preparar"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         deadline = time.monotonic() + timeout_s
         src = None
         while time.monotonic() < deadline:
-            await page.wait_for_timeout(1000)
+            await page.wait_for_timeout(700)
             self._track(prompt, "video")
             if self.defer and self._tracked:
                 return {"files": [], "service": "gemini", "status": "pending", "deferred": True, "chat_url": self._tracked,
                         "proximo": f"Enviado. Em alguns minutos chame gemini_recuperar(chat_url=\"{self._tracked}\"). Não gere de novo.",
                         "quota_before": before["gemini"]}
+            if await answers.count() <= antes:  # what is on the screen belongs to the earlier request
+                continue
             src = await page.evaluate("""() => { const r = [...document.querySelectorAll('model-response')].pop();
                 const v = r && r.querySelector('video'); return v ? (v.currentSrc || v.src || '') : null }""")
             if src:
@@ -588,11 +668,10 @@ class Gemini(Flow):
             if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
                 return {**self._working(), "quota_before": before["gemini"]}
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
+        tempos["google"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
         saved = await self._save_media({"kind": "video", "src": src}, prompt)
-        try:
-            after = await self.quota()
-        except Exception:  # the video is saved: a failed reading must not hide it
-            after = {"gemini": None}
-        return {**saved, "service": "gemini",
-                "note": "a página de uso do Gemini pode levar alguns minutos para refletir o gasto",
-                "quota_before": before["gemini"], "quota_after": after["gemini"]}
+        tempos["baixar"] = round(time.monotonic() - t0, 1)
+        from vids_som import duracao
+        return {**saved, "service": "gemini", "duracao_s": duracao(saved["files"][0]), "tempos_s": tempos,
+                "note": "Para o gasto, veja google_quota daqui a alguns minutos: a página de uso do Gemini demora a mostrar.",
+                "quota_before": before["gemini"]}

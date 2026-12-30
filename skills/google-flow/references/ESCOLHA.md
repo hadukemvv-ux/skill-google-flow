@@ -11,6 +11,7 @@
 | Mostrar mais em volta da foto | `flow_zoom_out` | franquia diária do Flow |
 | Vídeo que termina na foto do produto | `flow_frames_video` | créditos do Flow |
 | Vídeo simples sem gastar crédito | `gemini_generate_video` | janela do Gemini, uns 15% por vídeo |
+| Mudar ou prolongar um vídeo que o Gemini já fez, ou corrigir a imagem dele | `gemini_continuar` com o `chat_url` | janela do Gemini, como uma geração |
 | Vídeo com duração escolhida, de 3 a 15 s | `vids_gerar_video` | segundos do Vids, 500 por mês no AI Pro |
 | Narração em arquivo, sem chave | `vids_gerar_narracao` | nada, sem limite no AI Pro |
 | Música de 30 s ou completa | `vids_gerar_musica` | 1 dos 50 clipes ou das 20 músicas do mês no Vids |

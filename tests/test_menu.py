@@ -242,8 +242,8 @@ class Casa(unittest.IsolatedAsyncioTestCase):
     async def test_gemini_defer_returns_the_chat(self):
         o = g.Gemini(); o.defer, o._tracked = True, "https://gemini.google.com/app/abc123def456"
         o.quota = AsyncMock(return_value={"gemini": GEM}); o._video_mode = AsyncMock(); o._track = Mock()
-        campo = AsyncMock(); campo.evaluate.return_value = "um comando"
-        o.page = Mock(wait_for_timeout=AsyncMock()); o.page.locator.return_value.first = campo
+        campo = AsyncMock(); campo.evaluate.side_effect = lambda _: campo.fill.await_args.args[0]
+        o.page = Mock(wait_for_timeout=AsyncMock()); o.page.locator.return_value.first = campo; o.page.locator.return_value.count = AsyncMock(return_value=0)
         r = await o.generate_video("um comando")
         self.assertEqual((r["status"], r["chat_url"], r["files"]), ("pending", o._tracked, [])); campo.press.assert_awaited_once_with("Enter")
 

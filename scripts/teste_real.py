@@ -18,6 +18,8 @@ python scripts/teste_real.py flow-360     1 vídeo de 3 s em 360p no Flow, no m�
 python scripts/teste_real.py flow-custo   só lê o preço desse vídeo e as opções da tela, sem gastar
 python scripts/teste_real.py ampliar      amplia esse vídeo para 1080p. Para antes do clique se a tela mostrar preço
 python scripts/teste_real.py vozes        lista as vozes brasileiras do Vids, sem gerar
+python scripts/teste_real.py gem-video, gem-editar ou gem-prolongar   Gemini: 1 vídeo de 5 s, uma mudança nele, e mais 5 s. Um vídeo cada, uma vez só
+python scripts/teste_real.py gem-imagem, gem-corrigir ou gem-lote       Gemini: 1 imagem, uma correção nela, e 3 variações. Uma vez só cada
 python scripts/teste_real.py ok CODIGO "PALAVRAS DA PESSOA"   libera o envio que pediu o ok
 python scripts/teste_real.py telas     lê os botões das telas, sem gerar e sem gastar cota
 python scripts/teste_real.py cota      mostra a franquia de imagens e a sugestão Flow ou Gemini
@@ -68,6 +70,13 @@ def ferramenta(nome: str):
 
 ITEM_360 = Path(tempfile.gettempdir()) / "teste-google-flow-360p.json"
 REGISTRO = Path(tempfile.gettempdir()) / "teste-google-flow-2-11.json"
+GEM = Path(tempfile.gettempdir()) / "teste-google-flow-gemini.json"
+# The scene Google refused twice on 27/12/2026, now without the people in the background and with the short exclusions.
+PRAIA = dict(setting="wide empty sandy beach at dusk with coconut palms and gentle waves", lighting="warm low sunset backlight at 3500 K",
+             start="a caramel-coloured short-haired dog walks along the wet sand, full body in frame",
+             motion="the dog walks, stops and turns its head to look at the camera", physics="paws press shallow prints into wet sand, waves roll in and recede",
+             camera_move="smooth side tracking shot at the dog's eye level", pace="0-3 s walks, 3-5 s stops and looks",
+             end="the dog looks at the camera, full body in frame", purpose="a cheerful everyday moment", sound="soft waves and light wind, no music, no voice")
 GERA = {"narracao": "tela-narracao", "musica": "tela-musica", "imagem-vids": "tela-imagem"}
 
 
@@ -83,6 +92,37 @@ async def varios(passos):
         out[passo] = {"segundos": round(time.monotonic() - t0, 1), "resultado": r}
         print(f"##### {passo}", json.dumps(out[passo], ensure_ascii=False, indent=1), flush=True)
     return out
+
+
+async def gemini_uma_vez(passo: str) -> dict:
+    """Each step sends once. It is written down before the send, so a crash or a second run never repeats it: 3 videos and 5 pictures in all."""
+    d = json.loads(GEM.read_text()) if GEM.exists() else {"feitos": [], "chats": {}}
+    if passo in d["feitos"]:
+        raise SystemExit(f"{passo} já foi enviado. Não repito.")
+    s, de = server, {"gem-editar": "gem-video", "gem-prolongar": "gem-video", "gem-corrigir": "gem-imagem"}.get(passo)
+    if de and de not in d["chats"]:
+        raise SystemExit(f"Falta o resultado de {de}. Nada enviado.")
+    chat = d["chats"].get(de)
+    foto = FOTO.format(fundo=CENARIO)
+    envio = {"gem-video": lambda: s.gemini_generate_video(spec=PRAIA, aspect="9:16", dry_run=False, segundos=5),
+             "gem-editar": lambda: s.gemini_continuar(chat, "add a red bandana around the dog's neck", "editar_video", executar=True),
+             "gem-prolongar": lambda: s.gemini_continuar(chat, "the dog walks away along the shore", "prolongar_video", segundos=5, executar=True),
+             "gem-imagem": lambda: s.gemini_generate_image(foto, aspect="1:1", executar=True),
+             "gem-corrigir": lambda: s.gemini_continuar(chat, "replace the wooden table with a dark stone table", "editar_imagem", executar=True),
+             "gem-lote": lambda: s.gemini_generate_image(foto, aspect="1:1", quantidade=3, executar=True)}.get(passo)
+    if not envio:
+        raise SystemExit(__doc__)
+    d["feitos"].append(passo)
+    GEM.write_text(json.dumps(d))
+    t0 = time.monotonic()
+    r = await envio()
+    out = json.loads(r[0])
+    if out.get("enviado") == "não" or out.get("precisa_ok"):  # stopped before the send: it may run again
+        d["feitos"].remove(passo)
+    if out.get("files"):
+        d["chats"][passo] = out["chat_url"]
+    GEM.write_text(json.dumps(d))
+    return {"segundos": round(time.monotonic() - t0, 1), **out}
 
 
 async def main(passo: str):
@@ -137,6 +177,8 @@ async def main(passo: str):
             raise SystemExit("Rode flow-360 antes.")
         return json.loads((await server.flow_ampliar_video(json.loads(ITEM_360.read_text())["item_id"], executar=passo == "ampliar",
                                                            conferir_tela=passo == "ampliar-tela"))[0])
+    if passo.startswith("gem-"):
+        return await gemini_uma_vez(passo)
     if passo == "agy":
         return await ferramenta("antigravity_generate_image")(FOTO.format(fundo=CENARIO), aspect="1:1", executar=True)
     if passo == "ok" and len(sys.argv) > 3:

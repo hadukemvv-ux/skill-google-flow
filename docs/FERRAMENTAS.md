@@ -28,7 +28,8 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `flow_quota` | — | — |
 | `flow_zoom_out` | `file` | `amount=0.7`, `instruction`, `pasta`, `executar=false` |
 | `gemini_generate_image` | — | `prompt`, `spec`, `aspect="16:9"`, `references`, `executar=false`, `quantidade=1`, `transparente=false`, `estilo` |
-| `gemini_generate_video` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `dry_run=true`, `defer=false` |
+| `gemini_continuar` | `chat_url`, `pedido` | `acao="editar_video"`, `segundos=5`, `references`, `executar=false`, `defer=false` |
+| `gemini_generate_video` | — | `prompt`, `spec`, `aspect="9:16"`, `references`, `dry_run=true`, `defer=false`, `segundos` |
 | `gemini_recuperar` | — | `chat_url`, `listar=false` |
 | `gemini_tts` | `text` | `voice="Kore"`, `style`, `speakers`, `executar=false` |
 | `google_aprovacao` | — | `acao="ver"`, `resposta` |

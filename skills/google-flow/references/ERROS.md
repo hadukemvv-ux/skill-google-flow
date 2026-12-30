@@ -23,6 +23,7 @@ Toda falha das ferramentas de geração volta com `tipo`, `enviado` e `o_que_faz
 | Excedente pago | não | A cobrança extra do Gemini está ligada ou não pôde ser lida. | Pare. A pessoa desliga a utilização adicional em gemini.google.com/usage. |
 | Custo inesperado | não | O preço na tela não é o esperado, ou não apareceu. | Mostre o preço e pergunte. Não aumente max_credits por conta própria. |
 | Arquivo não encontrado | não | O caminho informado não existe neste computador. | Confira o caminho absoluto com a pessoa ou em google_criacoes. Não gere sem a foto dela. |
+| Arquivo não subiu | não | A referência não chegou inteira ao Gemini, então nada foi enviado. | Confira a internet e o tamanho do arquivo e repita o pedido. |
 | Comando vago | não | Faltam detalhes, ou o pedido faria o modelo inventar. | Complete os campos citados com o que a pessoa disse. Pergunte o que não souber, numa mensagem só. Repita o pedido. |
 | Texto alterado na tela | não | O texto na página ficou diferente do aprovado. | Encurte o comando, tire quebras de linha e peça uma nova aprovação. |
 | Edge ausente | não | O navegador que a skill usa não está instalado. | Avise a pessoa. Não instale nem use outro navegador. |

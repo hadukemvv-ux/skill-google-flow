@@ -129,9 +129,63 @@ class Browser(unittest.IsolatedAsyncioTestCase):
             await self.o.generate_image("pizza", timeout_s=4)
         self.assertIn("gemini_recuperar", str(e.exception))
 
+    async def test_edit_goes_to_the_same_chat_and_waits_for_the_new_answer(self):
+        """The conversation already shows an old picture: only what comes after the send counts."""
+        old = "<model-response><img src='https://lh3.googleusercontent.com/gg/velha=s512'></model-response>"
+        self.html = page_html("", answer=False).replace("if(location.pathname.length>5)show();", "o.innerHTML=%s;" % json.dumps(old)).replace(
+            "o.innerHTML='<model", "o.innerHTML+='<model").replace("(false?", "(true?").replace("gg/tok=", "gg/nova=")
+        r = await self.o.generate_image("Edit the last image: blue plate.", timeout_s=20, chat_url=CHAT)
+        self.assertEqual((r["chat_url"], len(r["files"])), (CHAT, 1))
+        self.assertEqual(await self.o.page.evaluate("[window.sent, document.querySelectorAll('model-response').length].join()"), "1,2")
+        self.assertEqual(self.o._antes, 1)
+
+    async def test_edit_without_answer_does_not_return_the_old_file(self):
+        old = "<model-response><img src='https://lh3.googleusercontent.com/gg/velha=s512'></model-response>"
+        self.html = page_html("", answer=False).replace("if(location.pathname.length>5)show();", "o.innerHTML=%s;" % json.dumps(old)).replace("setTimeout(show,300)", "")
+        r = await self.o.generate_video("Extend the last video.", timeout_s=3, chat_url=CHAT)
+        self.assertEqual((r["status"], r["files"], g.pending()[0]["antes"]), ("pending", [], 1))
+        self.o._tracked = None
+        r = await self.o.recover_media(CHAT, wait_s=2)
+        self.assertEqual((r["status"], r["envios"]), ("pending", 0))
+
+    async def test_empty_chat_is_not_written_to(self):
+        self.html = page_html("", answer=False).replace("if(location.pathname.length>5)show();", "")
+        with patch.object(d.asyncio, "sleep", AsyncMock()), self.assertRaisesRegex(d.FlowError, "respostas anteriores"):
+            await self.o.generate_image("x", chat_url=CHAT)
+        self.assertFalse(self.o.enviado)
+
+    async def test_upload_waits_for_every_call(self):
+        """A file goes up in a start call and a data call: the first one ending is not the end."""
+        html = """<button aria-label="Enviar e ferramentas">+</button><button onclick="f.click()">Enviar ficheiros</button><input id=f type=file hidden><script>
+          f.onchange=async()=>{await fetch('/upload/a',{method:'POST',body:'1'});await new Promise(r=>setTimeout(r,600));await fetch('/upload/b',{method:'POST',body:'2'});window.fim=1}</script>"""
+        self.html = html
+        await self.o.page.goto("https://gemini.google.com/app")
+        foto = Path(self.enterContext(tempfile.TemporaryDirectory())) / "a.png"; foto.write_bytes(png())
+        rx = __import__("re").compile("ferramentas")
+        with patch.object(g, "RX_TOOLS", rx), patch.object(g, "RX_UPLOAD_FILES", __import__("re").compile("Enviar ficheiros")):
+            await self.o._upload([str(foto)])
+        self.assertEqual(await self.o.page.evaluate("window.fim"), 1)
+
     async def test_foreign_link_refused(self):
         for u in ("https://evil.com/app/abc123def", "https://gemini.google.com/usage", ""):
             with self.assertRaises(d.FlowError): await self.o.recover_media(u)
+
+class Pedido(unittest.IsolatedAsyncioTestCase):
+    def test_video_request(self):
+        import prompt_refiner
+        spec = dict(purpose="p", setting="s", start="a", motion="smoke rises", physics="x", camera_move="static camera", lighting="l", pace="p", end="e", sound="s")
+        t = g.video_request(prompt_refiner.build(spec, "video"), "9:16", 5)
+        self.assertTrue(t.startswith("Create a 5-second vertical 9:16 video. ")); self.assertNotIn("stickers", t); self.assertIn("morphing, flicker", t)
+    def test_references(self):
+        g.conferir_referencias(["a.mp4"] + ["b.png"] * 5)
+        for bad in (["a.mp4", "b.mov"], ["b.png"] * 6):
+            with self.assertRaises(d.FlowError): g.conferir_referencias(bad)
+    async def test_continuar(self):
+        with patch.object(server, "_run", side_effect=AssertionError):
+            for k in ({"acao": "x"}, {"pedido": "azul"}, {"segundos": 11}):
+                self.assertIn("error", json.loads((await server.gemini_continuar(**{"chat_url": CHAT, "pedido": "add a red hat", "executar": True, **k}))[0]))
+            r = json.loads((await server.gemini_continuar(CHAT, "the dog walks away", "prolongar_video", 4))[0])
+        self.assertIn("by 4 more seconds", r["comando_final"]); self.assertEqual(r["envios"], 0)
 
 class NoProject(unittest.IsolatedAsyncioTestCase):
     async def test_blocked_before_window_and_browser(self):

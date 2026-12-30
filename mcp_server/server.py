@@ -860,13 +860,17 @@ async def google_quota(incluir_barras: bool = False, modelo_api: str = "") -> di
 
 @mcp.tool()
 async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
-                                references: list[str] | None = None, dry_run: bool = True, defer: bool = False) -> list:
+                                references: list[str] | None = None, dry_run: bool = True, defer: bool = False,
+                                segundos: int | None = None) -> list:
     """One video in the Gemini app ("Criar vídeo", Gemini Omni), 16:9 or 9:16, with sound.
     Spends the GEMINI usage windows, NOT Flow credits: the way to use the part of the
     subscription that otherwise sits idle. references: the user's images (the video follows
     them); with references the command describes only motion (the image rules). No end frame:
     for an exact final product shot use flow_frames_video. Takes ~1-4 min. Confirm with the user
     first; dry_run is a local plan and sends nothing. Each call creates a chat in Gemini.
+    segundos: 3 to 10, asked in words because the screen has no control for it. duracao_s in the answer is the real length.
+    references also takes ONE video of the user's, up to 10 s, plus up to 5 pictures: describe the change you want in it.
+    To change or extend a video Gemini already made, use gemini_continuar with its chat_url instead of generating again.
     If the video is slow it answers status=pending with the chat link: Gemini keeps working, so collect it later with
     gemini_recuperar and never send it again.
     defer=true sends and returns as soon as the chat has an address, without waiting for the file: collect it
@@ -874,7 +878,37 @@ async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspe
     final, err = _refine(prompt, spec, "video", anchored=bool(references))
     if err:
         return err
-    r = await _run(Gemini, "generate_video", final, aspect=aspect, references=references, dry_run=dry_run, defer=defer)
+    r = await _run(Gemini, "generate_video", final, aspect=aspect, references=references, dry_run=dry_run, defer=defer,
+                   **({"segundos": segundos} if segundos else {}))
+    return _done(r, final)
+
+
+@mcp.tool()
+async def gemini_continuar(chat_url: str, pedido: str, acao: str = "editar_video", segundos: int = 5,
+                           references: list[str] | None = None, executar: bool = False, defer: bool = False) -> list:
+    """Continua uma conversa do Gemini que JÁ TEM um vídeo ou uma imagem, em vez de começar outra do zero. Gera um arquivo novo e gasta a
+    cota do Gemini como qualquer geração.
+    chat_url: o link que veio com o arquivo. acao: editar_video (tirar ou trocar algo, mudar câmera, luz ou cena), prolongar_video
+    (segue do fim do vídeo por mais 3 a 10 s) ou editar_imagem (corrige a última imagem).
+    pedido: só o que muda, em palavras simples. O resto é mantido. references: fotos do que entra na cena.
+    executar=false só mostra o texto que será enviado."""
+    texto = " ".join((pedido or "").split())
+    if acao not in ("editar_video", "prolongar_video", "editar_imagem"):
+        return _err("acao deve ser editar_video, prolongar_video ou editar_imagem.")
+    if len(texto.split()) < 3:
+        return _err("Pedido vago: descreva o que muda. Nada enviado.")
+    if type(segundos) is not int or not 3 <= segundos <= 10:
+        return _err("segundos vai de 3 a 10. Nada enviado.")
+    ponto = "" if texto[-1] in ".!?" else "."
+    final = {"editar_video": f"Edit the last video in this conversation: {texto}{ponto} Keep everything else the same.",
+             "prolongar_video": f"Extend the last video in this conversation by {segundos} more seconds, continuing from its last frame: {texto}{ponto}",
+             "editar_imagem": f"Edit the last image in this conversation: {texto}{ponto} Keep everything else the same."}[acao]
+    if not executar:
+        return _plano("Gemini", final, references, chat_url=chat_url, acao=acao)
+    if acao == "editar_imagem":
+        r = await _run(Gemini, "generate_image", final, references=references, chat_url=chat_url)
+    else:
+        r = await _run(Gemini, "generate_video", final, references=references, chat_url=chat_url, dry_run=False, defer=defer)
     return _done(r, final)
 
 
