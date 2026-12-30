@@ -248,6 +248,8 @@ async def main(passo: str):
         out = json.loads(r[0]) if isinstance(r, (list, tuple)) else r
         if out.get("files") and GEM.exists():  # the video came late: the steps that depend on it may go on
             d = json.loads(GEM.read_text())
+            if "gem-video" in d["feitos"] and "gem-video" not in d["chats"] and out["files"][0].endswith(".mp4"):  # sent before this was written down
+                d["chats"]["gem-video"] = sys.argv[2]
             for nome in [n for n, u in d.get("esperando", {}).items() if u == sys.argv[2]]:
                 d["chats"][nome] = d["esperando"].pop(nome)
             GEM.write_text(json.dumps(d))
