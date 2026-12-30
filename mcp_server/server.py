@@ -216,7 +216,7 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
         try:
             if budget is not None:
                 budget_info(budget)
-            read = method in {"quota","inspect_ui","check_video","recover_media","collect_video","download_pending","download_video"}
+            read = method in {"quota","inspect_ui","check_video","ler_conversa","recover_media","collect_video","download_pending","download_video"}
             video = cls is Flow and method in {"frames_video","ingredients_video","animate",
                 "extend_video","edit_video","fix_segment","apply_video_notes"}
             info=dict(servico=cls.__name__,acao=method,projeto=pastas.project(),args=args,parametros=kwargs)
@@ -294,8 +294,8 @@ async def _run(cls, method: str, *args, budget=None, defer=False, destination=No
 
 def _item(obj) -> dict:
     """The video that was already sent, so the caller can fetch it by its id instead of generating again."""
-    item = getattr(obj, "item_enviado", None)
-    return {"item_id": item} if isinstance(item, str) and item else {}
+    item, porque = getattr(obj, "item_enviado", None), getattr(obj, "diagnostico", None)
+    return {**({"item_id": item} if isinstance(item, str) and item else {}), **({"diagnostico": porque} if isinstance(porque, dict) else {})}
 
 
 async def _no_mapa_se_enviado(enviado, obj, servico, method, args, kwargs):

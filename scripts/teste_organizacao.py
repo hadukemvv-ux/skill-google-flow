@@ -45,6 +45,21 @@ async def flow() -> dict:
             "link": um, "botoes_se_o_nome_falhou": botoes}
 
 
+async def nome() -> dict:
+    """Name the test project that the step "flow" made, without making another."""
+    import organizar_tela
+    from flow_driver import FLOW, JS_CONTROLS, Flow
+    lugar = mapa.onde("Flow")
+    if not lugar:
+        return {"erro": "Rode flow antes."}
+    async with Flow() as f:
+        f.so_leitura = True
+        ok = await organizar_tela.flow(f.page, FLOW, lugar["endereco"], mapa.nome_do_grupo())
+        if ok:
+            mapa.guardar_lugar("Flow", lugar["endereco"], aplicado=True)
+        return {"nome_aplicado": ok, "nome": mapa.nome_do_grupo(), "botoes_se_falhou": [] if ok else await f.page.evaluate(JS_CONTROLS)}
+
+
 async def vids() -> dict:
     import vids_video
     r = [await vids_video.gerar_video(VIDEO, "9:16", 3, "720p", None, "", so_conferir=True) for _ in range(2)]

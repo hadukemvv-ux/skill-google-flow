@@ -73,7 +73,7 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.o.page.evaluate("window.sent ?? null"))
 
     async def test_slow_video_is_a_wait_and_is_found_later_without_sending(self):
-        self.html = page_html("", answer=False)
+        self.html = page_html("", answer=False) + "<button>Vertical</button>"
         async def modo(_): await self.o._open_chat()
         with patch.object(self.o, "_video_mode", modo):
             r = await self.o.generate_video("smoke", timeout_s=6)
@@ -85,6 +85,41 @@ class Browser(unittest.IsolatedAsyncioTestCase):
         velho = {**g.pending()[0], "at": g.time.time() - 7200}
         g._set_pending(CHAT, velho)
         with self.assertRaisesRegex(d.FlowError, "pode ter se perdido"): await self.o.recover_media(CHAT, wait_s=2)
+
+    async def test_video_failure_leaves_what_was_chosen_and_the_error_number(self):
+        """The next failure has to tell more than Gemini's sentence: the buttons before the send, the call's status, the error number and a picture."""
+        corpo = ")]}'\\n\\n" + json.dumps(json.dumps([["wrb.fr", None, None, None, None, [13, None, [["type.googleapis.com/assistant.boq.bard.application.BardErrorInfo", [1099]]]]]]))[1:-1]
+        self.html = ("<input-area-v2>" + page_html("", answer=False).replace("A sua imagem está pronta. Editar", "I encountered an error doing what you asked. Could you try again?")
+                     .replace("window.sent=++sent;", "window.sent=++sent;fetch('/_/StreamGenerate?x=1',{method:'POST',body:'segredo'});")
+                     + "<button aria-label='Vídeo' aria-pressed=true>v</button><button>Vertical</button><button>Rápido</button></input-area-v2>")
+        async def rota(r): await r.fulfill(body=json.loads('"' + corpo + '"'), content_type="application/json")
+        await self.ctx.route("**/StreamGenerate*", rota)
+        async def modo(_): await self.o._open_chat()
+        with patch.object(self.o, "_video_mode", modo), self.assertRaisesRegex(d.FlowError, "não gerou o vídeo"):
+            await self.o.generate_video("smoke", timeout_s=6, segundos=5)
+        v = self.o.diagnostico
+        self.assertEqual((v["envio"], v["codigos_de_erro"], v["segundos_no_texto"]), (["StreamGenerate 200"], [1099], 5))
+        self.assertIn("pressed=true", v["na_caixa_antes_do_envio"][0]); self.assertIn("Rápido", " ".join(v["na_caixa_antes_do_envio"]))
+        self.assertTrue(Path(v["foto_no_pc"]).is_relative_to(d.HOME) and Path(v["foto_no_pc"]).stat().st_size)
+        self.assertNotIn("segredo", json.dumps(v)); self.assertEqual(server._item(self.o)["diagnostico"], v)
+
+    async def test_video_mode_that_switched_off_sends_nothing(self):
+        self.html = page_html("", answer=False)
+        async def modo(_): await self.o._open_chat()
+        with patch.object(self.o, "_video_mode", modo), self.assertRaisesRegex(d.FlowError, "se desligou.*Nada enviado"):
+            await self.o.generate_video("smoke", timeout_s=3)
+        self.assertEqual((await self.o.page.evaluate("window.sent ?? 0"), self.o.enviado), (0, False))
+
+    async def test_reads_a_conversation_without_private_text(self):
+        import gemini_diagnostico as gd
+        dentro = json.dumps(["c_abc123def456", ["fbb127bbb056c959", 7, "video_mode", "x" * 80, "a@b.com", "https://a.b/c"]])
+        corpo = ")]}'\n\n12\n" + json.dumps([["wrb.fr", "hNvQHb", dentro]])
+        r = gd.conversa([("hNvQHb", corpo), ("outra", corpo.replace("abc123def456", "z"))], "abc123def456")
+        self.assertEqual(list(r), ["hNvQHb"]); txt = " ".join(r["hNvQHb"])
+        self.assertIn("=7", txt); self.assertIn("=video_mode", txt)
+        for proibido in ("x" * 30, "a@b", "https", "fbb127"): self.assertNotIn(proibido, txt)
+        lido = await self.o.ler_conversa(CHAT)
+        self.assertEqual((lido["envios"], lido["tem_video"], await self.o.page.evaluate("window.sent ?? 0")), (0, False, 0))
 
     async def test_late_refusal_is_told_and_leaves_the_queue(self):
         for frase in ("Can't generate your video. Try another prompt", "Can’t generate your video. Try another prompt", "Não foi possível gerar o seu vídeo. Tente outro comando.",

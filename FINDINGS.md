@@ -308,9 +308,14 @@ faixa se chama "More options for <título>".
 - **Player atrasado.** O Google deu o vídeo por pronto, mas a página do item ficou 5 s sem player e o MCP desistiu. Agora espera até 60 s e
   recarrega a cada 15 s. Toda falha depois do envio devolve o `item_id`.
 - **Página inicial do Flow.** Ela pode abrir na aba "Fluxos rápidos", com um passeio por cima. O botão Novo projeto não aparece ali. O MCP
-  agora fecha o passeio e abre a aba "Projetos". O botão dentro dela ainda não foi visto pelo código.
+  agora fecha o passeio e abre a aba "Projetos". Visto no PC no mesmo dia: "Novo projeto" criou o projeto, e o botão de nome se chama
+  "Editar título do projeto".
   Sem o botão, o pedido segue no projeto de sempre e a resposta avisa em `organizacao`.
 - **Gemini.** O pedido curto falhou como o longo, então o tamanho do texto sozinho não explica o erro. A causa não foi achada.
+  Agora a skill confere que "Criar vídeo" segue ligado logo antes do envio. Numa falha, `diagnostico` traz os botões da caixa, o estado da
+  chamada, os números de erro e uma foto só da resposta, guardada no PC. `teste_real.py gem-diagnostico` lê as conversas já feitas sem enviar.
+- **Caderno do Gemini.** A janela "Mova o chat" só lista os que existem, sem botão de criar. A conversa entra num caderno que já tenha o nome
+  do projeto. Sem ele, fica só com o nome certo.
 
 ## Quando quebrar
 

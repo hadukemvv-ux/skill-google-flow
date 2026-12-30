@@ -12,6 +12,8 @@ import time
 
 from pathlib import Path
 
+import flow_driver
+import gemini_diagnostico
 import pastas
 import telas
 from flow_driver import JS_CONTROLS, Flow, FlowError, _load_state, _update
@@ -169,6 +171,7 @@ def _set_pending(url: str, entry: dict | None) -> None:
 class Gemini(Flow):
     """Same browser/profile as Flow; adds Gemini actions."""
 
+    diagnostico: dict | None = None  # what a failed video request leaves behind
     _tracked: str | None = None
     _wanted: tuple[int, bool] = (1, False)  # pictures asked for, transparent background
     _antes: int = 0  # answers the conversation already had when the request was sent
@@ -657,7 +660,35 @@ class Gemini(Flow):
         itens = [" ".join(t.split())[:40] for t in await self.page.get_by_role("menuitem").all_inner_texts()]
         await self._video_mode(aspect)
         return {"tela": "gemini_video", "ferramentas_no_menu": [t for t in itens if t], "envios": 0, "pronta": True, "faltando": [], "formato": aspect,
+                "na_caixa": await gemini_diagnostico.caixa(self.page),
                 "aviso": "Abri Criar vídeo e escolhi o formato. Nada foi escrito nem enviado."}
+
+    async def ler_conversa(self, chat_url: str) -> dict:
+        """What Gemini stored about one conversation, as numbers and short words, to compare a video that came with one that failed. Read only."""
+        escuta = gemini_diagnostico.Escuta(self.page)
+        await self._open_chat(chat_url)
+        await self.page.wait_for_timeout(2500)
+        escuta.parar()
+        said, video = await self._last_response_text(), await self.page.locator("model-response video").count()
+        return {"envios": 0, "chat_url": chat_url, "tem_video": bool(video), "resposta": said[:200], "na_caixa": await gemini_diagnostico.caixa(self.page),
+                **escuta.resumo(), "dados": gemini_diagnostico.conversa(escuta.corpos, chat_url.rstrip("/").rsplit("/", 1)[-1])}
+
+    async def _formato_ligado(self, aspect: str) -> bool:
+        """The shape button only exists while "Criar vídeo" is on."""
+        botao = self.page.get_by_role("button", name=re.compile(r"horizontal|vertical", re.I))
+        return bool(await botao.count()) and bool(ORIENT[aspect].search(await botao.last.inner_text()))
+
+    async def _guardar_falha(self, escuta) -> None:
+        """Beside the error: what was chosen, what came back, and a picture of the failed answer alone (not the list of conversations)."""
+        self.diagnostico = {**(self.diagnostico or {}), **escuta.resumo()}
+        try:
+            pasta = flow_driver.HOME / "diagnostico"
+            pasta.mkdir(parents=True, exist_ok=True)
+            foto = pasta / f"gemini-video-{time.strftime('%Y%m%d-%H%M%S')}.png"
+            await self.page.locator("model-response").last.screenshot(path=str(foto), timeout=5000)
+            self.diagnostico["foto_no_pc"] = str(foto)
+        except Exception:
+            pass
 
     async def generate_video(self, prompt: str, aspect: str = "9:16", references: list[str] | None = None,
                              timeout_s: int = 480, dry_run: bool = False, segundos: int | None = None, chat_url: str = "") -> dict:
@@ -691,8 +722,12 @@ class Gemini(Flow):
         await field.fill(line)
         if (await field.evaluate("e=>e.value ?? e.innerText")).strip()!=line:
             raise FlowError("Comando divergente. Nada enviado.")
+        if not chat_url and not await self._formato_ligado(aspect):
+            raise FlowError("O Criar vídeo do Gemini se desligou antes do envio. Nada enviado.")
+        self.diagnostico = {"na_caixa_antes_do_envio": await gemini_diagnostico.caixa(page), "formato": aspect, "segundos_no_texto": segundos}
         answers = page.locator("model-response")
         antes = self._antes = await answers.count()
+        escuta = gemini_diagnostico.Escuta(page)
         self.enviado = True
         await field.press("Enter")
         tempos["preparar"], t0 = round(time.monotonic() - t0, 1), time.monotonic()
@@ -714,8 +749,10 @@ class Gemini(Flow):
             said = await self._last_response_text()
             if _video_refused(said):
                 self._forget()
+                await self._guardar_falha(escuta)
                 raise FlowError("O Gemini não gerou o vídeo: " + said[:300])
         if not src:
+            await self._guardar_falha(escuta)
             if self._tracked:  # Gemini keeps working on its own: this is a wait, not a failure
                 return {**self._working(), "tela_diz": (await self._last_response_text())[:200], "quota_before": before["gemini"]}
             raise FlowError(f"O vídeo do Gemini não ficou pronto em {timeout_s}s." + self._hint())
