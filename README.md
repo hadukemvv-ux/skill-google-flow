@@ -32,6 +32,9 @@ Uma skill e um servidor MCP local para comparar ferramentas, preparar conteúdo,
 - **Onde você quer criar?** também para narração e música.
 - **Vídeo demorado no Gemini** volta como "ainda gerando" e é recuperado depois, sem novo envio.
 - **Arquivo direto.** Som, música e vídeo do Gemini são pegos da própria resposta da página. Menu e exportação ficam de reserva.
+- **Flow mais barato.** `flow_ingredients_video` e `flow_frames_video` aceitam `segundos`, de 3 a 10, e `flow_ampliar_video` leva um vídeo de 360p a 1080p. Falta ver a ampliação numa conta real.
+- **Vozes do Vids.** `vids_vozes` lista as vozes por idioma e tom, e o texto aceita emoção entre colchetes.
+- **Gemini TTS** usa o modelo reserva quando a cota acaba, e o arquivo não começa mais com um estalo.
 - **Conferência de rede e botões** com `python scripts/teste_real.py ler`, sem gerar.
 - Narração, música e imagem do Vids já geraram numa conta real, e o Flow Music já baixou uma música que existia. Falta testar a música completa do Vids e a criação no Flow Music.
 

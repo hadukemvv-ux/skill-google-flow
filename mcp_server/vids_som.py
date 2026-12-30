@@ -32,6 +32,8 @@ RX_DURACAO = {"30s": re.compile(r"^\s*30\s*(s\b|seg|sec)|clipe|clip", re.I), "co
 RX_FORMATO = {"1:1": re.compile(r"quadrad|square|1:1", re.I), "16:9": re.compile(r"horizontal|paisagem|panor|wide|16:9", re.I),
               "9:16": re.compile(r"vertical|retrato|tall|9:16", re.I)}
 RX_RESTAM = re.compile(r"(\d+)\s*(?:m[uú]sicas?|can[cç][oõ]es|can[cç][aã]o|clipes?|imagens|imagem|gera[cç][oõ]es|songs?|clips?|images?|generations?)\s*(?:restantes?|remaining|left)", re.I)
+RX_CARTAO = re.compile(r"^(.{2,40}?)\s*·\s*((?:tom|pitch)\b.*|.*\b(?:tom|pitch))$", re.I)  # "Português (Brasil) · Tom grave"
+RX_ETIQUETA = re.compile(r"\[([^\[\]]{1,40})\]")
 MAX_TEXTO = {"narracao": 2500, "musica": 2500, "imagem": 4000}
 MINIMO_S = {"30s": 25, "completa": 60}
 JS_AUDIOS = """() => [...document.querySelectorAll('audio')]
@@ -90,6 +92,10 @@ def conferir(tipo: str, texto: str, opcao: str) -> str:
         raise FlowError(f"O texto deve ser de até {MAX_TEXTO[tipo]} caracteres. Tem {len(limpo)}. Nada enviado.")
     if tipo == "narracao" and re.search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", limpo):
         raise FlowError("Texto inválido: a narração do Vids não aceita emoji. Nada enviado.")
+    if tipo == "narracao" and re.search(r"[\[\]]", RX_ETIQUETA.sub("", limpo)):
+        raise FlowError("Etiqueta de emoção mal fechada. Use [animado] ou parecido, com até 40 letras. Nada enviado.")
+    if tipo == "narracao" and not re.search(r"\w", RX_ETIQUETA.sub("", limpo)):
+        raise FlowError("Texto inválido: só há etiqueta, falta o que falar. Nada enviado.")
     if tipo == "musica" and opcao not in RX_DURACAO:
         raise FlowError("duracao deve ser 30s ou completa. Nada enviado.")
     if tipo == "imagem" and opcao not in RX_FORMATO:
@@ -167,6 +173,9 @@ class Som:
         await teclado.insert_text(texto[:-1])
         await teclado.type(texto[-1])
         await self.p.wait_for_timeout(700)
+        if "[" in texto and await self.p.locator("[role=menu]:visible, [role=listbox]:visible").count():
+            await teclado.press("Escape")  # the list of tags opens by itself on "["
+            await self.p.wait_for_timeout(300)
         if not await (await self._botao(await self._side())).is_enabled():
             await teclado.press("Control+a")
             await teclado.press("Backspace")
@@ -199,6 +208,31 @@ class Som:
             pass
         await p.keyboard.press("Escape")
         raise erro
+
+    async def vozes(self, filtro: str) -> list[dict]:
+        """Names in the dialog of voices, reading the list to the end. Chooses nothing."""
+        p, side = self.p, await self._side()
+        await (await self._need(side.get_by_role("button", name="Alterar voz", exact=True), "o botão Alterar voz")).click()
+        quadro = await self._need(p.get_by_role("dialog").filter(has_text=re.compile("voz|voice", re.I)), "a lista de vozes")
+        if filtro:
+            await quadro.locator("input[type=text], input[type=search], input:not([type])").first.fill(filtro)
+            await p.wait_for_timeout(900)
+        achadas, parado = {}, 0
+        caixa = await quadro.bounding_box()
+        await p.mouse.move(caixa["x"] + caixa["width"] / 2, caixa["y"] + caixa["height"] * 0.6)
+        for _ in range(80):
+            linhas = [x.strip() for x in (await quadro.inner_text()).splitlines() if x.strip()]
+            antes = len(achadas)
+            for nome, detalhe in zip(linhas, linhas[1:]):
+                if (m := RX_CARTAO.match(detalhe)) and not RX_CARTAO.match(nome):
+                    achadas[nome, m[1]] = {"voz": nome, "idioma": m[1], "tom": m[2]}
+            parado = parado + 1 if len(achadas) == antes else 0
+            if parado == 3:
+                break
+            await p.mouse.wheel(0, 500)
+            await p.wait_for_timeout(250)
+        await p.keyboard.press("Escape")
+        return list(achadas.values())
 
     async def _instrumental(self, side, sem_voz: bool) -> str:
         """The switch sits in the same box as the length. The wording of the request decides it."""
@@ -425,6 +459,19 @@ class Som:
             return False
 
 
+async def listar_vozes(filtro: str, documento: str = "") -> dict:
+    import vids_driver
+    async with Flow(True) as f:
+        p = f.page
+        await vids_driver.open_doc(p, documento)
+        if not documento:
+            await vids_driver.role(p, "button", "Crie um vídeo horizontal").click()
+            await p.get_by_text("Vídeo em branco", exact=True).click()
+            await vids_driver.step(p, dict(acao="nome", valor="lista de vozes"), False)
+        achadas = await Som(p, "narracao", f.ctx).vozes(filtro)
+        return {"envios": 0, "filtro": filtro, "quantidade": len(achadas), "vozes": achadas, "documento": vids_driver.target(p.url).split("?")[0]}
+
+
 async def criar(tipo: str, texto: str, opcao: str, documento: str = "", so_conferir: bool = False) -> dict:
     import vids_driver
     inicio = time.monotonic()
@@ -530,6 +577,10 @@ def register(mcp, previa=None) -> None:
             if conferir_tela:
                 return r
             r = {**r, **extra, "gasto_previsto": gasto}
+            if tipo == "narracao" and RX_ETIQUETA.search(limpo) and r["files"]:
+                import tts
+                sobra = await asyncio.to_thread(tts._extra_words, Path(r["files"][0]), limpo)
+                r["etiquetas"] = "não conferidas no som" if sobra is None else "não foram lidas em voz alta" if len(sobra) < 2 else "ouça antes de usar: pode ter lido a etiqueta em voz alta"
             return previa(r) if previa and r["files"] else r
         except Exception as e:
             enviado = getattr(e, "enviado", False)
@@ -548,10 +599,24 @@ def register(mcp, previa=None) -> None:
             return r
 
     @mcp.tool()
+    async def vids_vozes(filtro: str = "Português (Brasil)", documento: str = "") -> dict:
+        """Lista as vozes de narração do Google Vids com idioma e tom, sem gerar nada. São mais de 200, com sotaques regionais.
+        filtro: nome, idioma ou região, como o campo de busca do Vids. Vazio traz todas, e demora mais.
+        documento: link de um Vids que já existe. Vazio cria um documento em branco no Drive só para abrir a lista."""
+        import erros
+        try:
+            return await listar_vozes(" ".join(filtro.split())[:60], vids_driver.target(documento) if documento else "")
+        except (ValueError, FlowError) as e:
+            return erros.explicar(str(e), False)
+        except Exception as e:
+            return erros.explicar(f"Falha inesperada ({type(e).__name__}): " + (str(e).splitlines() or [""])[0][:200], False)
+
+    @mcp.tool()
     async def vids_gerar_narracao(texto: str, voz: str = "Mata", documento: str = "", executar: bool = False, conferir_tela: bool = False) -> list | dict:
         """Narração com IA no Google Vids, salva como arquivo de áudio na pasta do projeto. Sem limite no AI Pro e sem chave de API.
         texto: até 2.500 caracteres, sem emoji, exatamente o que será falado. Aceita marcas como [sussurrando].
-        voz: nome na lista do Vids. Mata e Lix são brasileiras. Veja outras com vids_inspecionar(painel="narracao", aba="Alterar voz").
+        voz: nome na lista do Vids. Brasileiras vistas na tela: Mata (tom médio), Lix (agudo), Riko e Wesi (grave). Outras em vids_vozes.
+        Emoção: etiqueta entre colchetes antes do trecho, no texto, como [animado], [sussurrando] ou [pausa curta].
         documento: link de um Vids para pôr a narração na cena dele. Vazio cria um documento privado novo no Drive.
         executar=false só mostra o plano. conferir_tela=true preenche tudo e para antes de gerar, mas cria o documento."""
         return await _tudo("narracao", texto, voz.strip() or "Mata", documento, executar, conferir_tela, dict(voz=voz.strip() or "Mata"))

@@ -119,6 +119,21 @@ class Paineis(Edge):
         await s.preparar("Oi.", "Lix")
         self.assertEqual(await self.page.locator("#qual").inner_text(), "Lix")
 
+    async def test_lists_the_voices_with_accent_and_pitch(self):
+        s = await self.abre("narracao", "")
+        await self.page.evaluate("""() => { const v = document.querySelector('#vozes'); v.style = 'height:120px;overflow:auto'; const i = document.querySelector('input'); i.oninput = () => {
+          v.innerHTML = [['Beni','Português (europeu) · Tom grave'],['Lix','Português (Brasil) · Tom agudo'],['Riko','Português (Brasil) · Tom grave'],['Belan','Alemão · Tom médio']]
+            .filter(x => x[1].includes(i.value)).map(x => `<div style="height:80px"><button>▷</button><div>${x[0]}</div><div>${x[1]}</div></div>`).join('') } }""")
+        self.assertEqual(await s.vozes("Português (Brasil)"), [{"voz": "Lix", "idioma": "Português (Brasil)", "tom": "Tom agudo"}, {"voz": "Riko", "idioma": "Português (Brasil)", "tom": "Tom grave"}])
+        self.assertEqual((await self.page.evaluate("envios"), await self.page.locator("#qual").inner_text()), (0, "Mata"))
+
+    async def test_the_list_of_tags_does_not_stay_over_the_button(self):
+        s = await self.abre("narracao", NARRADA)
+        await self.page.evaluate("""() => { document.body.insertAdjacentHTML('beforeend','<div role=listbox id=tags hidden style="position:fixed;inset:0;background:#fff">animado</div>');
+          const c = document.querySelector('[role=form]'); c.addEventListener('input', () => { if (c.innerText.includes('[')) tags.hidden = false }); document.addEventListener('keydown', e => { if (e.key == 'Escape') tags.hidden = true }) }""")
+        await s.preparar("[animado] Hoje tem picanha.", "Mata")
+        self.assertTrue(await self.page.locator("#tags").is_hidden())
+
     async def test_no_balance_on_the_screen_is_said_and_zero_stops(self):
         s = await self.abre("musica", "")
         self.assertIn("não sei", (await s.preparar("samba", "completa"))["restam_no_mes"])
@@ -250,7 +265,7 @@ class SemNavegador(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((r["dry_run"], r["voz"], r["envios"]), (True, "Mata", 0)); f.assert_not_called()
 
     async def test_bad_input(self):
-        for nome, args in (("vids_gerar_narracao", ("",)), ("vids_gerar_narracao", ("a" * 2501,)), ("vids_gerar_narracao", ("oi 🔥",)),
+        for nome, args in (("vids_gerar_narracao", ("",)), ("vids_gerar_narracao", ("a" * 2501,)), ("vids_gerar_narracao", ("oi 🔥",)), ("vids_gerar_narracao", ("[animado oi",)), ("vids_gerar_narracao", ("[animado]",)),
                            ("vids_gerar_musica", ("samba", "45s")), ("vids_gerar_imagem", ("praia", "4:3"))):
             r = await self.tools[nome](*args, executar=True)
             self.assertEqual(r["enviado"], erros.NAO, r)

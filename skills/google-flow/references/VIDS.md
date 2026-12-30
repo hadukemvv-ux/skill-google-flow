@@ -31,7 +31,7 @@ Exemplo de plano para documento autorizado com duas cenas
 |---|---|
 | video | Criar, Editar, Animar, Expandir. O teste abriu Criar e preencheu o comando. Edição com mídia de origem e ingredientes ainda exige validação. |
 | avatar | Cena atual, todas as cenas, guião e escolha de personagem. Use aba Alterar avatar para consultar e ação avatar com o nome. Diego selecionado em teste. |
-| narracao | Guião, etiquetas e vozes. Use aba Alterar voz e ação voz. Mata e Lix aparecem em português brasileiro. Verifique a seleção na mesma chamada da geração. |
+| narracao | Guião, etiquetas e vozes. Use aba Alterar voz e ação voz. Em português brasileiro aparecem Mata (médio), Lix (agudo), Riko e Wesi (grave). Verifique a seleção na mesma chamada da geração. |
 | musica | Lyria, configurações vocais e letra. Comando preenchido sem gerar. |
 | imagem | Ideia, formato e estilo. Campo preenchido sem criar. |
 | gravar | Câmera, tela e áudio. Apenas inspeção. A captura depende da sessão interativa e das permissões do usuário. |
@@ -72,6 +72,8 @@ Exemplo de plano para documento autorizado com duas cenas
 | `vids_gerar_imagem(comando, aspect="16:9")` | fica no documento, sem arquivo | 30 por mês. O Google só permite usar no Vids e no Slides |
 
 - Sem `executar=true` é só plano. `conferir_tela=true` preenche tudo e para antes de gerar, mas cria um documento no Drive.
+- `vids_vozes(filtro="Português (Brasil)")` lista nome, idioma e tom, sem gerar. O Google diz que são 216 vozes em 84 idiomas, com sotaques regionais. Vistas na tela em 27/12/2026 em português brasileiro: Mata, Lix, Riko e Wesi.
+- Emoção vai entre colchetes, antes do trecho: `[animado] Hoje tem picanha!`. A resposta traz `etiquetas`: se disser para ouvir antes, a voz pode ter lido a etiqueta. Ainda não testado numa conta real.
 - O Vids não tem botão de baixar som. A ferramenta pega o áudio que a página recebe. Se não conseguir e o documento for novo, exporta o vídeo e separa o som, sem recodificar. Nesse caso avisa se ele pode ter vindo cortado.
 - Em documento que já existia ela nunca exporta no lugar do som, porque o arquivo traria as outras cenas.
 - **Ainda não geraram numa conta real.** Os botões até o envio foram lidos na tela em 27/12/2026. O que vem depois segue a ajuda oficial. Se um não bater antes do envio, nada é enviado e a resposta traz `tela` com o que ela mostrou.

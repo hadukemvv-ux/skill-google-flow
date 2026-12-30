@@ -78,7 +78,7 @@ CASOS = (
     ("Perfil ocupado", r"perfil do Edge está ocupado|Não consegui abrir o perfil", NAO,
      "Outro chat está usando o mesmo Edge dedicado.",
      "Espere a outra tarefa terminar. Não abra outro navegador nem encerre processos."),
-    ("Botão mudou no site", r"não (ofereceu|mostrou|abriu|apareceu)|Não consegui (escolher|trocar)|Não achei|não aparece no seletor|não ficou disponível|não terminou de dividir|Não consegui (pôr|abrir uma conversa)|não abriu|não oferece|não carregou os botões"
+    ("Botão mudou no site", r"não (ofereceu|mostrou|abriu|apareceu)|Não consegui (escolher|trocar|ler a duração)|Não achei|não aparece no seletor|não ficou disponível|não terminou de dividir|Não consegui (pôr|abrir uma conversa)|não abriu|não oferece|não carregou os botões"
      r"|Quantidade de imagens não confirmada|não está em x1", NAO,
      "O Google mudou a tela, ou a página carregou pela metade.",
      "Chame google_conferir_tela para ver o que falta. Se repetir, avise a pessoa e registre o nome do botão. Não insista."),
@@ -88,7 +88,10 @@ CASOS = (
     ("Recusa do serviço", r"não gerou|Não reconheci imagem|pode ter sido recusada|não respondeu ao pedido", INCERTO,
      "O serviço recusou ou respondeu sem mídia.",
      "Leia a resposta citada e confira o histórico no site. Mude o pedido com a pessoa antes de uma nova tentativa."),
-    ("Entrada fora do permitido", r"deve ser|deve ficar|inválid|só aceita|aceita de|Use uma destas|[Uu]se: |Opções: |Nada para editar|entre 0 e 1|pelo menos (1 s|uma imagem)|trechos de até|Informe o link|só vale para|Voz .* não encontrada", NAO,
+    ("Ampliação parada", r"[Aa] ampliação só é gratuita|O Flow só amplia|para ampliar \(", NAO,
+     "Este vídeo não entra na ampliação gratuita do Flow.",
+     "Conte o motivo à pessoa. Só vídeo gerado em 360p e de até 10 s amplia sem crédito. Não tente outro caminho que gaste."),
+    ("Entrada fora do permitido", r"vai de \d+ a \d+|Informe o item_id|deve ser|deve ficar|inválid|só aceita|aceita de|Use uma destas|[Uu]se: |Opções: |Nada para editar|entre 0 e 1|pelo menos (1 s|uma imagem)|trechos de até|Informe o link|só vale para|Voz .* não encontrada", NAO,
      "Um valor está fora das opções aceitas.",
      "Troque pelo valor listado na mensagem e repita."),
 )

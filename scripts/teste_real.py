@@ -14,6 +14,10 @@ python scripts/teste_real.py narracao  1 narração curta no Vids, sem limite no
 python scripts/teste_real.py musica    1 clipe de 30 s no Vids, 1 dos 50 do mês
 python scripts/teste_real.py imagem-vids   1 imagem dentro de um documento do Vids, 1 das 30 do mês
 python scripts/teste_real.py baixar-musica   baixa a primeira música da biblioteca do Flow Music, sem gerar
+python scripts/teste_real.py flow-360     1 vídeo de 3 s em 360p no Flow, no máximo 3 créditos, uma vez só
+python scripts/teste_real.py flow-custo   só lê o preço desse vídeo e as opções da tela, sem gastar
+python scripts/teste_real.py ampliar      amplia esse vídeo para 1080p. Para antes do clique se a tela mostrar preço
+python scripts/teste_real.py vozes        lista as vozes brasileiras do Vids, sem gerar
 python scripts/teste_real.py ok CODIGO "PALAVRAS DA PESSOA"   libera o envio que pediu o ok
 python scripts/teste_real.py telas     lê os botões das telas, sem gerar e sem gastar cota
 python scripts/teste_real.py cota      mostra a franquia de imagens e a sugestão Flow ou Gemini
@@ -62,6 +66,7 @@ def ferramenta(nome: str):
     return achadas[nome]
 
 
+ITEM_360 = Path(tempfile.gettempdir()) / "teste-google-flow-360p.json"
 REGISTRO = Path(tempfile.gettempdir()) / "teste-google-flow-2-11.json"
 GERA = {"narracao": "tela-narracao", "musica": "tela-musica", "imagem-vids": "tela-imagem"}
 
@@ -117,6 +122,21 @@ async def main(passo: str):
         return await ferramenta("vids_gerar_imagem")(FOTO.format(fundo=CENARIO), aspect="16:9", executar=passo == "imagem-vids", conferir_tela=passo == "tela-imagem")
     if passo == "baixar-musica":
         return await server.labs_driver.flow_music_baixar()
+    if passo == "vozes":
+        return await ferramenta("vids_vozes")()
+    if passo in ("flow-custo", "flow-360"):
+        # The budget is stored by the skill: the same id never spends more than 3 credits in total, even if this runs again.
+        r = await server.flow_ingredients_video(spec=VIDEO_3S, aspect="9:16", resolution="360p", segundos=3, max_credits=3,
+                                                dry_run=passo == "flow-custo", budget={"id": "teste-360p", "limit": 3})
+        d = json.loads(r[0])
+        if d.get("item_id"):
+            ITEM_360.write_text(json.dumps({"item_id": d["item_id"]}))
+        return d
+    if passo in ("ampliar-tela", "ampliar"):
+        if not ITEM_360.exists():
+            raise SystemExit("Rode flow-360 antes.")
+        return json.loads((await server.flow_ampliar_video(json.loads(ITEM_360.read_text())["item_id"], executar=passo == "ampliar",
+                                                           conferir_tela=passo == "ampliar-tela"))[0])
     if passo == "agy":
         return await ferramenta("antigravity_generate_image")(FOTO.format(fundo=CENARIO), aspect="1:1", executar=True)
     if passo == "ok" and len(sys.argv) > 3:

@@ -1,6 +1,6 @@
 # Ferramentas do Google Flow MCP
 
-Referência de 73 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
+Referência de 75 ferramentas obtida via stdio sem executar ações. Para atualizar, rode `python scripts/tool_index.py`. Para conferir, acrescente `--check`.
 
 Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâmetros opcionais também podem ser obrigatórios para um envio real. Depois do sinal de igual vem o valor padrão. A descrição de cada ferramenta no cliente traz os valores aceitos. Consulte [controle de cotas](../skills/google-flow/references/LIMITES.md) antes de gerar.
 
@@ -8,6 +8,7 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 |---|---|---|
 | `antigravity_generate_image` | — | `prompt`, `spec`, `aspect="1:1"`, `references`, `executar=false` |
 | `criar_midia` | `pedido` | `prompt`, `spec`, `references`, `formato="9:16"`, `ferramenta="auto"`, `fallback=false`, `dry_run=true`, `imagem_inicial`, `budget`, `defer=false` |
+| `flow_ampliar_video` | `item_id` | `resolucao="1080p"`, `executar=false`, `conferir_tela=false` |
 | `flow_animate_image` | `item_id` | `prompt`, `spec`, `aspect`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `budget`, `defer=false` |
 | `flow_apply_video_notes` | `video_item_id`, `marks` | `motion_prompt`, `motion_spec`, `instruction`, `max_credits=30`, `dry_run=true`, `aspect`, `budget` |
 | `flow_download_video` | — | `item_id`, `budget_id` |
@@ -15,10 +16,10 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `flow_edit_video` | `item_id` | `instruction`, `spec`, `max_credits=30`, `dry_run=true`, `budget` |
 | `flow_extend_video` | `item_id` | `prompt`, `spec`, `seconds=4`, `max_credits=30`, `dry_run=true`, `budget` |
 | `flow_fix_segment` | `item_id`, `start`, `end` | `instruction`, `spec`, `original_file`, `max_credits=30`, `dry_run=true`, `budget` |
-| `flow_frames_video` | `start_file` | `end_file`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `pasta`, `budget`, `defer=false` |
+| `flow_frames_video` | `start_file` | `end_file`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `pasta`, `budget`, `defer=false`, `segundos` |
 | `flow_generate_image` | — | `prompt`, `spec`, `aspect="16:9"`, `count=1`, `resolution="2K"`, `references`, `pasta`, `executar=false`, `modelo="nb3"`, `estilo` |
 | `flow_generate_images` | — | `prompts`, `specs`, `aspect="16:9"`, `resolution="2K"`, `pasta` |
-| `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `budget`, `defer=false` |
+| `flow_ingredients_video` | — | `references`, `voice`, `prompt`, `spec`, `aspect="9:16"`, `model="omni"`, `resolution="720p"`, `max_credits=30`, `dry_run=true`, `budget`, `defer=false`, `segundos` |
 | `flow_login` | — | — |
 | `flow_music_baixar` | — | `titulo`, `formato="auto"`, `posicao=1` |
 | `flow_music_biblioteca` | — | `filtro` |
@@ -79,3 +80,4 @@ Comece com [CENTRAL.md](../skills/google-flow/references/CENTRAL.md). Os parâme
 | `vids_gerar_narracao` | `texto` | `voz="Mata"`, `documento`, `executar=false`, `conferir_tela=false` |
 | `vids_gerar_video` | — | `prompt`, `spec`, `aspect="9:16"`, `segundos=8`, `resolucao="720p"`, `references`, `documento`, `dry_run=true`, `conferir_tela=false` |
 | `vids_inspecionar` | `documento` | `painel`, `menu`, `foto=true`, `aba` |
+| `vids_vozes` | — | `filtro="Português (Brasil)"`, `documento` |

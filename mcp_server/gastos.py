@@ -21,6 +21,8 @@ def previsao(pool: str, creditos: int | None = None, quantidade: int = 1, resolu
         except Exception:
             sobra = ""
         return f"Exato: 0 créditos do Flow. Usa 1 imagem da franquia do dia, em {resolucao}.{sobra}"
+    if pool == "Flow upscale_video":
+        return "Estimado: 0 créditos. A ajuda do Google diz que ampliar vídeo de até 10 s é gratuito. A skill para se a tela mostrar preço e confere o saldo depois."
     if pool.startswith("Flow"):
         if creditos:
             return f"Exato: {creditos} créditos do Flow."

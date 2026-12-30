@@ -24,7 +24,7 @@ CREDITOS_DIA, SEM_PRECO_DIA = 100, 5
 # Tetos usados quando a pessoa nunca definiu o dela. Os que ela definiu sempre valem.
 PADRAO = {"dia": 60, "mes": 600, "ciclo": 500}
 # Entram na franquia do plano e o próprio driver recusa se a tela mostrar custo ou cobrança extra.
-INCLUSOS = {"Flow generate_image", "Flow edit_image", "Gemini generate_image", "Gemini generate_video", "Vids generate_video",
+INCLUSOS = {"Flow generate_image", "Flow edit_image", "Flow upscale_video", "Gemini generate_image", "Gemini generate_video", "Vids generate_video",
             "Vids generate_narracao", "Vids generate_musica", "Vids generate_imagem",
             "Muse generate_image", "Muse generate_video"}
 SALDOS = {"saldo", "restara"}  # mudam sozinhos entre o pedido e o envio

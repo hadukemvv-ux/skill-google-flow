@@ -24,6 +24,7 @@ HOME = Path(os.environ.get("GOOGLE_FLOW_MCP_HOME", Path.home() / ".google-flow-m
 PROFILE = HOME / "edge-profile"
 STATE = HOME / "state.json"
 import cotas_imagem
+import endpoints
 import pastas
 import telas
 
@@ -55,6 +56,10 @@ RX_SAVE_FRAME =re.compile(r"^\s*(guardar|salvar|save) frame\s*$", re.I)
 RX_ADD_CLIP = re.compile(r"adicionar clipe|add clip", re.I)
 RX_EXTEND = re.compile(r"prolongar|extend", re.I)
 RX_EDIT_VIDEO = re.compile(r"descreva como editar|describe how to edit", re.I)
+RX_UPSCALE = re.compile(r"\bampliar|upscale|aumentar (a )?(resolu|qualidade)|melhorar (a )?(resolu|qualidade)", re.I)
+RX_DOWNLOAD = re.compile(r"transferir|baixar|descarregar|\bdownload", re.I)
+RX_CREDITS = re.compile(r"(\d+)\s*(?:cr[ée]ditos?|credits?)", re.I)
+RX_LOCKED = re.compile(r"fa[cç]a upgrade|comprar|assine|assinar|upgrade (to|your)|buy|subscribe|\bultra\b", re.I)
 RX_NEXT = re.compile(r"o que acontece a seguir|what happens next", re.I)
 RX_ANIMATE = re.compile(r"^\s*(animar|animate)\s*$", re.I)
 RX_MOTION = re.compile(r"como .*deve mover|how should this image move", re.I)
@@ -231,6 +236,24 @@ RX_JOB = re.compile(rf'\[\\*"({UUID})\\*",\\*"({UUID})\\*",\\*"({UUID})\\*",null
 def _jobs_in(body: str) -> list[tuple[str, str]]:
     """(job_id, item_id) of each image job in a Z9cAtf / iFxMud body: [["<job>","<project>","<item>",null,null,[..."""
     return [(j, it) for j, _, it in RX_JOB.findall(body)]
+
+
+def _segundos(n, model: str) -> int | None:
+    if n is None:
+        return None
+    if type(n) is not int or not 3 <= n <= 10 or model != "omni":
+        raise FlowError("segundos vai de 3 a 10 e só vale no Omni. Nada enviado.")
+    return n
+
+
+def _lado(path) -> int | None:
+    """Shorter side of a video file, read from the file itself."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(path)],
+                           capture_output=True, text=True, timeout=60)
+        return min(int(n) for n in r.stdout.strip().split(",")[:2])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def _set_last_item(item_id: str | None) -> None:
@@ -973,6 +996,9 @@ class Flow:
         res = page.get_by_role("radio", name=re.compile(rf"^\s*{re.escape(resolution)}\b", re.I))
         if await res.count():
             await pick_radio(re.compile(rf"^\s*{re.escape(resolution)}\b", re.I), f"a resolução {resolution}")
+        elif resolution != "720p":  # going on would generate in 720p, at three times the price asked for
+            await page.keyboard.press("Escape")
+            raise FlowError(f"O Flow não oferece {resolution} para este vídeo. Nada enviado.")
         cost = await self._cost_shown()
         await page.keyboard.press("Escape")
         return cost
@@ -1073,6 +1099,7 @@ class Flow:
                     pass
 
         await self._prepare_paid_prompt(box, prompt, cost)
+        rede = endpoints.Rede(page)
         page.on("response", collect)
         async with page.expect_response(lambda r: "rpcids=eb1hJf" in r.url, timeout=60000) as info:
             self.enviado = True
@@ -1146,9 +1173,36 @@ class Flow:
         if not submitted:
             self._queue(item_id, prompt, cost)
         files = await self.collect_video(item_id)
-        return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id}
+        return {"files": files, "credits_cost": cost, "credits_left": credits_left, "item_id": item_id, "chamadas_do_envio": rede.novas()}
 
-    async def _video_settings(self, submode: str, aspect: str, model: str, resolution: str) -> None:
+    async def _pick_seconds(self, seconds: int) -> None:
+        """Length of the clip in the open settings panel, read back. The price follows it."""
+        page = self.page
+        rng = page.locator("input[type=range]:visible, [role=slider]:visible")
+        exata = page.get_by_role("radio", name=re.compile(rf"^\s*{seconds}\s*s(eg\w*)?\s*$", re.I))
+        if not await rng.count() and not await exata.count():
+            abre = page.locator("button:visible").filter(has_text=re.compile(r"^\s*\d+\s*s\s*$"))
+            if await abre.count():
+                await abre.last.click()
+                await page.wait_for_timeout(700)
+        if await exata.count():
+            await exata.first.click()
+            await page.wait_for_timeout(500)
+            if await exata.first.get_attribute("aria-checked") == "true":
+                return
+        elif await rng.count():
+            async def agora():
+                return round(float(await rng.last.evaluate("e => e.value ?? e.getAttribute('aria-valuenow')")))
+            for _ in range(15):
+                n = await agora()
+                if n == seconds:
+                    return
+                await rng.last.focus()
+                await page.keyboard.press("ArrowRight" if n < seconds else "ArrowLeft")
+                await page.wait_for_timeout(250)
+        raise FlowError(f"Não consegui escolher {seconds} s no Flow. Nada enviado.")
+
+    async def _video_settings(self, submode: str, aspect: str, model: str, resolution: str, seconds: int | None = None) -> None:
         """Prompt-bar settings for video: Vídeo + submode (frames|ingredientes), aspect, resolution, x1, model."""
         page = self.page
 
@@ -1178,6 +1232,8 @@ class Flow:
             await page.wait_for_timeout(1000)
         if not VIDEO_MODELS[model].search(await picker.inner_text()):
             raise FlowError(f"Não consegui escolher o modelo {model}.")
+        if seconds:
+            await self._pick_seconds(seconds)
         await page.keyboard.press("Escape")
         await page.wait_for_timeout(800)
 
@@ -1215,7 +1271,7 @@ class Flow:
 
     async def ingredients_video(self, prompt: str, references: list[str] | None = None, voice: str | None = None,
                                 aspect: str = "9:16", model: str = "omni", resolution: str = "720p",
-                                max_credits: int = 30, dry_run: bool = False, timeout_s: int = 420) -> dict:
+                                max_credits: int = 30, dry_run: bool = False, timeout_s: int = 420, seconds: int | None = None) -> dict:
         """Video from INGREDIENTS (Flow "Ingredientes"): reference images (product, person, style)
         plus optionally one of Flow's voices for narration/dialogue. Always 1 video (x1)."""
         if aspect not in VIDEO_ASPECTS:
@@ -1227,7 +1283,7 @@ class Flow:
         prompt = self._video_preflight(prompt)
         page = self.page
         await self.open_project()
-        await self._video_settings("ingredientes", aspect, model, resolution)
+        await self._video_settings("ingredientes", aspect, model, resolution, _segundos(seconds, model))
         if references and not dry_run:
             await self._add_references(references)
         if voice and not dry_run:
@@ -1253,7 +1309,7 @@ class Flow:
 
     async def frames_video(self, prompt: str, start_file: str, end_file: str | None = None,
                            aspect: str = "9:16", model: str = "omni", resolution: str = "720p",
-                           max_credits: int = 30, dry_run: bool = False, timeout_s: int = 420) -> dict:
+                           max_credits: int = 30, dry_run: bool = False, timeout_s: int = 420, seconds: int | None = None) -> dict:
         """Video from a START frame to an END frame (Flow "Frames"): the model only invents the
         motion between two fixed images, so the product looks the same at both ends.
         Always 1 video (forces x1)."""
@@ -1265,7 +1321,7 @@ class Flow:
         page = self.page
         await self.open_project()
 
-        await self._video_settings("frames", aspect, model, resolution)
+        await self._video_settings("frames", aspect, model, resolution, _segundos(seconds, model))
 
         slots = [("inicial|start", start_file)] + ([("final|end", end_file)] if end_file else [])
         for rx, f in ([] if dry_run else slots):
@@ -1706,6 +1762,96 @@ class Flow:
                     src = new
                     break
         return await self._download([src], name, "mp4")
+
+    async def upscale_video(self, item_id: str, resolution: str = "1080p", timeout_s: int = 300, dry_run: bool = False) -> dict:
+        """Upscale a finished 360p video in Flow and save it. Google's help says 0 credits up to 10 s, so a longer clip, a price on
+        the screen or an offer to subscribe stops before the click. dry_run opens the menu, reads it and leaves."""
+        alvo = {"720p": 720, "1080p": 1080}.get(resolution)
+        if not alvo or not re.fullmatch(UUID, item_id or ""):
+            raise FlowError("Informe o item_id do vídeo e resolução 720p ou 1080p. Nada enviado.")
+        page, t0 = self.page, time.monotonic()
+        await self._open_video_item(item_id)
+        src, dur = await self._video_now()
+        lado = await page.evaluate("() => { const v = document.querySelector('video'); return Math.min(v.videoWidth, v.videoHeight) }")
+        if not dur or not lado:
+            raise FlowError("Não consegui ler a duração e o tamanho do vídeo. Nada enviado.")
+        if dur > 10.5:
+            raise FlowError(f"O vídeo tem {dur:.0f} s. A ampliação só é gratuita até 10 s, então parei. Nada enviado.")
+        if lado > 480:
+            raise FlowError(f"O vídeo já tem {lado}p. O Flow só amplia vídeo gerado em 360p. Nada enviado.")
+        rx = re.compile(rf"\b{resolution}\b", re.I)
+
+        async def opcao():
+            for papel in ("menuitem", "menuitemradio", "option", "radio", "button"):
+                x = page.get_by_role(papel, name=rx)
+                for i in range(await x.count()):
+                    if await x.nth(i).is_visible():
+                        return x.nth(i)
+            return None
+        for porta in (RX_DOWNLOAD, RX_UPSCALE):  # the choice sits in the download menu or in a menu entry of its own
+            if await opcao():
+                break
+            b = page.get_by_role("button", name=porta).or_(page.get_by_role("menuitem", name=porta))
+            if await b.count():
+                await b.last.click()
+                await page.wait_for_timeout(1200)
+        vistos = [" ".join(t.split())[:80] for t in await page.locator("[role=menu]:visible, [role=dialog]:visible, [role=listbox]:visible").all_inner_texts()]
+        escolha = await opcao()
+        if escolha is None:
+            raise FlowError(f"O Flow não mostrou a ampliação para {resolution}. Na tela: {' | '.join(vistos) or 'nenhum menu'}. Nada enviado.")
+
+        async def gratis(texto):
+            pago = [int(n) for n in RX_CREDITS.findall(texto) if int(n)]
+            if pago or RX_LOCKED.search(texto):
+                raise FlowError(f"A tela pede crédito ou outro plano para ampliar ({' '.join(texto.split())[:120]}). Parei. Nada enviado.")
+        texto = await escolha.inner_text()
+        await gratis(texto)
+        if dry_run:
+            await page.keyboard.press("Escape")
+            return {"dry_run": True, "envios": 0, "pronta": True, "item_id": item_id, "opcoes_na_tela": vistos,
+                    "creditos_na_tela": 0 if RX_CREDITS.search(texto) else "a tela não mostrou"}
+        antes, baixados, rede = self.credits, [], endpoints.Rede(page)
+        page.on("download", baixados.append)
+        self.enviado = True
+        await escolha.click()
+        await page.wait_for_timeout(1000)
+        confirma = page.get_by_role("dialog").get_by_role("button", name=RX_UPSCALE)
+        if await confirma.count():
+            await gratis(await page.get_by_role("dialog").last.inner_text())
+            await confirma.last.click()
+        dados, fim = None, time.monotonic() + timeout_s
+        while time.monotonic() < fim:
+            if baixados:
+                dados = Path(await baixados[0].path()).read_bytes()
+                break
+            novo = await page.evaluate("() => { const v = document.querySelector('video'); return v ? [v.currentSrc || v.src || '', Math.min(v.videoWidth, v.videoHeight)] : ['', 0] }")
+            if novo[0] != src and novo[1] >= alvo and "flow-content.google/video/" in novo[0]:
+                r = await self.ctx.request.get(novo[0])
+                dados = await r.body() if r.ok else None
+                break
+            await page.wait_for_timeout(1000)
+        if not dados:
+            raise FlowError(f"A ampliação não ficou pronta em {timeout_s} s. O original em 360p continua no projeto do Flow.")
+        if b"ftyp" not in dados[:64]:
+            raise FlowError("A ampliação chegou, mas veio sem vídeo MP4 válido.")
+        chamadas, pronto = rede.novas(), round(time.monotonic() - t0, 1)
+        arquivo = pastas.guardar(pastas.out_dir("video"), f"{time.strftime('%Y%m%d-%H%M%S')}_flow_{resolution}", "mp4", dados)
+        lado_novo = _lado(arquivo)
+        out = {"files": _remember([str(arquivo)], item_id), "item_id": item_id, "resolucao_do_arquivo": f"{lado_novo}p" if lado_novo else "não conferida",
+               "chamadas_do_envio": chamadas}
+        if lado_novo and lado_novo < alvo:
+            out["aviso"] = f"O Flow entregou {lado_novo}p, e não {resolution}. Este arquivo não está ampliado."
+        try:
+            depois = (await self.quota()).get("credits")
+            out["credits_left"] = depois
+            if type(antes) is int and type(depois) is int:
+                out["credits_cost"] = antes - depois
+                if depois < antes:
+                    out["aviso"] = f"O saldo caiu {antes - depois} créditos, e a ajuda do Google dizia zero. Não amplie outro antes de conferir."
+        except Exception:
+            out["credits_left"] = "não consegui reler"
+        out["tempos_s"] = {"ampliar_e_baixar": pronto, "total": round(time.monotonic() - t0, 1)}
+        return out
 
     async def _download(self, urls: list[str], prompt: str, ext: str) -> list[str]:
         folder = pastas.out_dir(pastas.kind_for_ext(ext))

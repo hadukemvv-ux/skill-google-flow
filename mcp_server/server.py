@@ -524,7 +524,7 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
                                  prompt: str = "", spec: dict | None = None, aspect: str = "9:16",
                                  model: str = "omni", resolution: str = "720p", max_credits: int = 30,
                                  dry_run: bool = True,
-                                 budget: dict | None = None, defer: bool = False) -> list:
+                                 budget: dict | None = None, defer: bool = False, segundos: int | None = None) -> list:
     """Video built from INGREDIENTS (Flow "Ingredientes", ~8 s, 24 credits on Omni 720p): the
     user's reference images (product, person, place, style) and optionally a VOICE that speaks a
     narration or a line of dialogue. Use it for a spokesperson or a scene that must contain the
@@ -532,6 +532,9 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
     finished video prefer gemini_tts (API, possible charges) + video_compose "voice"; Flow voices
     only when the voice must be generated inside the clip.
 
+    ECONOMY: resolution="360p" costs 1 credit per second instead of 3, and flow_ampliar_video then takes it to 1080p at no cost
+      (up to 10 s). It does not look the same as a native 720p: offer both with their price and let the person choose.
+    segundos: 3 to 10, Omni only. Omit for Flow's own (8 s).
     voice: one of Flow's voices: Achernar (F, soft, high), Achird (M, friendly, mid),
       Algenib (M, gravelly, low), Algieba (M, easy-going), Alnilam (M, firm), Aoede (F, breezy),
       Autonoe (F, bright), Callirrhoe (F, easy-going), Charon (M, informative, low),
@@ -549,7 +552,7 @@ async def flow_ingredients_video(references: list[str] | None = None, voice: str
         return err
     r = await _run(Flow, "ingredients_video", final, references, voice, aspect=aspect, model=model,
                    resolution=resolution, max_credits=max_credits, dry_run=dry_run,
-                   budget=budget, defer=defer)
+                   budget=budget, defer=defer, **({"seconds": segundos} if segundos else {}))
     return _done(r, final)
 
 
@@ -675,7 +678,7 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
                             spec: dict | None = None, aspect: str = "9:16", model: str = "omni",
                             resolution: str = "720p", max_credits: int = 30,
                             dry_run: bool = True, pasta: str | None = None,
-                            budget: dict | None = None, defer: bool = False) -> list:
+                            budget: dict | None = None, defer: bool = False, segundos: int | None = None) -> list:
     """Video between a START image and an END image (Flow "Frames"): the model only invents the
     motion between two fixed pictures, so the product is guaranteed to look right at both ends.
     THE BEST CHOICE WHEN THE USER HAS A REAL PRODUCT PHOTO: use the user's photo as end_file — the
@@ -689,6 +692,8 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
       pace, keep, avoid); never describe how the product looks — the frames rule.
     aspect: "9:16" or "16:9" (both images should already be in that aspect).
     model: "omni" (default) or "veo_lite" (economy, only when asked).
+    ECONOMY: resolution="360p" (1 credit per second instead of 3) and then flow_ampliar_video to 1080p. Not the same picture as a
+      native 720p: offer both with their price. segundos: 3 to 10, Omni only.
     FRAMES THAT SPLIT OR SEPARATE (a slice lifted, layers falling): both frames must show the
       WHOLE object with all its edges and margin around it (flow_zoom_out if the photo is cut),
       and the start frame must already show the cut lines. Prefer a side (profile) view of the
@@ -703,7 +708,7 @@ async def flow_frames_video(start_file: str, end_file: str | None = None, prompt
         return err
     r = await _run(Flow, "frames_video", final, start_file, end_file, aspect=aspect, model=model,
                    resolution=resolution, max_credits=max_credits, dry_run=dry_run,
-                   budget=budget, defer=defer, destination=pasta)
+                   budget=budget, defer=defer, destination=pasta, **({"seconds": segundos} if segundos else {}))
     return _done(r, final, pasta)
 
 
@@ -729,6 +734,19 @@ async def flow_download_video(item_id: str = "", budget_id: str = "") -> list:
     else:
         r = await _run(Flow, "download_pending", budget_id=budget_id)
     return _with_previews(r)
+
+
+@mcp.tool()
+async def flow_ampliar_video(item_id: str, resolucao: str = "1080p", executar: bool = False, conferir_tela: bool = False) -> list:
+    """Amplia para 720p ou 1080p um vídeo que o Flow gerou em 360p e salva na pasta do projeto. Serve para gastar menos: em 360p o
+    Omni custa 1 crédito por segundo, contra 3 em 720p, e a ampliação é gratuita até 10 s segundo a ajuda do Google.
+    item_id: o do vídeo pronto em 360p. Vídeo de mais de 10 s, preço na tela ou oferta de plano param antes do clique.
+    executar=false só mostra o plano. conferir_tela=true abre o vídeo, lê as opções e sai sem ampliar.
+    Ainda não foi visto numa conta real: na primeira vez use conferir_tela=true e mostre as opções à pessoa."""
+    if not executar and not conferir_tela:
+        return [json.dumps({"dry_run": True, "envios": 0, "item_id": item_id, "resolucao": resolucao,
+                            "gasto_previsto": gastos.previsao("Flow upscale_video")}, ensure_ascii=False)]
+    return _with_previews(await _run(Flow, "upscale_video", item_id, resolution=resolucao, dry_run=conferir_tela))
 
 
 @mcp.tool()
@@ -1150,7 +1168,7 @@ async def gemini_tts(text: str, voice: str = "Kore", style: str = "", speakers: 
     Only when the user asks for a voice; the default for text in videos is captions."""
     if not executar:
         return {"simulacao":True,"envios":0,"gasto_previsto":gastos.previsao("API ")}
-    await consent.ask("API gemini_tts",dict(modelo=tts.MODELS[0],pedido=locals().copy(),alerta="API com chave. Preço não verificado, pode haver cobrança. Uma requisição de inferência."))
+    await consent.ask("API gemini_tts",dict(modelo=tts.MODELS[0],pedido=locals().copy(),alerta="API com chave. Preço não verificado, pode haver cobrança. Um áudio só. Se o modelo principal recusar por cota, tenta uma vez no reserva, "+tts.MODELS[1]+"."))
     try:
         result=await asyncio.to_thread(tts.speak, text, voice, style, speakers)
         try:

@@ -1,0 +1,96 @@
+"""Flow in 360p, the free upscale and the clip length, on local pages. No account, no credits."""
+import asyncio
+import base64
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mcp_server"))
+from playwright.async_api import async_playwright
+
+import celular
+import flow_driver as d
+import pastas
+import server
+
+ITEM = "00000002-0000-0000-0000-000000000000"
+TELA = """<video></video><button id=b>download Transferir</button><div role=menu id=m hidden>__OPCOES__</div><script>{
+const v=document.querySelector('video');for(const [k,x] of Object.entries({videoWidth:__W__,videoHeight:__H__,duration:__S__,currentSrc:'https://flow-content.google/video/a'}))Object.defineProperty(v,k,{value:x});
+window.envios=0;b.onclick=()=>m.hidden=false;document.querySelectorAll('[role=menuitem]').forEach(e=>e.onclick=()=>{envios++;m.hidden=true;setTimeout(()=>{const a=document.createElement('a');a.href='__MP4__';a.download='x.mp4';a.click()},300)});
+document.onkeydown=e=>{if(e.key=='Escape')m.hidden=true}}</script>"""
+PAINEL = """<button id=t>8 s</button><div id=c hidden><input type=range min=3 max=15 value=8></div><script>t.onclick=()=>c.hidden=false</script>"""
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "sem ffmpeg")
+class Ampliar(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.pw = await async_playwright().start(); self.addAsyncCleanup(self.pw.stop)
+        try:
+            b = await self.pw.chromium.launch(channel="msedge", headless=True)
+        except Exception as e:
+            if "not found" in str(e): self.skipTest("Edge não instalado")
+            raise
+        self.addAsyncCleanup(b.close); self.page = await (await b.new_context(accept_downloads=True)).new_page()
+        casa = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.multiple(d, HOME=casa, STATE=casa / "state.json"))
+        self.enterContext(patch.object(pastas, "SPLIT", False)); self.enterContext(patch.object(pastas, "BASE", casa / "out"))
+        self.enterContext(patch.dict(pastas._current, name="teste"))
+        self.casa, self.f = casa, d.Flow()
+        self.f.page, self.f.credits = self.page, 500
+        self.f._open_video_item = AsyncMock(); self.f.quota = AsyncMock(return_value={"credits": 500})
+
+    async def tela(self, opcoes="<div role=menuitem>720p Ampliado</div><div role=menuitem>1080p Ampliado</div>", w=360, h=640, s=3, saida="1080x1920"):
+        mp4 = self.casa / "v.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=s={saida}:d=0.2", "-c:v", "mpeg4", str(mp4)], check=True)
+        html = TELA.replace("__OPCOES__", opcoes).replace("__W__", str(w)).replace("__H__", str(h)).replace("__S__", str(s))
+        await self.page.set_content(html.replace("__MP4__", "data:video/mp4;base64," + base64.b64encode(mp4.read_bytes()).decode()))
+
+    async def test_upscales_once_and_checks_the_file(self):
+        await self.tela()
+        r = await self.f.upscale_video(ITEM)
+        self.assertEqual((r["resolucao_do_arquivo"], r["credits_cost"], await self.page.evaluate("envios")), ("1080p", 0, 1))
+        self.assertTrue(Path(r["files"][0]).is_file()); self.assertNotIn("aviso", r)
+
+    async def test_reading_the_screen_clicks_nothing(self):
+        await self.tela()
+        r = await self.f.upscale_video(ITEM, dry_run=True)
+        self.assertEqual((r["envios"], r["creditos_na_tela"], await self.page.evaluate("envios")), (0, "a tela não mostrou", 0))
+
+    async def test_stops_before_anything_that_could_cost(self):
+        for kw, motivo in ((dict(opcoes="<div role=menuitem>1080p 4 créditos</div>"), "crédito"), (dict(opcoes="<div role=menuitem>1080p Faça upgrade</div>"), "outro plano"),
+                           (dict(s=14), "até 10 s"), (dict(w=720, h=1280), "360p"), (dict(opcoes="<div role=menuitem>Original</div>"), "Original")):
+            await self.tela(**kw)
+            with self.assertRaisesRegex(d.FlowError, f"(?s){motivo}.*Nada enviado"): await self.f.upscale_video(ITEM)
+            self.assertEqual((await self.page.evaluate("envios"), self.f.enviado), (0, False))
+
+    async def test_says_when_the_file_is_not_upscaled_or_the_balance_fell(self):
+        await self.tela(saida="360x640")
+        self.assertIn("360p", (await self.f.upscale_video(ITEM))["aviso"])
+        await self.tela(); self.f.credits = 503
+        r = await self.f.upscale_video(ITEM)
+        self.assertEqual(r["credits_cost"], 3); self.assertIn("caiu 3", r["aviso"])
+
+    async def test_picks_the_length_and_reads_it_back(self):
+        await self.page.set_content(PAINEL)
+        await self.f._pick_seconds(3)
+        self.assertEqual(await self.page.locator("input").input_value(), "3")
+        await self.page.set_content("<button>x</button>")
+        with self.assertRaisesRegex(d.FlowError, "Nada enviado"): await self.f._pick_seconds(3)
+
+
+class Pedido(unittest.IsolatedAsyncioTestCase):
+    async def test_plan_and_limits(self):
+        r = json.loads((await server.flow_ampliar_video(ITEM))[0])
+        self.assertEqual(r["envios"], 0); self.assertIn("0 créditos", r["gasto_previsto"]); self.assertIn("Flow upscale_video", celular.INCLUSOS)
+        self.assertIsNone(d._segundos(None, "omni")); self.assertEqual(d._segundos(3, "omni"), 3)
+        for n, m in ((2, "omni"), (11, "omni"), (3, "veo_lite")):
+            with self.assertRaises(d.FlowError): d._segundos(n, m)
+
+
+if __name__ == "__main__":
+    unittest.main()

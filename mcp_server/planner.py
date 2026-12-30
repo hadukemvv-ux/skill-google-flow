@@ -30,7 +30,7 @@ VIDS_AI = Option("Vids com IA", "geracao", ("vids_inspecionar", "vids_editar"),
                  "Conferir a configuração do painel e aprovar um único envio.")
 VIDS_VIDEO = Option("Vids vídeo", "geracao", ("vids_gerar_video",),
                     "500 segundos por mês no AI Pro, com o saldo lido na tela do Vids. Incluso no plano.", "Um clipe de 3 a 15 s em MP4.")
-VIDS_VOZ = Option("Vids narração", "geracao", ("vids_gerar_narracao",),
+VIDS_VOZ = Option("Vids narração", "geracao", ("vids_gerar_narracao", "vids_vozes"),
                   "Sem limite no AI Pro, sem chave.", "Uma fala de até 2.500 caracteres em arquivo.")
 VIDS_MUSICA = Option("Vids música", "geracao", ("vids_gerar_musica",),
                      "50 clipes de 30 s ou 20 músicas por mês no AI Pro.", "Uma trilha em arquivo.")
@@ -44,7 +44,7 @@ STUDIO = Option("AI Studio web", "geracao", ("studio_inspecionar", "studio_promp
 FLOW_IMAGE = Option("Flow imagem", "geracao", ("flow_generate_image",),
                     "Apenas x1 com preço zero confirmado na tela e liberação humana. Franquia diária em google_quota.",
                     "Obter um quadro com referências autorizadas.")
-FLOW_VIDEO = Option("Flow vídeo", "geracao", ("flow_frames_video", "flow_ingredients_video", "flow_animate_image"),
+FLOW_VIDEO = Option("Flow vídeo", "geracao", ("flow_frames_video", "flow_ingredients_video", "flow_animate_image", "flow_ampliar_video"),
                     "Simular preço. Fixar orçamento do lote, teto por chamada e teto do ciclo.",
                     "Escolher uma única técnica conforme as referências.")
 GEM_VIDEO = Option("App Gemini", "geracao", ("gemini_generate_video",),

@@ -26,7 +26,7 @@ from pathlib import Path
 KEY_FILE = Path.home() / ".google-flow-mcp" / "gemini_api_key"
 import pastas
 API = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-MODELS = ("gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")  # newest first; falls back
+MODELS = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")  # the second only runs when the first refuses
 VOICES = ("Achernar Achird Algenib Algieba Alnilam Aoede Autonoe Callirrhoe Charon Despina "
           "Enceladus Erinome Fenrir Gacrux Iapetus Kore Laomedeia Leda Orus Puck Pulcherrima "
           "Rasalgethi Sadachbia Sadaltager Schedar Sulafat Umbriel Vindemiatrix Zephyr Zubenelgenubi").split()
@@ -80,7 +80,7 @@ def _extra_words(wav: Path, text: str, timing: list | None = None) -> list[str] 
 VOCAL = {"laughs": "laugh", "sighs": "sigh", "gasps": "gasp", "coughs": "cough", "chuckles": "chuckle",
          "short pause": "short pause", "long pause": "long pause", "pause": "short pause",
          "laugh": "laugh", "sigh": "sigh", "breath": "breath", "gasp": "gasp", "cough": "cough",
-         "chuckle": "chuckle"}
+         "chuckle": "chuckle", "yawns": "yawn", "yawn": "yawn", "sobs": "sob", "sob": "sob"}
 
 
 def _parts(text: str, style: str = "", speakers: dict | None = None) -> list[dict]:
@@ -110,6 +110,19 @@ def _parts(text: str, style: str = "", speakers: dict | None = None) -> list[dic
     return parts
 
 
+def _dados_wav(wav: bytes) -> float | None:
+    """Seconds of sound, from the file's own chunks. The declared size may be wrong when the file was streamed."""
+    pos, por_segundo = 12, 0
+    while pos + 8 <= len(wav):
+        nome, tamanho = wav[pos:pos + 4], int.from_bytes(wav[pos + 4:pos + 8], "little")
+        if nome == b"fmt ":
+            por_segundo = int.from_bytes(wav[pos + 16:pos + 20], "little")
+        elif nome == b"data":
+            return round(min(tamanho, len(wav) - pos - 8) / por_segundo, 2) if por_segundo else None
+        pos += 8 + tamanho + tamanho % 2
+    return None
+
+
 def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None = None,
           model: str | None = None, name: str = "voz") -> dict:
     """text: what is said, with audio tags. style: how to say it (free text).
@@ -119,6 +132,8 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
     if len(style.split()) > 6:
         raise TTSError("Estilo longo demais: o modelo lê em voz alta. Use 3 a 5 palavras, "
                        "ex.: 'playful Brazilian radio announcer'.")
+    if speakers and len(speakers) > 2:
+        raise TTSError("O Gemini TTS aceita até 2 pessoas por áudio. Divida o diálogo.")
     parts = _parts(text, style.strip(), speakers)
     if speakers:
         speech = {"multiSpeakerVoiceConfig": {"speakerVoiceConfigs": [
@@ -138,7 +153,7 @@ def speak(text: str, voice: str = "Kore", style: str = "", speakers: dict | None
 
 def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, voice) -> dict:
     key, last = _key(), ""
-    for m in ([model] if model else MODELS[:1]):
+    for m in ([model] if model else MODELS):
         req = urllib.request.Request(API.format(model=m), data=body, method="POST",
                                      headers={"Content-Type": "application/json", "x-goog-api-key": key})
         try:
@@ -149,7 +164,7 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
             msg = e.read().decode(errors="ignore")
             last = f"{m}: HTTP {e.code} {re.sub(r'\\s+', ' ', msg)[:300]}"
             if e.code in (404, 400, 429) and not model:
-                continue  # model not available on this key: try the next one
+                continue  # refused without producing anything (quota over, model not on this key): the next one
             raise TTSError("A API do Gemini recusou: " + last)
     else:
         raise TTSError("Nenhum modelo de voz respondeu. " + last)
@@ -161,6 +176,10 @@ def _speak_once(body: bytes, model: str | None, text: str, name: str, speakers, 
     rate = int((re.search(r"rate=(\d+)", part.get("mimeType", "")) or [0, 24000])[1])
     slug = re.sub(r"[^a-z0-9]+", "_", re.sub(r"\[[^\]]*\]|<[^>]*>", "", text.lower()))[:30].strip("_") or name
     wav = pastas.livre(pastas.out_dir("audio") / f"{time.strftime('%Y%m%d-%H%M%S')}_tts_{slug}.wav")
+    if pcm[:4] == b"RIFF":  # a finished file: read as raw sound, its header becomes a click
+        wav.write_bytes(pcm)
+        som = _dados_wav(pcm)
+        return {"files": [str(wav)], "model": m, "seconds": som, "voice": None if speakers else _voice(voice)}
     p = subprocess.run(["ffmpeg", "-v", "error", "-threads", "4", "-y", "-f", "s16le", "-ar", str(rate), "-ac", "1",
                         "-i", "-", str(wav)], input=pcm, capture_output=True)
     if p.returncode:
