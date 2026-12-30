@@ -141,6 +141,12 @@ def onde(servico: str, formato: str = "") -> dict | None:
     return dict(r) if r else None
 
 
+def conhece(servico: str, endereco: str) -> bool:
+    """Whether the skill already noted this place, so it only names what it has just made."""
+    with closing(_db()) as c:
+        return c.execute("SELECT 1 FROM lugares WHERE servico=? AND endereco=?", (servico, endereco)).fetchone() is not None
+
+
 def continuar(servico: str, formato: str = "") -> str:
     """Address to reuse, only when the person turned organization on. Empty means: do as before."""
     try:

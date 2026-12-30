@@ -313,7 +313,7 @@ async def _no_mapa(servico, method, params, result, page, read):
     pedido = next((params[k] for k in ("prompt", "request", "motion_prompt", "instruction") if isinstance(params.get(k), str)), "")
     fotos = [*(params.get("references") or []), *[params[k] for k in ("file", "image_file", "start_file", "end_file") if params.get(k)]]
     url = getattr(page, "url", "") or ""
-    nova = servico == "Gemini" and info.get("files") and mapa.ligado() and not mapa.continuar("Gemini")
+    nova = servico == "Gemini" and info.get("files") and mapa.ligado() and not mapa.conhece("Gemini", mapa.endereco_limpo("Gemini", url))
     await asyncio.to_thread(mapa.anotar, servico, method, pedido, fotos, info, url)
     if nova and (chat := mapa.endereco_limpo("Gemini", url)):
         import organizar_tela
@@ -932,11 +932,11 @@ async def gemini_generate_video(prompt: str = "", spec: dict | None = None, aspe
 
 
 @mcp.tool()
-async def gemini_continuar(chat_url: str, pedido: str, acao: str = "editar_video", segundos: int = 5,
+async def gemini_continuar(chat_url: str = "", pedido: str = "", acao: str = "editar_video", segundos: int = 5,
                            references: list[str] | None = None, executar: bool = False, defer: bool = False) -> list:
     """Continua uma conversa do Gemini que JÁ TEM um vídeo ou uma imagem, em vez de começar outra do zero. Gera um arquivo novo e gasta a
     cota do Gemini como qualquer geração.
-    chat_url: o link que veio com o arquivo. acao: editar_video (tirar ou trocar algo, mudar câmera, luz ou cena), prolongar_video
+    chat_url: o link que veio com o arquivo. Vazio usa a última conversa da peça atual, com a organização ligada. acao: editar_video (tirar ou trocar algo, mudar câmera, luz ou cena), prolongar_video
     (segue do fim do vídeo por mais 3 a 10 s) ou editar_imagem (corrige a última imagem).
     pedido: só o que muda, em palavras simples. O resto é mantido. references: fotos do que entra na cena.
     executar=false só mostra o texto que será enviado."""
@@ -947,6 +947,9 @@ async def gemini_continuar(chat_url: str, pedido: str, acao: str = "editar_video
         return _err("Pedido vago: descreva o que muda. Nada enviado.")
     if type(segundos) is not int or not 3 <= segundos <= 10:
         return _err("segundos vai de 3 a 10. Nada enviado.")
+    chat_url = chat_url or mapa.continuar("Gemini")
+    if not chat_url:
+        return _err("Informe o link da conversa: o mapa não tem uma desta peça. Veja google_mapa. Nada enviado.")
     ponto = "" if texto[-1] in ".!?" else "."
     final = {"editar_video": f"Edit the last video in this conversation: {texto}{ponto} Keep everything else the same.",
              "prolongar_video": f"Extend the last video in this conversation by {segundos} more seconds, continuing from its last frame: {texto}{ponto}",
