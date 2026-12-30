@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2.12.0 · Organização, preços e falhas do Gemini
+
+- [x] No Windows em 30/12/2026: preços do Flow, vídeo de 3 s em 360p, ampliação para 720p, projeto do Flow criado e com nome, vozes do Vids.
+- [ ] Legendas e YouTube numa conta real. Falta a pessoa ligar a conta dela.
+- [ ] Criar no Flow Music e música completa do Vids.
+
 ## 2.11.0 · Mais motores do Google
 
 - Feito e testado em páginas simuladas: narração, música e imagem no Vids, criar e baixar no Flow Music, menu para narração e música, vídeo demorado do Gemini.

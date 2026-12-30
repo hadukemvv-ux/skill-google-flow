@@ -29,6 +29,7 @@ Cada passo é `& $py -B scripts/teste_real.py PASSO`, menos os da parte 3, que u
 **Rodada de 30/12/2026, só leitura e organização:** as partes 1 e 2 já foram feitas e não se repetem. Rode:
 
 - `teste_real.py gem-diagnostico LINK...`: lê a tela de Criar vídeo e as conversas de vídeo que falharam e que saíram. Não escreve nem envia.
+- `teste_real.py gem-video-final`: 1 vídeo curto no Gemini, o terceiro e último do teto. Uma vez só. Se falhar, copie `error`, `tipo` e `diagnostico` inteiros.
 - `teste_organizacao.py nome`: põe o nome no projeto de teste que o passo `flow` criou. Não cria outro.
 
 Regras:

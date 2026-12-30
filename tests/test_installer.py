@@ -246,7 +246,7 @@ class TestInstaller(unittest.TestCase):
             self.assertIn("google_onde_criar", guide)
             self.assertEqual("SendUserFile" in guide, agent == "claude")
             self.assertEqual("Entrega no Codex" in guide, agent == "codex")
-            for name in ("ESCOLHA.md", "PRODUCAO.md", "MANUTENCAO.md"):
+            for name in ("ESCOLHA.md", "ORGANIZACAO.md", "YOUTUBE.md", "PRODUCAO.md", "MANUTENCAO.md"):
                 relative = "references/" + name
                 source = "skills/google-flow/" + relative
                 self.assertIn(source, pkg["files"])

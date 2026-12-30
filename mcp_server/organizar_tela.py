@@ -1,6 +1,7 @@
 """Dá nome, no site, ao que a skill acabou de criar. Só renomeia: nunca abre um menu de apagar, mover ou compartilhar.
 
-Os botões vêm da ajuda oficial (Gemini: More > Rename; Flow: Edit project > Check). NÃO vistos ainda na tela em português da pessoa.
+Os botões vêm da ajuda oficial (Gemini: More > Rename; Flow: Edit project > Check). Vistos em português em 30/12/2026: Gemini "Mudar o nome"
+na conversa e Flow "Editar título do projeto".
 Quem não acha o botão certo desiste sem clicar em outro, e o mapa guarda que o nome ficou pendente.
 """
 from __future__ import annotations

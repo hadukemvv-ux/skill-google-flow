@@ -23,11 +23,11 @@ A ajuda do Google tem dois números para vídeo no Vids: a tabela de limites diz
 | Vídeo no Vids | sim | conta real em 27/12/2026, 3 s em 720p e 8 s em 1080p |
 | Imagem no Gemini | sim | conta real |
 | Imagem no Antigravity | sim, em cerca de 1K e com ok a cada imagem | conta real, 1024x1024. O agy só cria por um subagente: se a pessoa tem regra sobre isso, cada imagem é uma exceção que ela autoriza |
-| Vídeo no Gemini | quando demora, a ferramenta avisa e recupera depois | um vídeo saiu em 23/12/2026. Em 27/12/2026 o Google recusou dois pedidos sem dizer o motivo |
+| Vídeo no Gemini | quando demora, a ferramenta avisa e recupera depois | um vídeo saiu em 23/12/2026. Outro saiu em 27/12/2026. Cinco falharam entre 27 e 30/12/2026, quatro por erro passageiro do Google |
 | Narração no Vids | sim | conta real em 29/12/2026, voz Mata, WAV de 2,6 s |
 | Música no Vids | sim | conta real em 29/12/2026, clipe de 30 s instrumental, WAV de 28,9 s. A música completa não foi testada |
 | Imagem no Vids | gera e fica no documento, sem arquivo | conta real em 29/12/2026, em 16:9. O Google diz que ela é para uso [apenas no Slides e no Vids](https://support.google.com/docs/answer/16091479) |
-| Vídeo no Flow em 360p com ampliação para 1080p, ou 720p quando o Flow só oferecer isso | escrito em 30/12/2026, falta ver numa conta real | 1 crédito por segundo em vez de 3, e a ampliação é gratuita até 10 s, segundo a [ajuda](https://support.google.com/flow/answer/16526234). Não fica igual ao 720p nativo |
+| Vídeo no Flow em 360p com ampliação para 1080p, ou 720p quando o Flow só oferecer isso | conta real em 30/12/2026: 3 s por 3 créditos, ampliado para 720p sem custo. 1080p não foi oferecido | 1 crédito por segundo em vez de 3, e a ampliação é gratuita até 10 s, segundo a [ajuda](https://support.google.com/flow/answer/16526234). Não fica igual ao 720p nativo |
 | Flow Music | baixa sozinho. Criar pela skill não foi testado | conta real em 29/12/2026, WAV de uma música que já existia |
 
 ## O que vale ligar depois
