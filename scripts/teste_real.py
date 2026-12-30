@@ -206,7 +206,10 @@ async def main(passo: str):
         return await ferramenta("vids_vozes")()
     if passo in ("flow-custo", "flow-360"):
         # The budget is stored by the skill: the same id never spends more than 3 credits in total, even if this runs again.
-        r = await server.flow_ingredients_video(spec=VIDEO_3S, aspect="9:16", resolution="360p", segundos=3, max_credits=3,
+        fotos = sorted((f for f in server.pastas.paths()["imagem"].glob("*") if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")), key=lambda f: f.stat().st_mtime)
+        if not fotos:
+            raise SystemExit("Falta uma foto no projeto de teste para servir de referência. Rode gem-imagem antes.")
+        r = await server.flow_ingredients_video(spec=VIDEO_3S, references=[str(fotos[-1])], aspect="9:16", resolution="360p", segundos=3, max_credits=3,
                                                 dry_run=passo == "flow-custo", budget={"id": "teste-360p", "limit": 3})
         d = json.loads(r[0])
         if d.get("item_id"):

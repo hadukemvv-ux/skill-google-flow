@@ -182,11 +182,21 @@ class Som:
             await teclado.type(texto, delay=4)
             await self.p.wait_for_timeout(700)
 
+    async def _botao_voz(self, side):
+        """The button that opens the voices. When it is missing, the error says which buttons the panel has."""
+        botao = side.get_by_role("button", name=re.compile(r"^\s*((alterar|mudar|trocar|escolher|selecionar)( a)? voz|change voice)\b", re.I))
+        try:
+            await botao.first.wait_for(timeout=15000)
+            return botao.first
+        except Exception:
+            nomes = await side.get_by_role("button").evaluate_all("l => l.map(b => (b.getAttribute('aria-label') || b.innerText).trim().slice(0, 40))")
+            raise FlowError("O Vids não mostrou o botão Alterar voz. Nada enviado. Botões do painel: " + "; ".join(n for n in nomes if n)[:300]) from None
+
     async def _voz(self, side, voz: str) -> None:
         """Keep the voice when the panel already shows it. Otherwise search for it in the dialog of cards."""
         p, erro = self.p, FlowError(f"Não consegui escolher a voz {voz} no Vids. Nada enviado.")
         mostra = re.compile(rf"(?m)^\s*{re.escape(voz)}\s*$", re.I)
-        abre = await self._need(side.get_by_role("button", name="Alterar voz", exact=True), "o botão Alterar voz")
+        abre = await self._botao_voz(side)
         for _ in range(6):  # the name shows up a moment after the panel
             if mostra.search(await side.inner_text()):
                 return
@@ -212,7 +222,8 @@ class Som:
     async def vozes(self, filtro: str) -> list[dict]:
         """Names in the dialog of voices, reading the list to the end. Chooses nothing."""
         p, side = self.p, await self._side()
-        await (await self._need(side.get_by_role("button", name="Alterar voz", exact=True), "o botão Alterar voz")).click()
+        await self._need(await self._campo(side), "o painel de narração")  # the voice comes after the text box
+        await (await self._botao_voz(side)).click()
         quadro = await self._need(p.get_by_role("dialog").filter(has_text=re.compile("voz|voice", re.I)), "a lista de vozes")
         if filtro:
             await quadro.locator("input[type=text], input[type=search], input:not([type])").first.fill(filtro)

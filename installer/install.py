@@ -401,7 +401,8 @@ def main():
                           str(PYTHON), "-B", str(SERVER)])
             if result.returncode:
                 raise Problem("O Claude Code não aceitou o registro. Confira 'claude mcp get google-flow'.")
-    if args.shortcut != "no":
+    # The question opens a window and waits. Nobody may be at the computer when an agent runs this from the phone.
+    if args.shortcut == "ask" or (args.shortcut is None and sys.stdin is not None and sys.stdin.isatty()):
         try:
             subprocess.run([sorted(interpreters)[0], "-B", str(SERVER.parent / "control_ui.py"),
                             "--shortcut", args.shortcut or "ask"], check=True)

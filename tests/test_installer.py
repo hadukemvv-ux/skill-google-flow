@@ -128,8 +128,15 @@ class TestInstaller(unittest.TestCase):
         return out.getvalue(), err.getvalue()
 
     def test_desktop_requires_dialog(self):
-        self.invoke("install","--agent","generic")
-        self.assertEqual(self.launch.call_args.args[0][-2:],["--shortcut","ask"])
+        with patch.object(app.sys, "stdin") as entrada:
+            entrada.isatty.return_value = True
+            self.invoke("install","--agent","generic")
+            self.assertEqual(self.launch.call_args.args[0][-2:],["--shortcut","ask"])
+            entrada.isatty.return_value = False  # run by an agent: no window may wait for a person
+            self.invoke("install","--agent","generic")
+            self.launch.assert_not_called()
+            self.invoke("install","--agent","generic","--shortcut","ask")
+            self.assertEqual(self.launch.call_args.args[0][-2:],["--shortcut","ask"])
         self.invoke("install","--agent","generic","--shortcut","no")
         self.launch.assert_not_called()
         self.invoke("doctor","--agent","generic")
